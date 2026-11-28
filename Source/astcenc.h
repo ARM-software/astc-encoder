@@ -262,10 +262,10 @@ static const float ASTCENC_PRE_FAST = 10.0f;
 static const float ASTCENC_PRE_MEDIUM = 60.0f;
 
 /** @brief The thorough quality search preset. */
-static const float ASTCENC_PRE_THOROUGH = 98.0f;
+static const float ASTCENC_PRE_THOROUGH = 95.0f;
 
-/** @brief The thorough quality search preset. */
-static const float ASTCENC_PRE_VERYTHOROUGH = 99.0f;
+/** @brief The very thorough quality search preset. */
+static const float ASTCENC_PRE_VERYTHOROUGH = 98.0f;
 
 /** @brief The exhaustive, highest quality, search preset. */
 static const float ASTCENC_PRE_EXHAUSTIVE = 100.0f;
