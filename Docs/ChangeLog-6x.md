@@ -39,6 +39,11 @@ header from the same release to avoid compatibility issues.
     using the specified block error color for the ASTC profile in use. The
     command line tool will write the image, emit a warning, and exit with code
     2 for these failures. Functional errors continue to use exit code 1.
+  * **API Change:** The `ASTCENC_PRE_THOROUGH` preset now maps to numeric
+    quality 95 (previously 98), but still uses the same underlying settings.
+    The `ASTCENC_PRE_VERYTHOROUGH` preset now maps to numeric quality 98
+    (previously 99), and its settings have been reduced so there is a more
+    even increase in compression time as quality increases from 95 to 100.
   * **CLI Change:** Add support for rate-distortion optimization to reduce
     the size of bundled ASTC texture assets. Enable it by passing the
     `-rdo-lambda` command line option. See the API change above for details.
