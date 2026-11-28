@@ -44,6 +44,10 @@ header from the same release to avoid compatibility issues.
     The `ASTCENC_PRE_VERYTHOROUGH` preset now maps to numeric quality 98
     (previously 99), and its settings have been reduced so there is a more
     even increase in compression time as quality increases from 95 to 100.
+  * **API Change:** The `ASTCENC_PRE_FAST` preset now maps to numeric quality
+    20 (previously 10). It settings increase search effort to significantly
+    improve image quality while retaining a substantial speed advantage over
+    `ASTCENC_PRE_MEDIUM`.
   * **CLI Change:** Add support for rate-distortion optimization to reduce
     the size of bundled ASTC texture assets. Enable it by passing the
     `-rdo-lambda` command line option. See the API change above for details.

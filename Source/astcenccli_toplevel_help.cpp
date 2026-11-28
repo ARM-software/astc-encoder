@@ -159,7 +159,7 @@ COMPRESSION
     100 (exhaustive), or to a pre-defined quality preset:
 
         -fastest        (quality 0)
-        -fast           (quality 10)
+        -fast           (quality 20)
         -medium         (quality 60)
         -thorough       (quality 95)
         -verythorough   (quality 98)
@@ -332,9 +332,9 @@ ADVANCED COMPRESSION
         block, are:
 
             -fastest      : MAX( 63.2-19*log10(N),  85.2-35*log10(N))
-            -fast         : MAX( 63.2-19*log10(N),  85.2-35*log10(N))
+            -fast         : MAX( 65.9-19*log10(N),  89.1-35*log10(N))
             -medium       : MAX( 70.0-19*log10(N),  95.0-35*log10(N))
-            -thorough     : MAX  77.0-19*log10(N), 105.0-35*log10(N))
+            -thorough     : MAX( 77.0-19*log10(N), 105.0-35*log10(N))
             -verythorough : MAX( 83.0-19*log10(N), 111.0-35*log10(N))
             -exhaustive   : MAX(200.0-19*log10(N), 200.0-35*log10(N))
 
@@ -353,7 +353,7 @@ ADVANCED COMPRESSION
         Preset defaults are:
 
             -fastest      :   10 |   6 |   4
-            -fast         :   18 |  10 |   8
+            -fast         :   24 |  17 |  11
             -medium       :   34 |  28 |  16
             -thorough     :   82 |  60 |  30
             -verythorough :  256 | 128 |  64
@@ -377,7 +377,7 @@ ADVANCED COMPRESSION
         textures. Preset defaults are:
 
             -fastest      :  43
-            -fast         :  55
+            -fast         :  64
             -medium       :  77
             -thorough     :  94
             -verythorough :  98
@@ -410,7 +410,7 @@ ADVANCED COMPRESSION
         partitions by more than the specified factor. Preset defaults are:
 
             -fastest       : 1.00 | 1.00
-            -fast          : 1.00 | 1.00
+            -fast          : 1.04 | 1.02
             -medium        : 1.10 | 1.05
             -thorough      : 1.35 | 1.15
             -verythorough  : 1.60 | 1.40
@@ -423,7 +423,7 @@ ADVANCED COMPRESSION
         normal maps. Preset defaults are:
 
             -fastest      : 0.85
-            -fast         : 0.90
+            -fast         : 0.92
             -medium       : 0.95
             -thorough     : 0.97
             -verythorough : 0.98

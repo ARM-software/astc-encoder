@@ -256,7 +256,7 @@ enum astcenc_profile {
 static const float ASTCENC_PRE_FASTEST = 0.0f;
 
 /** @brief The fast search preset. */
-static const float ASTCENC_PRE_FAST = 10.0f;
+static const float ASTCENC_PRE_FAST = 20.0f;
 
 /** @brief The medium quality search preset. */
 static const float ASTCENC_PRE_MEDIUM = 60.0f;
