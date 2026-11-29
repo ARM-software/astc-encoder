@@ -373,7 +373,8 @@ static bool realign_weights_decimated(
 			epd = select(epd, vint4::zero(), plane_mask);
 
 			endpnt0f[pa_idx] = int_to_float(endpnt0[pa_idx]);
-			offset[pa_idx] = int_to_float(epd) * (1.0f / 64.0f);
+			// Normalize both the grid weights and the raw interpolation sums
+			offset[pa_idx] = int_to_float(epd) * (1.0f / 1024.0f);
 		}
 
 		// Create an unquantized weight grid for this decimation level
@@ -385,10 +386,11 @@ static bool realign_weights_decimated(
 			storea(unquant_valuef, uq_weightsf + we_idx);
 		}
 
+		// Keep raw sums in [0, 1024] to share the integer-valued interpolation coefficients
 		float infilled_weights[BLOCK_MAX_TEXELS];
 		for (unsigned int texel = 0; texel < bsd.texel_count; texel++)
 		{
-			infilled_weights[texel] = infill_weight(di, uq_weightsf, texel);
+			infilled_weights[texel] = infill_weight(di, uq_weightsf, texel) * WEIGHTS_TEXEL_SUM;
 		}
 
 		// For each weight compute the error delta for the previous and next values
@@ -417,7 +419,7 @@ static bool realign_weights_decimated(
 			{
 				unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
 
-				float tw_base = di.texel_contrib_for_weight[te_idx][we_idx];
+				float tw_base = di.weights_texel_contribs_tr[te_idx][we_idx];
 
 				float weight_base = infilled_weights[texel];
 
@@ -469,11 +471,11 @@ static bool realign_weights_decimated(
 				adjustments = true;
 				float weight_delta = uq_weightsf[we_idx] - uqw_base;
 
-				// Integer weights and 1/16 interpolation factors make this update exact
+				// Integer weights and interpolation coefficients make this update exact
 				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
 				{
 					unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
-					float contrib = di.texel_contrib_for_weight[te_idx][we_idx];
+					float contrib = di.weights_texel_contribs_tr[te_idx][we_idx];
 					infilled_weights[texel] += weight_delta * contrib;
 				}
 			}
