@@ -1823,7 +1823,6 @@ static void lz_rdo_optimization_passes(
 							di,
 							0.0f, 1.0f,
 							dec_weights_ideal,
-							tmpbuf.dec_weights_ideal + BLOCK_MAX_WEIGHTS, // ignored, just pass something
 							dec_weights_uquant,
 							dec_weight_scale_ignored,
 							dec_weight_bias_ignored,
