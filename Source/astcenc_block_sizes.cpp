@@ -247,15 +247,13 @@ static bool decode_block_mode_3d(
  * @param      weights_x   The number of weights in the X dimension.
  * @param      weights_y   The number of weights in the Y dimension.
  * @param[out] di          The decimation info structure to populate.
- * @param[out] wb          The decimation table init scratch working buffers.
  */
 static void init_decimation_info_2d(
 	unsigned int texels_x,
 	unsigned int texels_y,
 	unsigned int weights_x,
 	unsigned int weights_y,
-	decimation_info& di,
-	dt_init_working_buffers& wb
+	decimation_info& di
 ) {
 	unsigned int texels_per_block = texels_x * texels_y;
 	unsigned int weights_per_block = weights_x * weights_y;
@@ -269,14 +267,16 @@ static void init_decimation_info_2d(
 	promise(texels_x > 0);
 	promise(texels_y > 0);
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		wb.texel_count_of_weight[i] = 0;
+		di.weight_texel_count[i] = 0;
 	}
+#endif
 
 	for (unsigned int i = 0; i < texels_per_block; i++)
 	{
-		wb.weight_count_of_texel[i] = 0;
+		di.texel_weight_count[i] = 0;
 	}
 
 	for (unsigned int y = 0; y < texels_y; y++)
@@ -312,14 +312,18 @@ static void init_decimation_info_2d(
 			{
 				if (weight[i] != 0)
 				{
-					wb.grid_weights_of_texel[texel][wb.weight_count_of_texel[texel]] = static_cast<uint8_t>(qweight[i]);
-					wb.weights_of_texel[texel][wb.weight_count_of_texel[texel]] = static_cast<uint8_t>(weight[i]);
-					wb.weight_count_of_texel[texel]++;
-					wb.texels_of_weight[qweight[i]][wb.texel_count_of_weight[qweight[i]]] = static_cast<uint8_t>(texel);
-					wb.texel_weights_of_weight[qweight[i]][wb.texel_count_of_weight[qweight[i]]] = static_cast<uint8_t>(weight[i]);
-					wb.texel_count_of_weight[qweight[i]]++;
+					uint8_t weight_index = static_cast<uint8_t>(qweight[i]);
+					uint8_t contribution = static_cast<uint8_t>(weight[i]);
+					unsigned int tap_index = di.texel_weight_count[texel]++;
+					di.texel_weights_tr[tap_index][texel] = weight_index;
+					di.texel_weight_contribs_int_tr[tap_index][texel] = contribution;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-					max_texel_count_of_weight = astc::max(max_texel_count_of_weight, wb.texel_count_of_weight[qweight[i]]);
+					di.texel_weight_contribs_float_tr[tap_index][texel] = static_cast<float>(contribution) * (1.0f / WEIGHTS_TEXEL_SUM);
+
+					unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
+					di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
+					di.weights_texel_contribs_tr[weight_texel_index][weight_index] = static_cast<float>(contribution);
+					max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
 #endif
 				}
 			}
@@ -329,20 +333,10 @@ static void init_decimation_info_2d(
 	uint8_t max_texel_weight_count = 0;
 	for (unsigned int i = 0; i < texels_per_block; i++)
 	{
-		di.texel_weight_count[i] = wb.weight_count_of_texel[i];
 		max_texel_weight_count = astc::max(max_texel_weight_count, di.texel_weight_count[i]);
 
-		for (unsigned int j = 0; j < wb.weight_count_of_texel[i]; j++)
-		{
-			di.texel_weight_contribs_int_tr[j][i] = wb.weights_of_texel[i][j];
-#if !defined(ASTCENC_DECOMPRESS_ONLY)
-			di.texel_weight_contribs_float_tr[j][i] = static_cast<float>(wb.weights_of_texel[i][j]) * (1.0f / WEIGHTS_TEXEL_SUM);
-#endif
-			di.texel_weights_tr[j][i] = wb.grid_weights_of_texel[i][j];
-		}
-
 		// Zero-initialize entries needed by SIMD loads
-		for (unsigned int j = wb.weight_count_of_texel[i]; j < 4; j++)
+		for (unsigned int j = di.texel_weight_count[i]; j < 4; j++)
 		{
 			di.texel_weight_contribs_int_tr[j][i] = 0;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
@@ -357,17 +351,7 @@ static void init_decimation_info_2d(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		unsigned int texel_count_wt = wb.texel_count_of_weight[i];
-		di.weight_texel_count[i] = static_cast<uint8_t>(texel_count_wt);
-
-		for (unsigned int j = 0; j < texel_count_wt; j++)
-		{
-			uint8_t texel = wb.texels_of_weight[i][j];
-
-			// Create transposed versions of these for better vectorization
-			di.weight_texels_tr[j][i] = texel;
-			di.weights_texel_contribs_tr[j][i] = static_cast<float>(wb.texel_weights_of_weight[i][j]);
-		}
+		unsigned int texel_count_wt = di.weight_texel_count[i];
 
 		// Pad for full SIMD loads, repeating the last active texel for coherent gathers
 		uint8_t last_texel = di.weight_texels_tr[texel_count_wt - 1][i];
@@ -397,7 +381,7 @@ static void init_decimation_info_2d(
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Pad for full SIMD loads, repeating the last active texel for coherent gathers
-	unsigned int last_texel_count_wt = wb.texel_count_of_weight[weights_per_block - 1];
+	unsigned int last_texel_count_wt = di.weight_texel_count[weights_per_block - 1];
 	uint8_t last_texel = di.weight_texels_tr[last_texel_count_wt - 1][weights_per_block - 1];
 
 	size_t weights_per_block_simd = round_up_to_simd_multiple_vla(weights_per_block);
@@ -430,7 +414,6 @@ static void init_decimation_info_2d(
  * @param      weights_y   The number of weights in the Y dimension.
  * @param      weights_z   The number of weights in the Z dimension.
  * @param[out] di          The decimation info structure to populate.
- * @param[out] wb          The decimation table init scratch working buffers.
  */
 static void init_decimation_info_3d(
 	unsigned int texels_x,
@@ -439,8 +422,7 @@ static void init_decimation_info_3d(
 	unsigned int weights_x,
 	unsigned int weights_y,
 	unsigned int weights_z,
-	decimation_info& di,
-	dt_init_working_buffers& wb
+	decimation_info& di
 ) {
 	unsigned int texels_per_block = texels_x * texels_y * texels_z;
 	unsigned int weights_per_block = weights_x * weights_y * weights_z;
@@ -452,14 +434,16 @@ static void init_decimation_info_3d(
 	promise(weights_per_block > 0);
 	promise(texels_per_block > 0);
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		wb.texel_count_of_weight[i] = 0;
+		di.weight_texel_count[i] = 0;
 	}
+#endif
 
 	for (unsigned int i = 0; i < texels_per_block; i++)
 	{
-		wb.weight_count_of_texel[i] = 0;
+		di.texel_weight_count[i] = 0;
 	}
 
 	for (unsigned int z = 0; z < texels_z; z++)
@@ -566,14 +550,18 @@ static void init_decimation_info_3d(
 				{
 					if (weight[i] != 0)
 					{
-						wb.grid_weights_of_texel[texel][wb.weight_count_of_texel[texel]] = static_cast<uint8_t>(qweight[i]);
-						wb.weights_of_texel[texel][wb.weight_count_of_texel[texel]] = static_cast<uint8_t>(weight[i]);
-						wb.weight_count_of_texel[texel]++;
-						wb.texels_of_weight[qweight[i]][wb.texel_count_of_weight[qweight[i]]] = static_cast<uint8_t>(texel);
-						wb.texel_weights_of_weight[qweight[i]][wb.texel_count_of_weight[qweight[i]]] = static_cast<uint8_t>(weight[i]);
-						wb.texel_count_of_weight[qweight[i]]++;
+						uint8_t weight_index = static_cast<uint8_t>(qweight[i]);
+						uint8_t contribution = static_cast<uint8_t>(weight[i]);
+						unsigned int tap_index = di.texel_weight_count[texel]++;
+						di.texel_weights_tr[tap_index][texel] = weight_index;
+						di.texel_weight_contribs_int_tr[tap_index][texel] = contribution;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-						max_texel_count_of_weight = astc::max(max_texel_count_of_weight, wb.texel_count_of_weight[qweight[i]]);
+						di.texel_weight_contribs_float_tr[tap_index][texel] = static_cast<float>(contribution) * (1.0f / WEIGHTS_TEXEL_SUM);
+
+						unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
+						di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
+						di.weights_texel_contribs_tr[weight_texel_index][weight_index] = static_cast<float>(contribution);
+						max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
 #endif
 					}
 				}
@@ -584,26 +572,16 @@ static void init_decimation_info_3d(
 	uint8_t max_texel_weight_count = 0;
 	for (unsigned int i = 0; i < texels_per_block; i++)
 	{
-		di.texel_weight_count[i] = wb.weight_count_of_texel[i];
 		max_texel_weight_count = astc::max(max_texel_weight_count, di.texel_weight_count[i]);
 
 		// Zero-initialize entries needed by SIMD loads
-		for (unsigned int j = 0; j < 4; j++)
+		for (unsigned int j = di.texel_weight_count[i]; j < 4; j++)
 		{
 			di.texel_weight_contribs_int_tr[j][i] = 0;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 			di.texel_weight_contribs_float_tr[j][i] = 0.0f;
 #endif
 			di.texel_weights_tr[j][i] = 0;
-		}
-
-		for (unsigned int j = 0; j < wb.weight_count_of_texel[i]; j++)
-		{
-			di.texel_weight_contribs_int_tr[j][i] = wb.weights_of_texel[i][j];
-#if !defined(ASTCENC_DECOMPRESS_ONLY)
-			di.texel_weight_contribs_float_tr[j][i] = static_cast<float>(wb.weights_of_texel[i][j]) * (1.0f / WEIGHTS_TEXEL_SUM);
-#endif
-			di.texel_weights_tr[j][i] = wb.grid_weights_of_texel[i][j];
 		}
 	}
 
@@ -612,17 +590,7 @@ static void init_decimation_info_3d(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		unsigned int texel_count_wt = wb.texel_count_of_weight[i];
-		di.weight_texel_count[i] = static_cast<uint8_t>(texel_count_wt);
-
-		for (unsigned int j = 0; j < texel_count_wt; j++)
-		{
-			unsigned int texel = wb.texels_of_weight[i][j];
-
-			// Create transposed versions of these for better vectorization
-			di.weight_texels_tr[j][i] = static_cast<uint8_t>(texel);
-			di.weights_texel_contribs_tr[j][i] = static_cast<float>(wb.texel_weights_of_weight[i][j]);
-		}
+		unsigned int texel_count_wt = di.weight_texel_count[i];
 
 		// Pad for full SIMD loads, repeating the last active texel for coherent gathers
 		uint8_t last_texel = di.weight_texels_tr[texel_count_wt - 1][i];
@@ -652,7 +620,7 @@ static void init_decimation_info_3d(
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Pad for full SIMD loads, repeating the last active texel for coherent gathers
-	int last_texel_count_wt = wb.texel_count_of_weight[weights_per_block - 1];
+	int last_texel_count_wt = di.weight_texel_count[weights_per_block - 1];
 	uint8_t last_texel = di.weight_texels_tr[last_texel_count_wt - 1][weights_per_block - 1];
 
 	size_t weights_per_block_simd = round_up_to_simd_multiple_vla(weights_per_block);
@@ -732,7 +700,6 @@ static void assign_kmeans_texels(
  * @param weights_x   The number of weights in the X dimension.
  * @param weights_y   The number of weights in the Y dimension.
  * @param bsd         The block size descriptor we are populating.
- * @param wb          The decimation table init scratch working buffers.
  * @param index       The packed array index to populate.
  */
 static void construct_dt_entry_2d(
@@ -741,7 +708,6 @@ static void construct_dt_entry_2d(
 	unsigned int weights_x,
 	unsigned int weights_y,
 	block_size_descriptor& bsd,
-	dt_init_working_buffers& wb,
 	unsigned int index
 ) {
 	unsigned int weight_count = weights_x * weights_y;
@@ -750,7 +716,7 @@ static void construct_dt_entry_2d(
 	bool try_2planes = (2 * weight_count) <= BLOCK_MAX_WEIGHTS;
 
 	decimation_info& di = bsd.decimation_tables[index];
-	init_decimation_info_2d(texels_x, texels_y, weights_x, weights_y, di, wb);
+	init_decimation_info_2d(texels_x, texels_y, weights_x, weights_y, di);
 
 	int maxprec_1plane = -1;
 	int maxprec_2planes = -1;
@@ -800,8 +766,6 @@ static void construct_block_size_descriptor_2d(
 	// size for each axis is 12.
 	static const unsigned int MAX_DMI = 12 * 16 + 12;
 	int decimation_mode_index[MAX_DMI];
-
-	dt_init_working_buffers* wb = new dt_init_working_buffers;
 
 	bsd.dim_x = static_cast<uint8_t>(texels_x);
 	bsd.dim_y = static_cast<uint8_t>(texels_y);
@@ -914,7 +878,7 @@ static void construct_block_size_descriptor_2d(
 			int decimation_mode = decimation_mode_index[weights_y * 16 + weights_x];
 			if (decimation_mode < 0)
 			{
-				construct_dt_entry_2d(texels_x, texels_y, weights_x, weights_y, bsd, *wb, packed_dm_idx);
+				construct_dt_entry_2d(texels_x, texels_y, weights_x, weights_y, bsd, packed_dm_idx);
 				decimation_mode_index[weights_y * 16 + weights_x] = packed_dm_idx;
 				decimation_mode = packed_dm_idx;
 
@@ -977,8 +941,6 @@ static void construct_block_size_descriptor_2d(
 	// Determine the texels to use for kmeans clustering
 	assign_kmeans_texels(bsd);
 #endif
-
-	delete wb;
 }
 
 /**
@@ -1003,8 +965,6 @@ static void construct_block_size_descriptor_3d(
 	static constexpr unsigned int MAX_DMI = 6 * 64 + 6 * 8 + 6;
 	int decimation_mode_index[MAX_DMI];
 	unsigned int decimation_mode_count = 0;
-
-	dt_init_working_buffers* wb = new dt_init_working_buffers;
 
 	bsd.dim_x = static_cast<uint8_t>(texels_x);
 	bsd.dim_y = static_cast<uint8_t>(texels_y);
@@ -1031,7 +991,7 @@ static void construct_block_size_descriptor_3d(
 
 				decimation_info& di = bsd.decimation_tables[decimation_mode_count];
 				decimation_mode_index[weights_z * 64 + weights_y * 8 + weights_x] = decimation_mode_count;
-				init_decimation_info_3d(texels_x, texels_y, texels_z, weights_x, weights_y, weights_z, di, *wb);
+				init_decimation_info_3d(texels_x, texels_y, texels_z, weights_x, weights_y, weights_z, di);
 
 				int maxprec_1plane = -1;
 				int maxprec_2planes = -1;
@@ -1161,8 +1121,6 @@ static void construct_block_size_descriptor_3d(
 	// Determine the texels to use for kmeans clustering
 	assign_kmeans_texels(bsd);
 #endif
-
-	delete wb;
 }
 
 /* See header for documentation. */
