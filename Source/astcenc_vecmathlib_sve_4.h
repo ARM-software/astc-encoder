@@ -1559,6 +1559,64 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	return vint4(vreinterpretq_s32_u8(vqtbl4q_u8(tbl.t0123, idx_bytes)));
 }
 
+/**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_32x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this impl
+	uint8x16_t idx_bytes = vreinterpretq_u8_s32(idx.m);
+
+	return vint4(vreinterpretq_s32_u8(vqtbl2q_u8(tbl.t01, idx_bytes)));
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_64x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this impl
+	uint8x16_t idx_bytes = vreinterpretq_u8_s32(idx.m);
+
+	return vint4(vreinterpretq_s32_u8(vqtbl4q_u8(tbl.t0123, idx_bytes)));
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint4 udot4_bytes(vint4 a, vint4 b)
+{
+	svuint8_t bytes_a = svset_neonq_u8(svundef_u8(), vreinterpretq_u8_s32(a.m));
+	svuint8_t bytes_b = svset_neonq_u8(svundef_u8(), vreinterpretq_u8_s32(b.m));
+	svuint32_t result = svdot_u32(svdup_u32(0), bytes_a, bytes_b);
+	return vint4(vreinterpretq_s32_u32(svget_neonq_u32(result)));
+}
+
 #define ASTCENC_HAS_NATIVE_BIT_EXTRACT
 
 /**

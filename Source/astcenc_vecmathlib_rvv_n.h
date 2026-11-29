@@ -1477,6 +1477,78 @@ ASTCENC_SIMD_INLINE vint vtable_lookup_32bit(
 }
 
 /**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint vtable_lookup_8bit(
+	const vtable_32x8& tbl,
+	vint idx,
+	unsigned int count
+) {
+	(void)count;
+	size_t vl = __riscv_vsetvlmax_e8m1();
+	vuint8_t indices = __riscv_vreinterpret_u8m1(__riscv_vreinterpret_u32m1(idx.m));
+	vuint8_t result = __riscv_vrgather(tbl.t0, indices, vl);
+	return vint(__riscv_vreinterpret_i32m1(__riscv_vreinterpret_u32m1(result)));
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint vtable_lookup_8bit(
+	const vtable_64x8& tbl,
+	vint idx,
+	unsigned int count
+) {
+	(void)count;
+	size_t vl = __riscv_vsetvlmax_e8m1();
+	vuint8_t indices = __riscv_vreinterpret_u8m1(__riscv_vreinterpret_u32m1(idx.m));
+	vuint8_t high_indices = __riscv_vsub(indices, 32, vl);
+	vbool8_t is_low = __riscv_vmsltu(indices, 32, vl);
+	vuint8_t result = __riscv_vrgather(tbl.t1, high_indices, vl);
+	result = __riscv_vrgather_mu(is_low, result, tbl.t0, indices, vl);
+	return vint(__riscv_vreinterpret_i32m1(__riscv_vreinterpret_u32m1(result)));
+}
+
+/**
+ * @brief Sum four unsigned byte products in each 32-bit lane.
+ *
+ * @param a   The first packed byte vector, with values in [0,64].
+ * @param b   The second packed byte vector, with values in [0,64].
+ *
+ * @return The four-product sum for each lane.
+ */
+ASTCENC_SIMD_INLINE vint udot4_bytes(vint a, vint b)
+{
+	size_t vl = __riscv_vsetvlmax_e16m1();
+	vuint16_t halves_a = __riscv_vreinterpret_u16m1(__riscv_vreinterpret_u32m1(a.m));
+	vuint16_t halves_b = __riscv_vreinterpret_u16m1(__riscv_vreinterpret_u32m1(b.m));
+	vuint16_t even_a = __riscv_vand(halves_a, 0xFF, vl);
+	vuint16_t even_b = __riscv_vand(halves_b, 0xFF, vl);
+	vuint16_t odd_a = __riscv_vsrl(halves_a, 8, vl);
+	vuint16_t odd_b = __riscv_vsrl(halves_b, 8, vl);
+
+	// Byte pairs sum to at most 8192, so 16-bit intermediates cannot overflow
+	vuint16_t pairs = __riscv_vadd(__riscv_vmul(even_a, even_b, vl),
+	                               __riscv_vmul(odd_a, odd_b, vl), vl);
+	vuint32_t packed_pairs = __riscv_vreinterpret_u32m1(pairs);
+	vuint32_t low = __riscv_vand(packed_pairs, 0xFFFF, vint::vl());
+	vuint32_t high = __riscv_vsrl(packed_pairs, 16, vint::vl());
+	return vint(__riscv_vreinterpret_i32m1(__riscv_vadd(low, high, vint::vl())));
+}
+
+/**
  * @brief Return a vector of interleaved RGBA data.
  *
  * Input vectors have the value stored in the bottom 8 bits of each lane,

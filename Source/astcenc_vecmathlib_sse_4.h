@@ -1495,6 +1495,133 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 #endif
 }
 
+/**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_32x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+#if ASTCENC_SSE >= 41
+	__m128i idxx = idx.m;
+	__m128i result = _mm_shuffle_epi8(tbl.t0.m, idxx);
+
+	if (count > 16)
+	{
+		idxx = _mm_sub_epi8(idxx, _mm_set1_epi8(16));
+		__m128i result2 = _mm_shuffle_epi8(tbl.t1.m, idxx);
+		result = _mm_xor_si128(result, result2);
+	}
+
+	return vint4(result);
+#else
+	(void)count; // unused in this version
+
+	alignas(16) uint8_t scalar_idx[16];
+	alignas(16) uint8_t result[16];
+	_mm_store_si128(reinterpret_cast<__m128i*>(scalar_idx), idx.m);
+
+	for (unsigned int i = 0; i < 16; i++)
+	{
+		result[i] = tbl.data[scalar_idx[i]];
+	}
+	return vint4::load(result);
+#endif
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_64x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+#if ASTCENC_SSE >= 41
+	__m128i idxx = idx.m;
+	__m128i result = _mm_shuffle_epi8(tbl.t0.m, idxx);
+
+	if (count > 16)
+	{
+		idxx = _mm_sub_epi8(idxx, _mm_set1_epi8(16));
+		__m128i result2 = _mm_shuffle_epi8(tbl.t1.m, idxx);
+		result = _mm_xor_si128(result, result2);
+
+		if (count > 32)
+		{
+			idxx = _mm_sub_epi8(idxx, _mm_set1_epi8(16));
+			result2 = _mm_shuffle_epi8(tbl.t2.m, idxx);
+			result = _mm_xor_si128(result, result2);
+
+			if (count > 48)
+			{
+				idxx = _mm_sub_epi8(idxx, _mm_set1_epi8(16));
+				result2 = _mm_shuffle_epi8(tbl.t3.m, idxx);
+				result = _mm_xor_si128(result, result2);
+			}
+		}
+	}
+
+	return vint4(result);
+#else
+	(void)count; // unused in this version
+
+	alignas(16) uint8_t scalar_idx[16];
+	alignas(16) uint8_t result[16];
+	_mm_store_si128(reinterpret_cast<__m128i*>(scalar_idx), idx.m);
+
+	for (unsigned int i = 0; i < 16; i++)
+	{
+		result[i] = tbl.data[scalar_idx[i]];
+	}
+	return vint4::load(result);
+#endif
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint4 udot4_bytes(vint4 a, vint4 b)
+{
+#if ASTCENC_SSE >= 41
+	// 2-element dot product between adjacent byte lanes to signed 16-bit
+	// (actually unsigned*signed, but our values are small enough it doesn't matter)
+	__m128i byte_dot2 = _mm_maddubs_epi16(a.m, b.m);
+
+#else
+	// 2-element dot product between adjacent byte lanes to signed 16-bit
+	__m128i even_mask = _mm_set1_epi16(0x00FF);
+	__m128i even_byte_prod = _mm_mullo_epi16(_mm_and_si128(a.m, even_mask), _mm_and_si128(b.m, even_mask));
+	__m128i odd_byte_prod = _mm_mullo_epi16(_mm_srli_epi16(a.m, 8), _mm_srli_epi16(b.m, 8));
+	__m128i byte_dot2 = _mm_add_epi16(even_byte_prod, odd_byte_prod);
+#endif
+
+	// Use madd to get a horizontal sum of 16-bit values to 32-bit
+	__m128i byte_dot4 = _mm_madd_epi16(byte_dot2, _mm_set1_epi16(1));
+
+	return vint4(byte_dot4);
+}
+
 #if ASTCENC_AVX >= 2
 #define ASTCENC_HAS_NATIVE_BIT_EXTRACT
 #define ASTCENC_HAS_NATIVE_BIT_PERMUTE

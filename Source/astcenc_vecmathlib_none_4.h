@@ -1442,6 +1442,93 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 }
 
 /**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_32x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this version
+	uint8_t scalar_idx[16];
+	uint8_t result[16];
+	std::memcpy(scalar_idx, idx.m, 16);
+
+	for (unsigned int i = 0; i < 16; i++)
+	{
+		result[i] = tbl.data[scalar_idx[i]];
+	}
+	return vint4::load(result);
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_64x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this version
+	uint8_t scalar_idx[16];
+	uint8_t result[16];
+	std::memcpy(scalar_idx, idx.m, 16);
+
+	for (unsigned int i = 0; i < 16; i++)
+	{
+		result[i] = tbl.data[scalar_idx[i]];
+	}
+	return vint4::load(result);
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint4 udot4_bytes(vint4 a, vint4 b)
+{
+	vint4 result;
+	
+	for (unsigned int i = 0; i < 4; i++)
+	{
+		unsigned int ai = a.m[i];
+		unsigned int bi = b.m[i];
+		unsigned int sum = 0;
+
+		// Add the products of the individual bytes. This is endian-neutral because all
+		// four bytes are treated the same.
+		for (unsigned int j = 0; j < 4; j++)
+		{
+			sum += (ai & 0xFF) * (bi & 0xFF);
+			ai >>= 8;
+			bi >>= 8;
+		}
+
+		result.m[i] = sum;
+	}
+
+	return result;
+}
+
+/**
  * @brief Return a vector of interleaved RGBA data.
  *
  * Input vectors have the value stored in the bottom 8 bits of each lane,
