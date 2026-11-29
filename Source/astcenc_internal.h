@@ -419,15 +419,9 @@ struct decimation_info
 
 	/**
 	 * @brief The bilinear contribution to the N texels that use each weight.
-	 * Value is between 0 and 1, stored transposed to improve vectorization.
+	 * Value is between 0 and 16, stored transposed to improve vectorization.
 	 */
 	ASTCENC_ALIGNAS float weights_texel_contribs_tr[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
-
-	/**
-	 * @brief The bilinear contribution to the Nth texel that uses each weight.
-	 * Value is between 0 and 1, stored transposed to improve vectorization.
-	 */
-	float texel_contrib_for_weight[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
 #endif
 };
 
@@ -633,11 +627,12 @@ struct block_size_descriptor
 	uint8_t kmeans_texels[BLOCK_MAX_KMEANS_TEXELS];
 
 	/**
-	 * @brief The canonical 2-partition coverage pattern used during block partition search.
+	 * @brief The first partition's coverage mask used during 2-partition search.
 	 *
+	 * The second partition is the complement within the sampled texels.
 	 * Indexed by remapped index, not physical index.
 	 */
-	uint64_t coverage_bitmaps_2[BLOCK_MAX_PARTITIONINGS][2];
+	uint64_t coverage_bitmaps_2[BLOCK_MAX_PARTITIONINGS];
 
 	/**
 	 * @brief The canonical 3-partition coverage pattern used during block partition search.
@@ -1059,17 +1054,6 @@ struct ASTCENC_ALIGNAS compression_working_buffers
 
 	/** @brief The high weight value in plane 2 for each quant level and decimation mode. */
 	float weight_high_values2[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1];
-};
-
-struct dt_init_working_buffers
-{
-	uint8_t weight_count_of_texel[BLOCK_MAX_TEXELS];
-	uint8_t grid_weights_of_texel[BLOCK_MAX_TEXELS][4];
-	uint8_t weights_of_texel[BLOCK_MAX_TEXELS][4];
-
-	uint8_t texel_count_of_weight[BLOCK_MAX_WEIGHTS];
-	uint8_t texels_of_weight[BLOCK_MAX_WEIGHTS][BLOCK_MAX_TEXELS];
-	uint8_t texel_weights_of_weight[BLOCK_MAX_WEIGHTS][BLOCK_MAX_TEXELS];
 };
 
 /**

@@ -39,12 +39,23 @@ header from the same release to avoid compatibility issues.
     using the specified block error color for the ASTC profile in use. The
     command line tool will write the image, emit a warning, and exit with code
     2 for these failures. Functional errors continue to use exit code 1.
+  * **API Change:** The `ASTCENC_PRE_THOROUGH` preset now maps to numeric
+    quality 95 (previously 98), but still uses the same underlying settings.
+    The `ASTCENC_PRE_VERYTHOROUGH` preset now maps to numeric quality 98
+    (previously 99), and its settings have been reduced so there is a more
+    even increase in compression time as quality increases from 95 to 100.
+  * **API Change:** The `ASTCENC_PRE_FAST` preset now maps to numeric quality
+    20 (previously 10). It settings increase search effort to significantly
+    improve image quality while retaining a substantial speed advantage over
+    `ASTCENC_PRE_MEDIUM`.
   * **CLI Change:** Add support for rate-distortion optimization to reduce
     the size of bundled ASTC texture assets. Enable it by passing the
     `-rdo-lambda` command line option. See the API change above for details.
   * **Feature:** Add an AVX-512 SIMD backend to the library, with a
     corresponding command line tool variant operating on 512-bit vectors.
   * **Build Change:** AVX2 builds now also require BMI and BMI2.
+  * **Feature:** Add 128-bit and 256-bit SVE2 backends requiring BitPerm,
+    with corresponding command line tool variants.
   * **Build Change:** Require C++20 to build the codec, replacing local library
     functions with new standard library operations where possible.
   * **Build Change:** Require Clang 18 or newer, GCC 13 or newer, or Visual
@@ -102,6 +113,8 @@ header from the same release to avoid compatibility issues.
     `interleave_rgba8()`.
   * **Optimization:** Use SVE narrowing stores in the 4-wide implementation of
     `pack_and_store_low_bytes()`.
+  * **Optimization:** Separate the 4-wide SVE implementation from NEON, using
+    predicate masks and SVE2 BitPerm for bit compression and deposition.
 * **Command line tool updates:**
   * **CLI Change:** Writing to an LDR output file format, such as PNG, when
     compressing an HDR image in test mode is now supported. The tool will output

@@ -159,10 +159,10 @@ COMPRESSION
     100 (exhaustive), or to a pre-defined quality preset:
 
         -fastest        (quality 0)
-        -fast           (quality 10)
+        -fast           (quality 20)
         -medium         (quality 60)
-        -thorough       (quality 98)
-        -verythorough   (quality 99)
+        -thorough       (quality 95)
+        -verythorough   (quality 98)
         -exhaustive     (quality 100)
 
     For compression of production content we recommend using the
@@ -322,7 +322,8 @@ ADVANCED COMPRESSION
     that determine the performance-quality tradeoff. Heuristic settings
     default to values that vary based on the quality level and the targeted
     bitrate. The values documented here are provided as an indication of
-    recommended settings and are taken from the high bitrate set.
+    recommended settings and are taken from the high bitrate set, used for
+    blocks with fewer than 25 texels.
 
     -dblimit <number>
         Stop compression work on a block when the PSNR of the block,
@@ -330,12 +331,12 @@ ADVANCED COMPRESSION
         HDR textures. Preset defaults, where N is the number of texels in a
         block, are:
 
-            -fastest      : MAX(63-19*log10(N),  85-35*log10(N))
-            -fast         : MAX(63-19*log10(N),  85-35*log10(N))
-            -medium       : MAX(70-19*log10(N),  95-35*log10(N))
-            -thorough     : MAX(77-19*log10(N), 105-35*log10(N))
-            -verythorough : 999
-            -exhaustive   : 999
+            -fastest      : MAX( 63.2-19*log10(N),  85.2-35*log10(N))
+            -fast         : MAX( 65.9-19*log10(N),  89.1-35*log10(N))
+            -medium       : MAX( 70.0-19*log10(N),  95.0-35*log10(N))
+            -thorough     : MAX( 77.0-19*log10(N), 105.0-35*log10(N))
+            -verythorough : MAX( 83.0-19*log10(N), 111.0-35*log10(N))
+            -exhaustive   : MAX(200.0-19*log10(N), 200.0-35*log10(N))
 
     -partitioncountlimit <number>
         Test up to <number> partitions for each block. Preset defaults are:
@@ -352,7 +353,7 @@ ADVANCED COMPRESSION
         Preset defaults are:
 
             -fastest      :   10 |   6 |   4
-            -fast         :   18 |  10 |   8
+            -fast         :   24 |  17 |  11
             -medium       :   34 |  28 |  16
             -thorough     :   82 |  60 |  30
             -verythorough :  256 | 128 |  64
@@ -362,12 +363,12 @@ ADVANCED COMPRESSION
         Test up to <number> partition indices for this partition count.
         Preset defaults are:
 
-            -fastest      :   2 |  2 |  2
-            -fast         :   2 |  2 |  2
-            -medium       :   2 |  2 |  2
-            -thorough     :   3 |  2 |  2
-            -verythorough :  20 | 14 |  8
-            -exhaustive   :  32 | 32 | 32
+            -fastest      :   2 |  2 |  1
+            -fast         :   2 |  2 |  1
+            -medium       :   2 |  2 |  1
+            -thorough     :   3 |  2 |  1
+            -verythorough :   7 |  6 |  3
+            -exhaustive   :   8 |  8 |  7
 
     -blockmodelimit <centile>
         Test up to <centile> block modes selected from a precomputed
@@ -376,7 +377,7 @@ ADVANCED COMPRESSION
         textures. Preset defaults are:
 
             -fastest      :  43
-            -fast         :  55
+            -fast         :  64
             -medium       :  77
             -thorough     :  94
             -verythorough :  98
@@ -409,7 +410,7 @@ ADVANCED COMPRESSION
         partitions by more than the specified factor. Preset defaults are:
 
             -fastest       : 1.00 | 1.00
-            -fast          : 1.00 | 1.00
+            -fast          : 1.04 | 1.02
             -medium        : 1.10 | 1.05
             -thorough      : 1.35 | 1.15
             -verythorough  : 1.60 | 1.40
@@ -421,10 +422,10 @@ ADVANCED COMPRESSION
         components is below this factor. This option is ineffective for
         normal maps. Preset defaults are:
 
-            -fastest      : 0.50
-            -fast         : 0.65
-            -medium       : 0.85
-            -thorough     : 0.95
+            -fastest      : 0.85
+            -fast         : 0.92
+            -medium       : 0.95
+            -thorough     : 0.97
             -verythorough : 0.98
             -exhaustive   : 0.99
 
@@ -665,9 +666,13 @@ void astcenc_print_header()
 	const char* simdtype = "sse4.1";
 #elif (ASTCENC_SSE == 20)
 	const char* simdtype = "sse2";
-#elif (ASTCENC_SVE == 8)
+#elif (ASTCENC_SVE_WIDTH == 8) && (ASTCENC_SVE >= 2)
+	const char* simdtype = "sve2.256b+bitperm";
+#elif (ASTCENC_SVE_WIDTH == 4) && (ASTCENC_SVE >= 2)
+	const char* simdtype = "sve2.128b+bitperm";
+#elif (ASTCENC_SVE_WIDTH == 8)
 	const char* simdtype = "sve.256b";
-#elif (ASTCENC_SVE == 4)
+#elif (ASTCENC_SVE_WIDTH == 4)
 	const char* simdtype = "sve.128b";
 #elif (ASTCENC_NEON == 1)
 	const char* simdtype = "neon";
@@ -692,7 +697,7 @@ void astcenc_print_header()
 	       VERSION_STRING, bits, simdtype, pcnttype, f16ctype, YEAR_STRING);
 
     // If possible, print hint that 8-wide SVE could be used
-#if ASTCENC_SVE == 4
+#if ASTCENC_SVE_WIDTH == 4
     if (svcntw() == 8)
     {
         printf("Note: This CPU can support 256-bit SVE builds.\n");
