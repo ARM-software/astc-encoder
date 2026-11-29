@@ -1817,12 +1817,16 @@ static void lz_rdo_optimization_passes(
 
 						// Quantize them
 						uint8_t* dec_weights_uquant = tmpbuf.dec_weights_uquant;
+						float dec_weight_scale_ignored;
+						float dec_weight_bias_ignored;
 						compute_quantized_weights_for_decimation(
 							di,
 							0.0f, 1.0f,
 							dec_weights_ideal,
 							tmpbuf.dec_weights_ideal + BLOCK_MAX_WEIGHTS, // ignored, just pass something
 							dec_weights_uquant,
+							dec_weight_scale_ignored,
+							dec_weight_bias_ignored,
 							bm.get_weight_quant_mode());
 
 						// Copy quantized weights into scb

@@ -699,11 +699,16 @@ void compute_ideal_colors_and_weights_2planes(
 float compute_error_of_weight_set_1plane(
 	const endpoints_and_weights& eai,
 	const decimation_info& di,
-	const float* dec_weight_quant_uvalue
+	const float* dec_weight_quant_uvalue,
+	float dec_weight_scale,
+	float dec_weight_bias
 ) {
 	vfloatacc error_summav = vfloatacc::zero();
 	unsigned int texel_count = di.texel_count;
 	promise(texel_count > 0);
+
+	vfloat scalev(dec_weight_scale);
+	vfloat biasv(dec_weight_bias);
 
 	// Process SIMD-width chunks, safe to over-fetch - the extra space is zero initialized
 	if (di.max_texel_weight_count > 2)
@@ -712,6 +717,9 @@ float compute_error_of_weight_set_1plane(
 		{
 			// Compute the bilinear interpolation of the decimated weight grid
 			vfloat current_values = bilinear_infill_vla(di, dec_weight_quant_uvalue, i);
+
+			// Apply scaling
+			current_values = current_values * scalev + biasv;
 
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values = loada(eai.weights + i);
@@ -729,6 +737,9 @@ float compute_error_of_weight_set_1plane(
 			// Compute the bilinear interpolation of the decimated weight grid
 			vfloat current_values = bilinear_infill_vla_2(di, dec_weight_quant_uvalue, i);
 
+			// Apply scaling
+			current_values = current_values * scalev + biasv;
+
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values = loada(eai.weights + i);
 			vfloat diff = current_values - actual_values;
@@ -744,6 +755,9 @@ float compute_error_of_weight_set_1plane(
 		{
 			// Load the weight set directly, without interpolation
 			vfloat current_values = loada(dec_weight_quant_uvalue + i);
+
+			// Apply scaling
+			current_values = current_values * scalev + biasv;
 
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values = loada(eai.weights + i);
@@ -765,11 +779,20 @@ float compute_error_of_weight_set_2planes(
 	const endpoints_and_weights& eai2,
 	const decimation_info& di,
 	const float* dec_weight_quant_uvalue_plane1,
-	const float* dec_weight_quant_uvalue_plane2
+	float dec_weight_scale1,
+	float dec_weight_bias1,
+	const float* dec_weight_quant_uvalue_plane2,
+	float dec_weight_scale2,
+	float dec_weight_bias2
 ) {
 	vfloatacc error_summav = vfloatacc::zero();
 	unsigned int texel_count = di.texel_count;
 	promise(texel_count > 0);
+
+	vfloat scale1v(dec_weight_scale1);
+	vfloat bias1v(dec_weight_bias1);
+	vfloat scale2v(dec_weight_scale2);
+	vfloat bias2v(dec_weight_bias2);
 
 	// Process SIMD-width chunks, safe to over-fetch - the extra space is zero initialized
 	if (di.max_texel_weight_count > 2)
@@ -780,6 +803,9 @@ float compute_error_of_weight_set_2planes(
 			// Compute the bilinear interpolation of the decimated weight grid
 			vfloat current_values1 = bilinear_infill_vla(di, dec_weight_quant_uvalue_plane1, i);
 
+			// Apply scaling
+			current_values1 = current_values1 * scale1v + bias1v;
+
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values1 = loada(eai1.weights + i);
 			vfloat diff = current_values1 - actual_values1;
@@ -788,6 +814,9 @@ float compute_error_of_weight_set_2planes(
 			// Plane 2
 			// Compute the bilinear interpolation of the decimated weight grid
 			vfloat current_values2 = bilinear_infill_vla(di, dec_weight_quant_uvalue_plane2, i);
+
+			// Apply scaling
+			current_values2 = current_values2 * scale2v + bias2v;
 
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values2 = loada(eai2.weights + i);
@@ -805,6 +834,9 @@ float compute_error_of_weight_set_2planes(
 			// Compute the bilinear interpolation of the decimated weight grid
 			vfloat current_values1 = bilinear_infill_vla_2(di, dec_weight_quant_uvalue_plane1, i);
 
+			// Apply scaling
+			current_values1 = current_values1 * scale1v + bias1v;
+
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values1 = loada(eai1.weights + i);
 			vfloat diff = current_values1 - actual_values1;
@@ -813,6 +845,9 @@ float compute_error_of_weight_set_2planes(
 			// Plane 2
 			// Compute the bilinear interpolation of the decimated weight grid
 			vfloat current_values2 = bilinear_infill_vla_2(di, dec_weight_quant_uvalue_plane2, i);
+
+			// Apply scaling
+			current_values2 = current_values2 * scale2v + bias2v;
 
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values2 = loada(eai2.weights + i);
@@ -830,6 +865,9 @@ float compute_error_of_weight_set_2planes(
 			// Load the weight set directly, without interpolation
 			vfloat current_values1 = loada(dec_weight_quant_uvalue_plane1 + i);
 
+			// Apply scaling
+			current_values1 = current_values1 * scale1v + bias1v;
+
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values1 = loada(eai1.weights + i);
 			vfloat diff = current_values1 - actual_values1;
@@ -838,6 +876,9 @@ float compute_error_of_weight_set_2planes(
 			// Plane 2
 			// Load the weight set directly, without interpolation
 			vfloat current_values2 = loada(dec_weight_quant_uvalue_plane2 + i);
+
+			// Apply scaling
+			current_values2 = current_values2 * scale2v + bias2v;
 
 			// Compute the error between the computed value and the ideal weight
 			vfloat actual_values2 = loada(eai2.weights + i);
@@ -989,6 +1030,8 @@ void compute_quantized_weights_for_decimation(
 	const float* dec_weight_ideal_value,
 	float* weight_set_out,
 	uint8_t* quantized_weight_set,
+	float& dec_weight_scale,
+	float& dec_weight_bias,
 	quant_method quant_level
 ) {
 	int weight_count = di.weight_count;
@@ -1019,11 +1062,12 @@ void compute_quantized_weights_for_decimation(
 	float scaled_low_bound = low_bound * scale;
 	rscale *= 1.0f / 64.0f;
 
+	dec_weight_scale = rscale;
+	dec_weight_bias = low_bound;
+
 	vfloat scalev(scale);
 	vfloat scaled_low_boundv(scaled_low_bound);
 	vfloat quant_level_m1v(quant_level_m1);
-	vfloat rscalev(rscale);
-	vfloat low_boundv(low_bound);
 
 	// This runs to the rounded-up SIMD size, which is safe as the loop tail is filled with known
 	// safe data in compute_ideal_weights_for_decimation and arrays are always 64 elements
@@ -1053,8 +1097,8 @@ void compute_quantized_weights_for_decimation(
 			vint weight = select(ixli, ixhi, mask);
 			vfloat ixl = int_to_float(weight);
 
-			// Invert the weight-scaling that was done initially
-			storea(ixl * rscalev + low_boundv, weight_set_out + i);
+			// Store the weights
+			storea(ixl, weight_set_out + i);
 			pack_and_store_low_bytes(weight, quantized_weight_set + i);
 		}
 	}
@@ -1084,8 +1128,8 @@ void compute_quantized_weights_for_decimation(
 			vint weight = select(ixli, ixhi, mask);
 			vfloat ixl = int_to_float(weight);
 
-			// Invert the weight-scaling that was done initially
-			storea(ixl * rscalev + low_boundv, weight_set_out + i);
+			// Store the weights
+			storea(ixl, weight_set_out + i);
 			pack_and_store_low_bytes(weight, quantized_weight_set + i);
 		}
 	}

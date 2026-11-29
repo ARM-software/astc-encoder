@@ -635,6 +635,8 @@ static float compress_symbolic_block_for_partition_1plane(
 		qwt_bitcounts[i] = static_cast<int8_t>(bitcount);
 
 		ASTCENC_ALIGNAS float dec_weights_uquantf[BLOCK_MAX_WEIGHTS];
+		float dec_weight_scale;
+		float dec_weight_bias;
 
 		// Generate the optimized set of weights for the weight mode
 		compute_quantized_weights_for_decimation(
@@ -643,13 +645,17 @@ static float compress_symbolic_block_for_partition_1plane(
 		    dec_weights_ideal + BLOCK_MAX_WEIGHTS * decimation_mode,
 		    dec_weights_uquantf,
 		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i,
+			dec_weight_scale,
+			dec_weight_bias,
 		    bm.get_weight_quant_mode());
 
 		// Compute weight quantization errors for the block mode
 		qwt_errors[i] = compute_error_of_weight_set_1plane(
 		    ei,
 		    di,
-		    dec_weights_uquantf);
+		    dec_weights_uquantf,
+			dec_weight_scale,
+			dec_weight_bias);
 	}
 
 	// Decide the optimal combination of color endpoint encodings and weight encodings
@@ -1018,6 +1024,8 @@ static float compress_symbolic_block_for_partition_2planes(
 		const auto& di = bsd.get_decimation_info(decimation_mode);
 
 		ASTCENC_ALIGNAS float dec_weights_uquantf[BLOCK_MAX_WEIGHTS];
+		float dec_weight_scale1, dec_weight_scale2;
+		float dec_weight_bias1, dec_weight_bias2;
 
 		// Generate the optimized set of weights for the mode
 		compute_quantized_weights_for_decimation(
@@ -1027,6 +1035,8 @@ static float compress_symbolic_block_for_partition_2planes(
 		    dec_weights_ideal + BLOCK_MAX_WEIGHTS * decimation_mode,
 		    dec_weights_uquantf,
 		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i,
+			dec_weight_scale1,
+			dec_weight_bias1,
 		    bm.get_weight_quant_mode());
 
 		compute_quantized_weights_for_decimation(
@@ -1036,6 +1046,8 @@ static float compress_symbolic_block_for_partition_2planes(
 		    dec_weights_ideal + BLOCK_MAX_WEIGHTS * decimation_mode + WEIGHTS_PLANE2_OFFSET,
 		    dec_weights_uquantf + WEIGHTS_PLANE2_OFFSET,
 		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i + WEIGHTS_PLANE2_OFFSET,
+			dec_weight_scale2,
+			dec_weight_bias2,
 		    bm.get_weight_quant_mode());
 
 		// Compute weight quantization errors for the block mode
@@ -1044,7 +1056,11 @@ static float compress_symbolic_block_for_partition_2planes(
 		    ei2,
 		    di,
 		    dec_weights_uquantf,
-		    dec_weights_uquantf + WEIGHTS_PLANE2_OFFSET);
+			dec_weight_scale1,
+			dec_weight_bias1,
+		    dec_weights_uquantf + WEIGHTS_PLANE2_OFFSET,
+			dec_weight_scale2,
+			dec_weight_bias2);
 	}
 
 	// Decide the optimal combination of color endpoint encodings and weight encodings
