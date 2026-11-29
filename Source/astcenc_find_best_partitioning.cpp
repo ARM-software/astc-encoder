@@ -271,23 +271,23 @@ static void kmeans_update(
 /**
  * @brief Compute bit-mismatch for partitioning in 2-partition mode.
  *
- * @param a             The texel assignment bitvector for the block.
- * @param b             The texel assignment bitvector for the partition table.
+ * The second partition is the exact inverse assignment of the first, so this function only needs
+ * to accept bitvectors for the first partition.
+ *
+ * @param a             The first partition's texel assignment bitvector for the block.
+ * @param b             The first partition's texel assignment bitvector for the partition table.
  * @param texel_count   The number of sampled texels.
  *
  * @return    The number of bit mismatches.
  */
 static inline uint8_t partition_mismatch2(
-	const uint64_t a[2],
-	const uint64_t b[2],
+	uint64_t a,
+	uint64_t b,
 	unsigned int texel_count
 ) {
-	// Both bitmap pairs assign every sampled texel exactly once, with unused bits zero. Their
-	// second masks are complements within the sample, so the two corresponding XORs have equal
-	// popcounts, so we only need to calculate the first one. Swapping partition labels changes the
-	// mismatch count to texel_count - mismatch
-	unsigned int mismatch = std::popcount(a[0] ^ b[0]);
+	unsigned int mismatch = std::popcount(a ^ b);
 
+	// Partition one = mismatch, partition two = texel_count - mismatch
 	return static_cast<uint8_t>(astc::min(mismatch, texel_count - mismatch));
 }
 
@@ -395,7 +395,7 @@ static void count_partition_mismatch_bits(
 		unsigned int texel_count = astc::min(bsd.texel_count, BLOCK_MAX_KMEANS_TEXELS);
 		for (unsigned int i = 0; i < active_count; i++)
 		{
-			mismatch_counts[i] = partition_mismatch2(bitmaps, bsd.coverage_bitmaps_2[i], texel_count);
+			mismatch_counts[i] = partition_mismatch2(bitmaps[0], bsd.coverage_bitmaps_2[i], texel_count);
 			assert(mismatch_counts[i] < BLOCK_MAX_KMEANS_TEXELS);
 			assert(mismatch_counts[i] < bsd.texel_count);
 		}

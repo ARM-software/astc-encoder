@@ -361,10 +361,13 @@ static bool generate_one_partition_info_entry(
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Populate the coverage bitmaps for 2/3/4 partitions
+	unsigned int bitmap_count = partition_count;
 	uint64_t* bitmaps { nullptr };
 	if (partition_count == 2)
 	{
-		bitmaps = bsd.coverage_bitmaps_2[partition_remap_index];
+		// Two partitions only store one bitmap, because second is inverse of the first
+		bitmap_count = 1;
+		bitmaps = &bsd.coverage_bitmaps_2[partition_remap_index];
 	}
 	else if (partition_count == 3)
 	{
@@ -378,7 +381,7 @@ static bool generate_one_partition_info_entry(
 	if (bitmaps)
 	{
 		// Populate the partition coverage bitmap
-		for (unsigned int i = 0; i < partition_count; i++)
+		for (unsigned int i = 0; i < bitmap_count; i++)
 		{
 			bitmaps[i] = 0ULL;
 		}
@@ -387,7 +390,11 @@ static bool generate_one_partition_info_entry(
 		for (unsigned int i = 0; i < texels_to_process; i++)
 		{
 			unsigned int idx = bsd.kmeans_texels[i];
-			bitmaps[pi.partition_of_texel[idx]] |= 1ULL << i;
+			unsigned int partition = pi.partition_of_texel[idx];
+			if (partition < bitmap_count)
+			{
+				bitmaps[partition] |= 1ULL << i;
+			}
 		}
 	}
 #endif
@@ -488,6 +495,13 @@ static void order_partition_table(
 		bsd.partitioning_search_indices[partition_count - 2][order[i]] = static_cast<uint16_t>(i);
 	}
 
+	unsigned int bitmap_count = partition_count;
+	if (partition_count == 2)
+	{
+		// Two partitions only store one bitmap, because second is inverse of the first
+		bitmap_count = 1;
+	}
+
 	for (unsigned int i = 0; i < count; i++)
 	{
 		while (destinations[i] != i)
@@ -498,8 +512,8 @@ static void order_partition_table(
 			uint64_t* bitmaps_target;
 			if (partition_count == 2)
 			{
-				bitmaps_i = bsd.coverage_bitmaps_2[i];
-				bitmaps_target = bsd.coverage_bitmaps_2[target];
+				bitmaps_i = &bsd.coverage_bitmaps_2[i];
+				bitmaps_target = &bsd.coverage_bitmaps_2[target];
 			}
 			else if (partition_count == 3)
 			{
@@ -512,7 +526,7 @@ static void order_partition_table(
 				bitmaps_target = bsd.coverage_bitmaps_4[target];
 			}
 
-			for (unsigned int p = 0; p < partition_count; p++)
+			for (unsigned int p = 0; p < bitmap_count; p++)
 			{
 				std::swap(bitmaps_i[p], bitmaps_target[p]);
 			}
