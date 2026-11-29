@@ -1612,6 +1612,66 @@ ASTCENC_SIMD_INLINE vint16 vtable_lookup_32bit(
 }
 
 /**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint16 vtable_lookup_8bit(
+    const vtable16_32x8& tbl,
+    vint16 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this implementation
+	__m512i r = _mm512_permutexvar_epi8(idx.m, tbl.t0.m);
+	return vint16(r);
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint16 vtable_lookup_8bit(
+    const vtable16_64x8& tbl,
+    vint16 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this implementation
+	__m512i r = _mm512_permutexvar_epi8(idx.m, tbl.t0.m);
+	return vint16(r);
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint16 udot4_bytes(vint16 a, vint16 b)
+{
+	// 2-element dot product between adjacent byte lanes to signed 16-bit
+	// (actually unsigned*signed, but our values are small enough it doesn't matter)
+	__m512i byte_dot2 = _mm512_maddubs_epi16(a.m, b.m);
+
+	// Use madd to get a horizontal sum of 16-bit values to 32-bit
+	__m512i byte_dot4 = _mm512_madd_epi16(byte_dot2, _mm512_set1_epi16(1));
+
+	return vint16(byte_dot4);
+}
+
+/**
  * @brief Return a vector of interleaved RGBA data.
  *
  * Input vectors have the value stored in the bottom 8 bits of each lane,

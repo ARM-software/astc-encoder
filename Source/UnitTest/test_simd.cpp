@@ -1528,6 +1528,95 @@ TEST(SuiteVfloat4, float_to_int)
 	EXPECT_EQ(r.lane<3>(), 4);
 }
 
+/** @brief Packed byte lookups cover every entry and the row boundaries for both table sizes. */
+TEST(SuiteVint, vtable_lookup_8bit)
+{
+	auto data = std::make_unique<uint8_t[]>(64);
+	auto data32 = std::make_unique<uint8_t[]>(32);
+	for (unsigned int i = 0; i < 64; i++)
+	{
+		data[i] = static_cast<uint8_t>(255 - 3 * i);
+		if (i < 32)
+		{
+			data32[i] = data[i];
+		}
+	}
+
+	vtable_32x8 table32;
+	vtable_64x8 table64;
+	vtable_prepare(table32, data32.get());
+	vtable_prepare(table64, data.get());
+
+	for (unsigned int count = 1; count <= 64; count++)
+	{
+		for (unsigned int first = 0; first < count; first++)
+		{
+			uint8_t indices[ASTCENC_SIMD_WIDTH * 4];
+			for (unsigned int i = 0; i < ASTCENC_SIMD_WIDTH * 4; i++)
+			{
+				indices[i] = static_cast<uint8_t>((first + i) % count);
+			}
+
+			vint index = vint::load(indices);
+			vint result = vtable_lookup_8bit(table64, index, count);
+			int lanes[ASTCENC_SIMD_WIDTH];
+			uint8_t bytes[ASTCENC_SIMD_WIDTH * 4];
+			store(result, lanes);
+			std::memcpy(bytes, lanes, sizeof(bytes));
+			for (unsigned int i = 0; i < ASTCENC_SIMD_WIDTH * 4; i++)
+			{
+				EXPECT_EQ(bytes[i], data[indices[i]]);
+			}
+
+			if (count <= 32)
+			{
+				result = vtable_lookup_8bit(table32, index, count);
+				store(result, lanes);
+				std::memcpy(bytes, lanes, sizeof(bytes));
+				for (unsigned int i = 0; i < ASTCENC_SIMD_WIDTH * 4; i++)
+				{
+					EXPECT_EQ(bytes[i], data[indices[i]]);
+				}
+			}
+		}
+	}
+}
+
+/** @brief Packed byte dot products match scalar sums, including their maximum inputs. */
+TEST(SuiteVint, udot4_bytes)
+{
+	for (unsigned int first = 0; first <= 64; first++)
+	{
+		uint8_t a[ASTCENC_SIMD_WIDTH * 4];
+		uint8_t b[ASTCENC_SIMD_WIDTH * 4];
+		for (unsigned int i = 0; i < ASTCENC_SIMD_WIDTH * 4; i++)
+		{
+			a[i] = static_cast<uint8_t>((first + i) % 65);
+			b[i] = static_cast<uint8_t>((first + 3 * i) % 65);
+			if (first == 64)
+			{
+				a[i] = 64;
+				b[i] = 64;
+			}
+		}
+
+		vint result = udot4_bytes(vint::load(a), vint::load(b));
+		int lanes[ASTCENC_SIMD_WIDTH];
+		store(result, lanes);
+		for (unsigned int lane = 0; lane < ASTCENC_SIMD_WIDTH; lane++)
+		{
+			int expected = 0;
+			for (unsigned int byte = 0; byte < 4; byte++)
+			{
+				unsigned int i = lane * 4 + byte;
+				expected += a[i] * b[i];
+			}
+
+			EXPECT_EQ(lanes[lane], expected);
+		}
+	}
+}
+
 /** @brief Optional UNORM8 rounding matches scalar decoding for every value and channel mask. */
 TEST(SuiteVint, apply_unorm8_rounding)
 {

@@ -1313,6 +1313,78 @@ ASTCENC_SIMD_INLINE vint8 vtable_lookup_32bit(
 	return vint8(svreinterpret_s32_u8(result));
 }
 
+/**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint8 vtable_lookup_8bit(
+    const vtable8_32x8& tbl,
+    vint8 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this impl
+	svuint8_8_t idx8 = svreinterpret_u8_s32(idx.m);
+	svuint8_8_t result = svtbl_u8(tbl.t0, idx8);
+
+	return vint8(svreinterpret_s32_u8(result));
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint8 vtable_lookup_8bit(
+    const vtable8_64x8& tbl,
+    vint8 idx,
+	unsigned int count
+) {
+	svuint8_8_t idx8 = svreinterpret_u8_s32(idx.m);
+#if (ASTCENC_SVE >= 2)
+	(void)count; // unused in this impl
+	svuint8_t result = svtbl2_u8(svcreate2_u8(tbl.t0, tbl.t1), idx8);
+#else
+	svuint8_8_t result = svtbl_u8(tbl.t0, idx8);
+	if (count > 32)
+	{
+		idx8 = svsub_u8_x(svptrue_b8(), idx8, svdup_u8(32));
+		svuint8_8_t t1_lookup = svtbl_u8(tbl.t1, idx8);
+
+		result = svorr_u8_x(svptrue_b8(), result, t1_lookup);
+	}
+#endif
+
+	return vint8(svreinterpret_s32_u8(result));
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint8 udot4_bytes(vint8 a, vint8 b)
+{
+	svuint8_8_t a_u8 = svreinterpret_u8_s32(a.m);
+	svuint8_8_t b_u8 = svreinterpret_u8_s32(b.m);
+
+	svuint32_8_t udot4 = svdot_u32(svdup_u32(0), a_u8, b_u8);
+	return vint8(svreinterpret_s32_u32(udot4));
+}
+
 #if (ASTCENC_SVE >= 2)
 
 #define ASTCENC_USE_NATIVE_INTERLEAVE_RGBA8_8 1

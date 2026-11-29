@@ -1371,6 +1371,96 @@ ASTCENC_SIMD_INLINE vint8 vtable_lookup_32bit(
 }
 
 /**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint8 vtable_lookup_8bit(
+    const vtable8_32x8& tbl,
+    vint8 idx,
+	unsigned int count
+) {
+	__m256i idxx = idx.m;
+	__m256i result = _mm256_shuffle_epi8(tbl.t0.m, idxx);
+
+	if (count > 16)
+	{
+		idxx = _mm256_sub_epi8(idxx, _mm256_set1_epi8(16));
+		__m256i result2 = _mm256_shuffle_epi8(tbl.t1.m, idxx);
+		result = _mm256_xor_si256(result, result2);
+	}
+
+	return vint8(result);
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint8 vtable_lookup_8bit(
+    const vtable8_64x8& tbl,
+    vint8 idx,
+	unsigned int count
+) {
+	__m256i idxx = idx.m;
+	__m256i result = _mm256_shuffle_epi8(tbl.t0.m, idxx);
+
+	if (count > 16)
+	{
+		idxx = _mm256_sub_epi8(idxx, _mm256_set1_epi8(16));
+		__m256i result2 = _mm256_shuffle_epi8(tbl.t1.m, idxx);
+		result = _mm256_xor_si256(result, result2);
+
+		if (count > 32)
+		{
+			idxx = _mm256_sub_epi8(idxx, _mm256_set1_epi8(16));
+			result2 = _mm256_shuffle_epi8(tbl.t2.m, idxx);
+			result = _mm256_xor_si256(result, result2);
+
+			if (count > 48)
+			{
+				idxx = _mm256_sub_epi8(idxx, _mm256_set1_epi8(16));
+				result2 = _mm256_shuffle_epi8(tbl.t3.m, idxx);
+				result = _mm256_xor_si256(result, result2);
+			}
+		}
+	}
+
+	return vint8(result);
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint8 udot4_bytes(vint8 a, vint8 b)
+{
+	// 2-element dot product between adjacent byte lanes to signed 16-bit
+	// (actually unsigned*signed, but our values are small enough it doesn't matter)
+	__m256i byte_dot2 = _mm256_maddubs_epi16(a.m, b.m);
+
+	// Use madd to get a horizontal sum of 16-bit values to 32-bit
+	__m256i byte_dot4 = _mm256_madd_epi16(byte_dot2, _mm256_set1_epi16(1));
+
+	return vint8(byte_dot4);
+}
+
+/**
  * @brief Store a vector, skipping masked lanes.
  *
  * All masked lanes must be at the end of vector, after all non-masked lanes.

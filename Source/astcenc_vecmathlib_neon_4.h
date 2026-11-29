@@ -1341,6 +1341,70 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	return vint4(vreinterpretq_s32_u8(vqtbl4q_u8(tbl.t0123, idx_bytes)));
 }
 
+/**
+ * @brief Perform a vtable lookup in a 32x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_32x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this impl
+	uint8x16_t idx_bytes = vreinterpretq_u8_s32(idx.m);
+
+	return vint4(vreinterpretq_s32_u8(vqtbl2q_u8(tbl.t01, idx_bytes)));
+}
+
+/**
+ * @brief Perform a vtable lookup in a 64x 8-bit table with 8-bit indices.
+ *
+ * @param tbl     The prepared lookup table.
+ * @param idx     The packed byte indices, must be less than @c count.
+ * @param count   The number of valid table entries.
+ *
+ * @return The selected bytes, packed into a vector.
+ */
+ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
+    const vtable4_64x8& tbl,
+    vint4 idx,
+	unsigned int count
+) {
+	(void)count; // unused in this impl
+	uint8x16_t idx_bytes = vreinterpretq_u8_s32(idx.m);
+
+	return vint4(vreinterpretq_s32_u8(vqtbl4q_u8(tbl.t0123, idx_bytes)));
+}
+
+/**
+ * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
+ *
+ * Used for bilinear filtering. Only used with values in [0,64], so
+ * almost any byte dot product-type operation, no matter the signedness
+ * or internal overflow handling, works.
+ *
+ * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ */
+ASTCENC_SIMD_INLINE vint4 udot4_bytes(vint4 a, vint4 b)
+{
+	uint8x16_t a_u8 = vreinterpretq_u8_s32(a.m);
+	uint8x16_t b_u8 = vreinterpretq_u8_s32(b.m);
+
+	// This can use UDOT on ARMv8.2 targets
+	uint16x8_t prod0 = vmull_u8(vget_low_u8(a_u8), vget_low_u8(b_u8));
+	uint16x8_t prod1 = vmull_high_u8(a_u8, b_u8);
+	uint16x8_t udot2 = vpaddq_u16(prod0, prod1); // sum across pairs
+	uint32x4_t udot4 = vpaddlq_u16(udot2); // sum across pairs again
+
+	return vint4(vreinterpretq_s32_u32(udot4));
+}
+
 #define ASTCENC_HAS_NATIVE_BIT_EXTRACT
 
 /**
