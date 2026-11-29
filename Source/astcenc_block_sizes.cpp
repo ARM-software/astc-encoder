@@ -239,6 +239,38 @@ static bool decode_block_mode_3d(
 	        weight_bits <= BLOCK_MAX_WEIGHT_BITS);
 }
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
+/**
+ * @brief Fill in the non-transposed texel interpolation fields from the transposed ones.
+ *
+ * @param[out] di          The decimation info structure to poulate.
+ */
+static void populate_non_transposed_weights(
+	decimation_info& di
+) {
+	// Zero-initialize everything first
+	for (unsigned int i = 0; i < BLOCK_MAX_TEXELS * 4; i++)
+	{
+		di.texel_weights[i] = 0;
+	}
+
+	for (unsigned int i = 0; i < BLOCK_MAX_TEXELS * 4; i++)
+	{
+		di.texel_weight_contribs_int[i] = 0;
+	}
+
+	// Then populate the non-transposed fields
+	for (unsigned int i = 0; i < di.texel_count; i++)
+	{
+		for (unsigned int j = 0; j < 4; j++)
+		{
+			di.texel_weights[i * 4 + j] = di.texel_weights_tr[j][i];
+			di.texel_weight_contribs_int[i * 4 + j] = di.texel_weight_contribs_int_tr[j][i];
+		}
+	}
+}
+#endif
+
 /**
  * @brief Create a 2D decimation entry for a block-size and weight-decimation pair.
  *
@@ -402,6 +434,10 @@ static void init_decimation_info_2d(
 	di.weight_x = static_cast<uint8_t>(weights_x);
 	di.weight_y = static_cast<uint8_t>(weights_y);
 	di.weight_z = 1;
+
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
+	populate_non_transposed_weights(di);
+#endif
 }
 
 /**
@@ -641,6 +677,10 @@ static void init_decimation_info_3d(
 	di.weight_x = static_cast<uint8_t>(weights_x);
 	di.weight_y = static_cast<uint8_t>(weights_y);
 	di.weight_z = static_cast<uint8_t>(weights_z);
+
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
+	populate_non_transposed_weights(di);
+#endif
 }
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)

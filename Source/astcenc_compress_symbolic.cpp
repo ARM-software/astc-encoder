@@ -653,7 +653,7 @@ static float compress_symbolic_block_for_partition_1plane(
 		qwt_errors[i] = compute_error_of_weight_set_1plane(
 		    ei,
 		    di,
-		    dec_weights_uquantf,
+		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i,
 			dec_weight_scale,
 			dec_weight_bias);
 	}
@@ -1055,10 +1055,10 @@ static float compress_symbolic_block_for_partition_2planes(
 		    ei1,
 		    ei2,
 		    di,
-		    dec_weights_uquantf,
+		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i,
 			dec_weight_scale1,
 			dec_weight_bias1,
-		    dec_weights_uquantf + WEIGHTS_PLANE2_OFFSET,
+		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i + WEIGHTS_PLANE2_OFFSET,
 			dec_weight_scale2,
 			dec_weight_bias2);
 	}
