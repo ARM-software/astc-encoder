@@ -9,7 +9,7 @@ at 3.9 GHz, running `astcenc` using AVX2 and 12 threads.
 <!-- ---------------------------------------------------------------------- -->
 ## 6.0.0
 
-**Status:** Released November 2026.
+**Status:** In development.
 
 The 6.0.0 release is a major release, adding support for rate-distortion
 optimization (RDO) to both the CLI and the library, and support for AVX-512 as
