@@ -627,11 +627,12 @@ struct block_size_descriptor
 	uint8_t kmeans_texels[BLOCK_MAX_KMEANS_TEXELS];
 
 	/**
-	 * @brief The canonical 2-partition coverage pattern used during block partition search.
+	 * @brief The first partition's coverage mask used during 2-partition search.
 	 *
+	 * The second partition is the complement within the sampled texels.
 	 * Indexed by remapped index, not physical index.
 	 */
-	uint64_t coverage_bitmaps_2[BLOCK_MAX_PARTITIONINGS][2];
+	uint64_t coverage_bitmaps_2[BLOCK_MAX_PARTITIONINGS];
 
 	/**
 	 * @brief The canonical 3-partition coverage pattern used during block partition search.
