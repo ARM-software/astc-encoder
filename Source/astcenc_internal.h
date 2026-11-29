@@ -1982,8 +1982,10 @@ void compute_ideal_weights_for_decimation(
  * @param      low_bound                 The lowest weight allowed.
  * @param      high_bound                The highest weight allowed.
  * @param      dec_weight_ideal_value    The ideal weight set.
- * @param[out] dec_weight_quant_uvalue   The output quantized weight as a float.
+ * @param[out] dec_weight_quant_uvalue   The output quantized weight as a float, still in the 0-64 integer range.
  * @param[out] dec_weight_uquant         The quantized weights in the unquantized 0-64 integer range.
+ * @param[out] dec_weight_scale          The scale applied to integer-range weights to get the float equivalent.
+ * @param[out] dec_weight_bias           The bias applied to integer-range weigths to get the float equivalent.
  * @param      quant_level               The desired weight quant level.
  */
 void compute_quantized_weights_for_decimation(
@@ -1993,6 +1995,8 @@ void compute_quantized_weights_for_decimation(
 	const float* dec_weight_ideal_value,
 	float* dec_weight_quant_uvalue,
 	uint8_t* dec_weight_uquant,
+	float& dec_weight_scale,
+	float& dec_weight_bias,
 	quant_method quant_level);
 
 /**
@@ -2005,13 +2009,17 @@ void compute_quantized_weights_for_decimation(
  * @param eai                       The ideal weights for the full grid.
  * @param di                        The selected weight decimation.
  * @param dec_weight_quant_uvalue   The quantized weights for the decimated grid.
+ * @param dec_weight_scale          The scale factor to be applied to weights.
+ * @param dec_weight_bias           The bias to be applied to weights.
  *
  * @return The accumulated error.
  */
 float compute_error_of_weight_set_1plane(
 	const endpoints_and_weights& eai,
 	const decimation_info& di,
-	const float* dec_weight_quant_uvalue);
+	const float* dec_weight_quant_uvalue,
+	float dec_weight_scale,
+	float dec_weight_bias);
 
 /**
  * @brief Compute the error of a decimated weight set for 2 planes.
@@ -2024,7 +2032,11 @@ float compute_error_of_weight_set_1plane(
  * @param eai2                             The ideal weights for the full grid and plane 2.
  * @param di                               The selected weight decimation.
  * @param dec_weight_quant_uvalue_plane1   The quantized weights for the decimated grid plane 1.
+ * @param dec_weight_scale1                The scale factor to be applied to weight plane 1.
+ * @param dec_weight_bias1                 The bias to be applied to weight plane 1.
  * @param dec_weight_quant_uvalue_plane2   The quantized weights for the decimated grid plane 2.
+ * @param dec_weight_scale2                The scale factor to be applied to weight plane 2.
+ * @param dec_weight_bias2                 The bias to be applied to weight plane 2.
  *
  * @return The accumulated error.
  */
@@ -2033,7 +2045,11 @@ float compute_error_of_weight_set_2planes(
 	const endpoints_and_weights& eai2,
 	const decimation_info& di,
 	const float* dec_weight_quant_uvalue_plane1,
-	const float* dec_weight_quant_uvalue_plane2);
+	float dec_weight_scale1,
+	float dec_weight_bias1,
+	const float* dec_weight_quant_uvalue_plane2,
+	float dec_weight_scale2,
+	float dec_weight_bias2);
 
 /**
  * @brief Pack a single pair of color endpoints as effectively as possible.
