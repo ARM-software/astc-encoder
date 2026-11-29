@@ -14,14 +14,21 @@ on:
     branches:
       - main
     paths:
+      - 'Source/astcenc_vecmathlib.h'
+      - 'Source/astcenc_vecmathlib_common_4.h'
+      - 'Source/astcenc_vecmathlib_none_4.h'
       - 'Source/astcenc_vecmathlib_rvv_n.h'
       - 'Source/UnitTest/test_simd.cpp'
       - '.github/workflows/build_test_rv.yaml'
 
 jobs:
-  build-ubuntu-rvv256-clang:
-    name: Ubuntu rvv256 Clang
+  build-ubuntu-rvv-clang:
+    name: Ubuntu rvv${{ matrix.width }} Clang
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [128, 256]
     steps:
       - name: Git checkout
         uses: actions/checkout@v6
@@ -50,10 +57,21 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Verify RVV backend selection
+        run: |
+          clang++-20 --target=riscv64-linux-gnu \
+            -march=rv64gcv_zvl${{ matrix.width }}b -mrvv-vector-bits=zvl \
+            -std=c++20 -I Source -x c++ -fsyntax-only - <<'EOF'
+          #include "astcenc_internal.h"
+          #if !defined(ASTC_VECMATHLIB_RVV_N_H_INCLUDED)
+          #error "RVV backend was not selected"
+          #endif
+          EOF
+
       - name: Build release
         run: |
           export CXX=clang++-20
-          export CXXFLAGS="--target=riscv64-linux-gnu -march=rv64gcv_zvl256b -mrvv-vector-bits=zvl"
+          export CXXFLAGS="--target=riscv64-linux-gnu -march=rv64gcv_zvl${{ matrix.width }}b -mrvv-vector-bits=zvl"
           mkdir build_rel
           cd build_rel
           cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_NONE=ON ..
@@ -62,7 +80,7 @@ jobs:
       - name: Build debug
         run: |
           export CXX=clang++-20
-          export CXXFLAGS="--target=riscv64-linux-gnu -march=rv64gcv_zvl256b -mrvv-vector-bits=zvl"
+          export CXXFLAGS="--target=riscv64-linux-gnu -march=rv64gcv_zvl${{ matrix.width }}b -mrvv-vector-bits=zvl"
           mkdir build_dbg
           cd build_dbg
           cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_NONE=ON ..
@@ -70,19 +88,19 @@ jobs:
 
       - name: Run unit tests
         run: |
-          export QEMU_CPU="max,vlen=256,rvv_ta_all_1s=on,rvv_ma_all_1s=on"
+          export QEMU_CPU="max,vlen=${{ matrix.width }},rvv_ta_all_1s=on,rvv_ma_all_1s=on"
           export QEMU_LD_PREFIX="/usr/riscv64-linux-gnu"
           ctest --rerun-failed --output-on-failure
         working-directory: build_rel
 
       - name: Run functional tests
         run: |
-          export QEMU_CPU="max,vlen=256,rvv_ta_all_1s=on,rvv_ma_all_1s=on"
+          export QEMU_CPU="max,vlen=${{ matrix.width }},rvv_ta_all_1s=on,rvv_ma_all_1s=on"
           export QEMU_LD_PREFIX="/usr/riscv64-linux-gnu"
           python ./Test/astc_test_functional.py CLIPTest --encoder none --skip-thread-count
 
       - name: Run image tests
         run: |
-          export QEMU_CPU="max,vlen=256,rvv_ta_all_1s=on,rvv_ma_all_1s=on"
+          export QEMU_CPU="max,vlen=${{ matrix.width }},rvv_ta_all_1s=on,rvv_ma_all_1s=on"
           export QEMU_LD_PREFIX="/usr/riscv64-linux-gnu"
           python ./Test/astc_test_image.py --encoder none --test-set Small --pairwise
