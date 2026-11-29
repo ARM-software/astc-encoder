@@ -403,6 +403,10 @@ static bool realign_weights_decimated(
 			float uqw_down = static_cast<float>(prev_and_next & 0xFF);
 			float uqw_up = static_cast<float>((prev_and_next >> 8) & 0xFF);
 
+			// Verify that all weights stay in range
+			assert((uqw_down >= 0.0f) && (uqw_down <= uqw_base));
+			assert((uqw_up >= uqw_base) && (uqw_up <= 64.0f));
+
 			float uqw_diff_down = uqw_down - uqw_base;
 			float uqw_diff_up = uqw_up - uqw_base;
 
@@ -451,25 +455,27 @@ static bool realign_weights_decimated(
 			float error_down = uqw_diff_down * (error_linear2 + uqw_diff_down * error_quadratic);
 			float error_up = uqw_diff_up * (error_linear2 + uqw_diff_up * error_quadratic);
 
-			// Check if the prev or next error is better, and if so use it
-			bool weight_adjusted = false;
-			if ((error_up < 0.0f) && (error_up < error_down) && (uqw < 64))
+			// Clamped table neighbors give zero error deltas at the weight bounds
+			// The negative-error tests therefore also enforce the weight range
+			int uqw_new = uqw;
+			if (error_down < 0.0f)
 			{
-				uq_weightsf[we_idx] = uqw_up;
-				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_up);
-				weight_adjusted = true;
-			}
-			else if ((error_down < 0.0f) && (uqw > 0))
-			{
-				uq_weightsf[we_idx] = uqw_down;
-				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_down);
-				weight_adjusted = true;
+				uqw_new = static_cast<int>(prev_and_next & 0xFF);
 			}
 
-			if (weight_adjusted)
+			if ((error_up < 0.0f) && (error_up < error_down))
 			{
+				uqw_new = static_cast<int>((prev_and_next >> 8) & 0xFF);
+			}
+
+			bool is_weight_adjusted = uqw_new != uqw;
+			if (is_weight_adjusted)
+			{
+				float uqw_newf = static_cast<float>(uqw_new);
+				uq_weightsf[we_idx] = uqw_newf;
+				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_new);
 				adjustments = true;
-				float weight_delta = uq_weightsf[we_idx] - uqw_base;
+				float weight_delta = uqw_newf - uqw_base;
 
 				// Integer weights and interpolation coefficients make this update exact
 				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
