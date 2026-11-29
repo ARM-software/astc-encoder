@@ -1644,60 +1644,36 @@ void recompute_ideal_colors_2planes(
 	promise(texel_count > 0);
 	promise(weight_count > 0);
 
-	ASTCENC_ALIGNAS float dec_weight_plane1[BLOCK_MAX_WEIGHTS_2PLANE];
-	ASTCENC_ALIGNAS float dec_weight_plane2[BLOCK_MAX_WEIGHTS_2PLANE];
-
 	assert(weight_count <= BLOCK_MAX_WEIGHTS_2PLANE);
-
-	for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
-	{
-		vint unquant_value1(dec_weights_uquant_plane1 + i);
-		vfloat unquant_value1f = int_to_float(unquant_value1) * vfloat(1.0f / 64.0f);
-		storea(unquant_value1f, dec_weight_plane1 + i);
-
-		vint unquant_value2(dec_weights_uquant_plane2 + i);
-		vfloat unquant_value2f = int_to_float(unquant_value2) * vfloat(1.0f / 64.0f);
-		storea(unquant_value2f, dec_weight_plane2 + i);
-	}
 
 	ASTCENC_ALIGNAS float undec_weight_plane1[BLOCK_MAX_TEXELS];
 	ASTCENC_ALIGNAS float undec_weight_plane2[BLOCK_MAX_TEXELS];
 
-	float* undec_weight_plane1_ref;
-	float* undec_weight_plane2_ref;
+	if (di.max_texel_weight_count > 1)
+	{
+		vtable_32x8 weights1, weights2;
+		vtable_prepare(weights1, dec_weights_uquant_plane1);
+		vtable_prepare(weights2, dec_weights_uquant_plane2);
 
-	if (di.max_texel_weight_count == 1)
-	{
-		undec_weight_plane1_ref = dec_weight_plane1;
-		undec_weight_plane2_ref = dec_weight_plane2;
-	}
-	else if (di.max_texel_weight_count <= 2)
-	{
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_vla_2(di, dec_weight_plane1, i);
-			storea(weight, undec_weight_plane1 + i);
+			vfloat weight = bilinear_infill_int(di, weights1, i);
+			storea(weight * vfloat(1.0f / 64.0f), undec_weight_plane1 + i);
 
-			weight = bilinear_infill_vla_2(di, dec_weight_plane2, i);
-			storea(weight, undec_weight_plane2 + i);
+			weight = bilinear_infill_int(di, weights2, i);
+			storea(weight * vfloat(1.0f / 64.0f), undec_weight_plane2 + i);
 		}
-
-		undec_weight_plane1_ref = undec_weight_plane1;
-		undec_weight_plane2_ref = undec_weight_plane2;
 	}
 	else
 	{
-		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
+		for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_vla(di, dec_weight_plane1, i);
-			storea(weight, undec_weight_plane1 + i);
+			vint weight1_int(dec_weights_uquant_plane1 + i);
+			storea(int_to_float(weight1_int) * vfloat(1.0f / 64.0f), undec_weight_plane1 + i);
 
-			weight = bilinear_infill_vla(di, dec_weight_plane2, i);
-			storea(weight, undec_weight_plane2 + i);
+			vint weight2_int(dec_weights_uquant_plane2 + i);
+			storea(int_to_float(weight2_int) * vfloat(1.0f / 64.0f), undec_weight_plane2 + i);
 		}
-
-		undec_weight_plane1_ref = undec_weight_plane1;
-		undec_weight_plane2_ref = undec_weight_plane2;
 	}
 
 	// Compute channel weight sums and the mean RGB direction for RGB-scale fitting
@@ -1732,7 +1708,7 @@ void recompute_ideal_colors_2planes(
 	{
 		vfloat4 rgba = blk.texel(j);
 
-		float idx0 = undec_weight_plane1_ref[j];
+		float idx0 = undec_weight_plane1[j];
 
 		wmin1 = astc::min(idx0, wmin1);
 		wmax1 = astc::max(idx0, wmax1);
@@ -1749,7 +1725,7 @@ void recompute_ideal_colors_2planes(
 		weight1_sum_s += idx0;
 		right1_sum_s += idx0 * idx0;
 
-		float idx1 = undec_weight_plane2_ref[j];
+		float idx1 = undec_weight_plane2[j];
 
 		wmin2 = astc::min(idx1, wmin2);
 		wmax2 = astc::max(idx1, wmax2);
