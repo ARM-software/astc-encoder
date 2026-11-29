@@ -422,6 +422,16 @@ struct decimation_info
 	 * Value is between 0 and 16, stored transposed to improve vectorization.
 	 */
 	ASTCENC_ALIGNAS float weights_texel_contribs_tr[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
+
+	/** @brief The weight index of the up to 4 weights that are interpolated for each texel. */
+	ASTCENC_ALIGNAS uint8_t texel_weights[BLOCK_MAX_TEXELS * 4];
+
+	/** 
+	 * @brief Bilinear contribution of the up to 4 weights that are interpolated for each texel.
+	 * Values are between 0 and 16 inclusive.
+	 */
+	ASTCENC_ALIGNAS uint8_t texel_weight_contribs_int[BLOCK_MAX_TEXELS * 4];
+
 #endif
 };
 
@@ -2008,7 +2018,7 @@ void compute_quantized_weights_for_decimation(
  *
  * @param eai                       The ideal weights for the full grid.
  * @param di                        The selected weight decimation.
- * @param dec_weight_quant_uvalue   The quantized weights for the decimated grid.
+ * @param dec_weight_uquant         The quantized weights for the decimated grid.
  * @param dec_weight_scale          The scale factor to be applied to weights.
  * @param dec_weight_bias           The bias to be applied to weights.
  *
@@ -2017,7 +2027,7 @@ void compute_quantized_weights_for_decimation(
 float compute_error_of_weight_set_1plane(
 	const endpoints_and_weights& eai,
 	const decimation_info& di,
-	const float* dec_weight_quant_uvalue,
+	const uint8_t* dec_weight_uquant,
 	float dec_weight_scale,
 	float dec_weight_bias);
 
@@ -2031,10 +2041,10 @@ float compute_error_of_weight_set_1plane(
  * @param eai1                             The ideal weights for the full grid and plane 1.
  * @param eai2                             The ideal weights for the full grid and plane 2.
  * @param di                               The selected weight decimation.
- * @param dec_weight_quant_uvalue_plane1   The quantized weights for the decimated grid plane 1.
+ * @param dec_weight_uquant_plane1         The quantized weights for the decimated grid plane 1.
  * @param dec_weight_scale1                The scale factor to be applied to weight plane 1.
  * @param dec_weight_bias1                 The bias to be applied to weight plane 1.
- * @param dec_weight_quant_uvalue_plane2   The quantized weights for the decimated grid plane 2.
+ * @param dec_weight_uquant_plane2         The quantized weights for the decimated grid plane 2.
  * @param dec_weight_scale2                The scale factor to be applied to weight plane 2.
  * @param dec_weight_bias2                 The bias to be applied to weight plane 2.
  *
@@ -2044,10 +2054,10 @@ float compute_error_of_weight_set_2planes(
 	const endpoints_and_weights& eai1,
 	const endpoints_and_weights& eai2,
 	const decimation_info& di,
-	const float* dec_weight_quant_uvalue_plane1,
+	const uint8_t* dec_weight_uquant_plane1,
 	float dec_weight_scale1,
 	float dec_weight_bias1,
-	const float* dec_weight_quant_uvalue_plane2,
+	const uint8_t* dec_weight_uquant_plane2,
 	float dec_weight_scale2,
 	float dec_weight_bias2);
 

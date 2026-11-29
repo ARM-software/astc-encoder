@@ -99,6 +99,39 @@ static vfloat bilinear_infill_vla_2(
 }
 
 /**
+ * @brief Compute the infilled weight for N texel indices in a decimated grid.
+ *
+ * @tparam T   The byte-table type, sized for one weight plane.
+ *
+ * @param di        The weight grid decimation to use.
+ * @param weights   The decimated weight values to use.
+ * @param index     The first texel index to interpolate.
+ *
+ * @return The interpolated weight for the given set of SIMD_WIDTH texels.
+ */
+template<typename T>
+static ASTCENC_SIMD_INLINE vfloat bilinear_infill_int(
+	const decimation_info& di,
+	const T& weights,
+	unsigned int index
+) {
+	// Load the texel weight indices in the decimated grid
+	vint weight_idx = vint::load(di.texel_weights + index * 4);
+
+	// Look up the corresponding weights
+	vint grid_weights = vtable_lookup_8bit(weights, weight_idx, di.weight_count);
+
+	// Load the weight contribution factors for each decimated weight
+	vint tex_weight = vint::load(di.texel_weight_contribs_int + index * 4);
+
+	// Unsigned byte dot product to sum the contributions
+	vint filtered = udot4_bytes(grid_weights, tex_weight);
+
+	// Convert to float and handle scaling
+	return int_to_float(filtered) * vfloat(1.0f / 16.0f);
+}
+
+/**
  * @brief Compute the ideal endpoints and weights for 1 color component.
  *
  * @param      blk         The image block color data to compress.
@@ -699,7 +732,7 @@ void compute_ideal_colors_and_weights_2planes(
 float compute_error_of_weight_set_1plane(
 	const endpoints_and_weights& eai,
 	const decimation_info& di,
-	const float* dec_weight_quant_uvalue,
+	const uint8_t* dec_weight_uquant,
 	float dec_weight_scale,
 	float dec_weight_bias
 ) {
@@ -711,31 +744,15 @@ float compute_error_of_weight_set_1plane(
 	vfloat biasv(dec_weight_bias);
 
 	// Process SIMD-width chunks, safe to over-fetch - the extra space is zero initialized
-	if (di.max_texel_weight_count > 2)
+	if (di.max_texel_weight_count > 1)
 	{
+		vtable_64x8 weights;
+		vtable_prepare(weights, dec_weight_uquant);
+
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values = bilinear_infill_vla(di, dec_weight_quant_uvalue, i);
-
-			// Apply scaling
-			current_values = current_values * scalev + biasv;
-
-			// Compute the error between the computed value and the ideal weight
-			vfloat actual_values = loada(eai.weights + i);
-			vfloat diff = current_values - actual_values;
-			vfloat significance = loada(eai.weight_error_scale + i);
-			vfloat error = diff * diff * significance;
-
-			haccumulate(error_summav, error);
-		}
-	}
-	else if (di.max_texel_weight_count > 1)
-	{
-		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
-		{
-			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values = bilinear_infill_vla_2(di, dec_weight_quant_uvalue, i);
+			vfloat current_values = bilinear_infill_int(di, weights, i);
 
 			// Apply scaling
 			current_values = current_values * scalev + biasv;
@@ -754,7 +771,8 @@ float compute_error_of_weight_set_1plane(
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Load the weight set directly, without interpolation
-			vfloat current_values = loada(dec_weight_quant_uvalue + i);
+			vint current_values_int(dec_weight_uquant + i);
+			vfloat current_values = int_to_float(current_values_int);
 
 			// Apply scaling
 			current_values = current_values * scalev + biasv;
@@ -778,10 +796,10 @@ float compute_error_of_weight_set_2planes(
 	const endpoints_and_weights& eai1,
 	const endpoints_and_weights& eai2,
 	const decimation_info& di,
-	const float* dec_weight_quant_uvalue_plane1,
+	const uint8_t* dec_weight_uquant_plane1,
 	float dec_weight_scale1,
 	float dec_weight_bias1,
-	const float* dec_weight_quant_uvalue_plane2,
+	const uint8_t* dec_weight_uquant_plane2,
 	float dec_weight_scale2,
 	float dec_weight_bias2
 ) {
@@ -795,13 +813,17 @@ float compute_error_of_weight_set_2planes(
 	vfloat bias2v(dec_weight_bias2);
 
 	// Process SIMD-width chunks, safe to over-fetch - the extra space is zero initialized
-	if (di.max_texel_weight_count > 2)
+	if (di.max_texel_weight_count > 1)
 	{
+		vtable_32x8 weights1, weights2;
+		vtable_prepare(weights1, dec_weight_uquant_plane1);
+		vtable_prepare(weights2, dec_weight_uquant_plane2);
+
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Plane 1
 			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values1 = bilinear_infill_vla(di, dec_weight_quant_uvalue_plane1, i);
+			vfloat current_values1 = bilinear_infill_int(di, weights1, i);
 
 			// Apply scaling
 			current_values1 = current_values1 * scale1v + bias1v;
@@ -813,38 +835,7 @@ float compute_error_of_weight_set_2planes(
 
 			// Plane 2
 			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values2 = bilinear_infill_vla(di, dec_weight_quant_uvalue_plane2, i);
-
-			// Apply scaling
-			current_values2 = current_values2 * scale2v + bias2v;
-
-			// Compute the error between the computed value and the ideal weight
-			vfloat actual_values2 = loada(eai2.weights + i);
-			diff = current_values2 - actual_values2;
-			vfloat error2 = diff * diff * loada(eai2.weight_error_scale + i);
-
-			haccumulate(error_summav, error1 + error2);
-		}
-	}
-	else if (di.max_texel_weight_count > 1)
-	{
-		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
-		{
-			// Plane 1
-			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values1 = bilinear_infill_vla_2(di, dec_weight_quant_uvalue_plane1, i);
-
-			// Apply scaling
-			current_values1 = current_values1 * scale1v + bias1v;
-
-			// Compute the error between the computed value and the ideal weight
-			vfloat actual_values1 = loada(eai1.weights + i);
-			vfloat diff = current_values1 - actual_values1;
-			vfloat error1 = diff * diff * loada(eai1.weight_error_scale + i);
-
-			// Plane 2
-			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values2 = bilinear_infill_vla_2(di, dec_weight_quant_uvalue_plane2, i);
+			vfloat current_values2 = bilinear_infill_int(di, weights2, i);
 
 			// Apply scaling
 			current_values2 = current_values2 * scale2v + bias2v;
@@ -863,7 +854,8 @@ float compute_error_of_weight_set_2planes(
 		{
 			// Plane 1
 			// Load the weight set directly, without interpolation
-			vfloat current_values1 = loada(dec_weight_quant_uvalue_plane1 + i);
+			vint current_values1_int(dec_weight_uquant_plane1 + i);
+			vfloat current_values1 = int_to_float(current_values1_int);
 
 			// Apply scaling
 			current_values1 = current_values1 * scale1v + bias1v;
@@ -875,7 +867,8 @@ float compute_error_of_weight_set_2planes(
 
 			// Plane 2
 			// Load the weight set directly, without interpolation
-			vfloat current_values2 = loada(dec_weight_quant_uvalue_plane2 + i);
+			vint current_values2_int(dec_weight_uquant_plane2 + i);
+			vfloat current_values2 = int_to_float(current_values2_int);
 
 			// Apply scaling
 			current_values2 = current_values2 * scale2v + bias2v;
