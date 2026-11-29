@@ -1992,10 +1992,9 @@ void compute_ideal_weights_for_decimation(
  * @param      low_bound                 The lowest weight allowed.
  * @param      high_bound                The highest weight allowed.
  * @param      dec_weight_ideal_value    The ideal weight set.
- * @param[out] dec_weight_quant_uvalue   The output quantized weight as a float, still in the 0-64 integer range.
  * @param[out] dec_weight_uquant         The quantized weights in the unquantized 0-64 integer range.
- * @param[out] dec_weight_scale          The scale applied to integer-range weights to get the float equivalent.
- * @param[out] dec_weight_bias           The bias applied to integer-range weigths to get the float equivalent.
+ * @param[out] dec_weight_scale          The scale applied to the weights to get the float equivalent.
+ * @param[out] dec_weight_bias           The bias applied to the weigths to get the float equivalent.
  * @param      quant_level               The desired weight quant level.
  */
 void compute_quantized_weights_for_decimation(
@@ -2003,7 +2002,6 @@ void compute_quantized_weights_for_decimation(
 	float low_bound,
 	float high_bound,
 	const float* dec_weight_ideal_value,
-	float* dec_weight_quant_uvalue,
 	uint8_t* dec_weight_uquant,
 	float& dec_weight_scale,
 	float& dec_weight_bias,

@@ -634,7 +634,6 @@ static float compress_symbolic_block_for_partition_1plane(
 
 		qwt_bitcounts[i] = static_cast<int8_t>(bitcount);
 
-		ASTCENC_ALIGNAS float dec_weights_uquantf[BLOCK_MAX_WEIGHTS];
 		float dec_weight_scale;
 		float dec_weight_bias;
 
@@ -643,7 +642,6 @@ static float compress_symbolic_block_for_partition_1plane(
 		    di,
 		    weight_low_value[i], weight_high_value[i],
 		    dec_weights_ideal + BLOCK_MAX_WEIGHTS * decimation_mode,
-		    dec_weights_uquantf,
 		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i,
 			dec_weight_scale,
 			dec_weight_bias,
@@ -1023,7 +1021,6 @@ static float compress_symbolic_block_for_partition_2planes(
 		unsigned int decimation_mode = bm.decimation_mode;
 		const auto& di = bsd.get_decimation_info(decimation_mode);
 
-		ASTCENC_ALIGNAS float dec_weights_uquantf[BLOCK_MAX_WEIGHTS];
 		float dec_weight_scale1, dec_weight_scale2;
 		float dec_weight_bias1, dec_weight_bias2;
 
@@ -1033,7 +1030,6 @@ static float compress_symbolic_block_for_partition_2planes(
 		    weight_low_value1[i],
 		    weight_high_value1[i],
 		    dec_weights_ideal + BLOCK_MAX_WEIGHTS * decimation_mode,
-		    dec_weights_uquantf,
 		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i,
 			dec_weight_scale1,
 			dec_weight_bias1,
@@ -1044,7 +1040,6 @@ static float compress_symbolic_block_for_partition_2planes(
 		    weight_low_value2[i],
 		    weight_high_value2[i],
 		    dec_weights_ideal + BLOCK_MAX_WEIGHTS * decimation_mode + WEIGHTS_PLANE2_OFFSET,
-		    dec_weights_uquantf + WEIGHTS_PLANE2_OFFSET,
 		    dec_weights_uquant + BLOCK_MAX_WEIGHTS * i + WEIGHTS_PLANE2_OFFSET,
 			dec_weight_scale2,
 			dec_weight_bias2,

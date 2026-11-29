@@ -1021,7 +1021,6 @@ void compute_quantized_weights_for_decimation(
 	float low_bound,
 	float high_bound,
 	const float* dec_weight_ideal_value,
-	float* weight_set_out,
 	uint8_t* quantized_weight_set,
 	float& dec_weight_scale,
 	float& dec_weight_bias,
@@ -1088,10 +1087,8 @@ void compute_quantized_weights_for_decimation(
 			vfloat midpoint = int_to_float(ixli + ixhi);
 			vmask mask = midpoint < (vfloat(128.0f) * ix);
 			vint weight = select(ixli, ixhi, mask);
-			vfloat ixl = int_to_float(weight);
 
 			// Store the weights
-			storea(ixl, weight_set_out + i);
 			pack_and_store_low_bytes(weight, quantized_weight_set + i);
 		}
 	}
@@ -1119,10 +1116,8 @@ void compute_quantized_weights_for_decimation(
 			vfloat midpoint = int_to_float(ixli + ixhi);
 			vmask mask = midpoint < (vfloat(128.0f) * ix);
 			vint weight = select(ixli, ixhi, mask);
-			vfloat ixl = int_to_float(weight);
 
 			// Store the weights
-			storea(ixl, weight_set_out + i);
 			pack_and_store_low_bytes(weight, quantized_weight_set + i);
 		}
 	}
