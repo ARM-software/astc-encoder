@@ -1056,17 +1056,6 @@ struct ASTCENC_ALIGNAS compression_working_buffers
 	float weight_high_values2[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1];
 };
 
-struct dt_init_working_buffers
-{
-	uint8_t weight_count_of_texel[BLOCK_MAX_TEXELS];
-	uint8_t grid_weights_of_texel[BLOCK_MAX_TEXELS][4];
-	uint8_t weights_of_texel[BLOCK_MAX_TEXELS][4];
-
-	uint8_t texel_count_of_weight[BLOCK_MAX_WEIGHTS];
-	uint8_t texels_of_weight[BLOCK_MAX_WEIGHTS][BLOCK_MAX_TEXELS];
-	uint8_t texel_weights_of_weight[BLOCK_MAX_WEIGHTS][BLOCK_MAX_TEXELS];
-};
-
 /**
  * @brief Weight quantization transfer table.
  *
