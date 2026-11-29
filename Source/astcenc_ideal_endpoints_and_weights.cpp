@@ -1367,39 +1367,26 @@ void recompute_ideal_colors_1plane(
 	promise(total_texel_count > 0);
 	promise(partition_count > 0);
 
-	ASTCENC_ALIGNAS float dec_weight[BLOCK_MAX_WEIGHTS];
-	for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
-	{
-		vint unquant_value(dec_weights_uquant + i);
-		vfloat unquant_valuef = int_to_float(unquant_value) * vfloat(1.0f / 64.0f);
-		storea(unquant_valuef, dec_weight + i);
-	}
-
 	ASTCENC_ALIGNAS float undec_weight[BLOCK_MAX_TEXELS];
-	float* undec_weight_ref;
-	if (di.max_texel_weight_count == 1)
+
+	if (di.max_texel_weight_count > 1)
 	{
-		undec_weight_ref = dec_weight;
-	}
-	else if (di.max_texel_weight_count <= 2)
-	{
+		vtable_64x8 weights;
+		vtable_prepare(weights, dec_weights_uquant);
+
 		for (unsigned int i = 0; i < total_texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_vla_2(di, dec_weight, i);
-			storea(weight, undec_weight + i);
+			vfloat weight = bilinear_infill_int(di, weights, i);
+			storea(weight * vfloat(1.0f / 64.0f), undec_weight + i);
 		}
-
-		undec_weight_ref = undec_weight;
 	}
 	else
 	{
-		for (unsigned int i = 0; i < total_texel_count; i += ASTCENC_SIMD_WIDTH)
+		for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_vla(di, dec_weight, i);
-			storea(weight, undec_weight + i);
+			vint weight_int(dec_weights_uquant + i);
+			storea(int_to_float(weight_int) * vfloat(1.0f / 64.0f), undec_weight + i);
 		}
-
-		undec_weight_ref = undec_weight;
 	}
 
 	vfloat4 rgba_sum(blk.data_mean * static_cast<float>(blk.texel_count));
@@ -1454,7 +1441,7 @@ void recompute_ideal_colors_1plane(
 			unsigned int tix = texel_indexes[j];
 			vfloat4 rgba = blk.texel(tix);
 
-			float idx0 = undec_weight_ref[tix];
+			float idx0 = undec_weight[tix];
 
 			wmin1 = astc::min(idx0, wmin1);
 			wmax1 = astc::max(idx0, wmax1);
