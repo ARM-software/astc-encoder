@@ -671,10 +671,10 @@ static void assign_kmeans_texels(
 	astc::rand_init(rng_state);
 
 	// Initialize array used for tracking used indices
-	bool seen[BLOCK_MAX_TEXELS];
+	bool is_seen[BLOCK_MAX_TEXELS];
 	for (uint8_t i = 0; i < bsd.texel_count; i++)
 	{
-		seen[i] = false;
+		is_seen[i] = false;
 	}
 
 	// Assign 64 random indices, retrying if we see repeats
@@ -683,10 +683,10 @@ static void assign_kmeans_texels(
 	{
 		uint8_t texel = static_cast<uint8_t>(astc::rand(rng_state));
 		texel = texel % bsd.texel_count;
-		if (!seen[texel])
+		if (!is_seen[texel])
 		{
 			bsd.kmeans_texels[arr_elements_set++] = texel;
-			seen[texel] = true;
+			is_seen[texel] = true;
 		}
 	}
 }
@@ -713,7 +713,7 @@ static void construct_dt_entry_2d(
 	unsigned int weight_count = weights_x * weights_y;
 	assert(weight_count <= BLOCK_MAX_WEIGHTS);
 
-	bool try_2planes = (2 * weight_count) <= BLOCK_MAX_WEIGHTS;
+	bool is_dual_plane_allowed = (2 * weight_count) <= BLOCK_MAX_WEIGHTS;
 
 	decimation_info& di = bsd.decimation_tables[index];
 	init_decimation_info_2d(texels_x, texels_y, weights_x, weights_y, di);
@@ -728,7 +728,7 @@ static void construct_dt_entry_2d(
 			maxprec_1plane = i;
 		}
 
-		if (try_2planes)
+		if (is_dual_plane_allowed)
 		{
 			unsigned int bits_2planes = get_ise_sequence_bitcount(2 * weight_count, static_cast<quant_method>(i));
 			if (bits_2planes >= BLOCK_MIN_WEIGHT_BITS && bits_2planes <= BLOCK_MAX_WEIGHT_BITS)
@@ -823,10 +823,10 @@ static void construct_block_size_descriptor_2d(
 			bool is_dual_plane;
 			unsigned int quant_mode;
 			unsigned int weight_bits;
-			bool valid = decode_block_mode_2d(i, weights_x, weights_y, is_dual_plane, quant_mode, weight_bits);
+			bool is_valid = decode_block_mode_2d(i, weights_x, weights_y, is_dual_plane, quant_mode, weight_bits);
 
 			// Always skip invalid encodings for the current block size
-			if (!valid || (weights_x > texels_x) || (weights_y > texels_y))
+			if (!is_valid || (weights_x > texels_x) || (weights_y > texels_y))
 			{
 				continue;
 			}
@@ -856,20 +856,20 @@ static void construct_block_size_descriptor_2d(
 			}
 
 			// Selectively skip encodings based on percentile
-			bool percentile_hit = false;
+			bool is_percentile_hit = false;
 
 	#if !defined(ASTCENC_DECOMPRESS_ONLY)
 			if (j == 0)
 			{
-				percentile_hit = percentiles[i] <= always_cutoff;
+				is_percentile_hit = percentiles[i] <= always_cutoff;
 			}
 			else
 			{
-				percentile_hit = percentiles[i] <= mode_cutoff;
+				is_percentile_hit = percentiles[i] <= mode_cutoff;
 			}
 	#endif
 
-			if (j != 3 && !percentile_hit)
+			if (j != 3 && !is_percentile_hit)
 			{
 				continue;
 			}
@@ -1068,9 +1068,9 @@ static void construct_block_size_descriptor_3d(
 			unsigned int quant_mode;
 			unsigned int weight_bits;
 
-			bool valid = decode_block_mode_3d(i, weights_x, weights_y, weights_z, is_dual_plane, quant_mode, weight_bits);
+			bool is_valid = decode_block_mode_3d(i, weights_x, weights_y, weights_z, is_dual_plane, quant_mode, weight_bits);
 			// Skip invalid encodings
-			if (!valid || weights_x > texels_x || weights_y > texels_y || weights_z > texels_z)
+			if (!is_valid || weights_x > texels_x || weights_y > texels_y || weights_z > texels_z)
 			{
 				continue;
 			}
