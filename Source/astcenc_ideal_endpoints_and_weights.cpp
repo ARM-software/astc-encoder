@@ -1194,38 +1194,38 @@ static inline vfloat4 compute_rgbo_vector(
 /**
  * @brief Undecimate unquantized endpoint-refit weights into an aligned texel array.
  *
+ * @tparam T   The byte-table type, sized for one weight plane.
+ *
  * @param      di      The weight-grid decimation.
  * @param      quant   The unquantized integer grid weights, with SIMD padding.
  * @param[out] texel   The normalized per-texel weights, with SIMD padding.
  */
+template<typename T>
 static void unpack_refit_weights(
 	const decimation_info& di,
 	const uint8_t* quant,
 	float* texel
 ) {
-	ASTCENC_ALIGNAS float dec[BLOCK_MAX_WEIGHTS];
-	for (unsigned int i = 0; i < di.weight_count; i += ASTCENC_SIMD_WIDTH)
+	vfloat scalev(1.0f / 64.0f);
+
+	if (di.max_texel_weight_count > 1)
 	{
-		storea(int_to_float(vint(quant + i)) * vfloat(1.0f / 64.0f), dec + i);
+		T quant_weights;
+		vtable_prepare(quant_weights, quant);
+
+		for (unsigned int i = 0; i < di.texel_count; i += ASTCENC_SIMD_WIDTH)
+		{
+			vfloat weight = bilinear_infill_int(di, quant_weights, i);
+			storea(weight * scalev, texel + i);
+		}
 	}
-
-	for (unsigned int i = 0; i < di.texel_count; i += ASTCENC_SIMD_WIDTH)
+	else
 	{
-		vfloat weight;
-		if (di.max_texel_weight_count == 1)
+		for (unsigned int i = 0; i < di.texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			weight = loada(dec + i);
+			vint weight_int(quant + i);
+			storea(int_to_float(weight_int) * scalev, texel + i);
 		}
-		else if (di.max_texel_weight_count <= 2)
-		{
-			weight = bilinear_infill_vla_2(di, dec, i);
-		}
-		else
-		{
-			weight = bilinear_infill_vla(di, dec, i);
-		}
-
-		storea(weight, texel + i);
 	}
 }
 
@@ -1354,7 +1354,7 @@ void recompute_ideal_colors_1plane(
 	if (blk.is_la_block())
 	{
 		ASTCENC_ALIGNAS float weights[BLOCK_MAX_TEXELS];
-		unpack_refit_weights(di, dec_weights_uquant, weights);
+		unpack_refit_weights<vtable_64x8>(di, dec_weights_uquant, weights);
 		recompute_ideal_colors_ra(blk, pi, weights, weights, ep, rgbs_vectors);
 		return;
 	}
@@ -1625,8 +1625,8 @@ void recompute_ideal_colors_2planes(
 	{
 		ASTCENC_ALIGNAS float weights1[BLOCK_MAX_TEXELS];
 		ASTCENC_ALIGNAS float weights2[BLOCK_MAX_TEXELS];
-		unpack_refit_weights(di, dec_weights_uquant_plane1, weights1);
-		unpack_refit_weights(di, dec_weights_uquant_plane2, weights2);
+		unpack_refit_weights<vtable_32x8>(di, dec_weights_uquant_plane1, weights1);
+		unpack_refit_weights<vtable_32x8>(di, dec_weights_uquant_plane2, weights2);
 
 		// Select the weight plane for each active channel
 		const float* weights_r = weights1;
