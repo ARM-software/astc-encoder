@@ -367,19 +367,6 @@ static void init_decimation_info_2d(
 			// Create transposed versions of these for better vectorization
 			di.weight_texels_tr[j][i] = texel;
 			di.weights_texel_contribs_tr[j][i] = static_cast<float>(wb.texel_weights_of_weight[i][j]);
-
-			// Store the per-texel contribution of this weight for each texel it contributes to
-			di.texel_contrib_for_weight[j][i] = 0.0f;
-			for (unsigned int k = 0; k < 4; k++)
-			{
-				uint8_t dttw = di.texel_weights_tr[k][texel];
-				float dttwf = di.texel_weight_contribs_float_tr[k][texel];
-				if (dttw == i && dttwf != 0.0f)
-				{
-					di.texel_contrib_for_weight[j][i] = di.texel_weight_contribs_float_tr[k][texel];
-					break;
-				}
-			}
 		}
 
 		// Pad for full SIMD loads, repeating the last active texel for coherent gathers
@@ -635,19 +622,6 @@ static void init_decimation_info_3d(
 			// Create transposed versions of these for better vectorization
 			di.weight_texels_tr[j][i] = static_cast<uint8_t>(texel);
 			di.weights_texel_contribs_tr[j][i] = static_cast<float>(wb.texel_weights_of_weight[i][j]);
-
-			// Store the per-texel contribution of this weight for each texel it contributes to
-			di.texel_contrib_for_weight[j][i] = 0.0f;
-			for (unsigned int k = 0; k < 4; k++)
-			{
-				uint8_t dttw = di.texel_weights_tr[k][texel];
-				float dttwf = di.texel_weight_contribs_float_tr[k][texel];
-				if (dttw == i && dttwf != 0.0f)
-				{
-					di.texel_contrib_for_weight[j][i] = di.texel_weight_contribs_float_tr[k][texel];
-					break;
-				}
-			}
 		}
 
 		// Pad for full SIMD loads, repeating the last active texel for coherent gathers

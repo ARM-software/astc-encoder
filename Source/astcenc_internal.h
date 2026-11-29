@@ -419,15 +419,9 @@ struct decimation_info
 
 	/**
 	 * @brief The bilinear contribution to the N texels that use each weight.
-	 * Value is between 0 and 1, stored transposed to improve vectorization.
+	 * Value is between 0 and 16, stored transposed to improve vectorization.
 	 */
 	ASTCENC_ALIGNAS float weights_texel_contribs_tr[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
-
-	/**
-	 * @brief The bilinear contribution to the Nth texel that uses each weight.
-	 * Value is between 0 and 1, stored transposed to improve vectorization.
-	 */
-	float texel_contrib_for_weight[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
 #endif
 };
 
