@@ -57,7 +57,7 @@ static void merge_endpoints(
  * both scenarios. Specializing these into separate functions has no measurable benefit.
  *
  * @param         decode_mode   The decode mode (LDR, HDR).
- * @param         bsd           The block size information.
+ * @param         bm            The selected block mode.
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block with initialized SIMD weight padding.
  *
@@ -65,14 +65,13 @@ static void merge_endpoints(
  */
 static bool realign_weights_undecimated_1partition(
 	astcenc_profile decode_mode,
-	const block_size_descriptor& bsd,
+	const block_mode& bm,
 	const image_block& blk,
 	symbolic_compressed_block& scb
 ) {
 	assert(scb.partition_count == 1);
 
 	// One endpoint pair is shared by all weight planes
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
 	const quant_and_transfer_table& qat = quant_and_xfer_tables[bm.quant_mode];
 
 	vint4 endpnt0;
@@ -86,7 +85,7 @@ static bool realign_weights_undecimated_1partition(
 	vfloat4 color_base = int_to_float(endpnt0);
 	vfloat4 endpoint_delta = int_to_float(endpnt1 - endpnt0) * (1.0f / 64.0f);
 
-	promise(bsd.texel_count > 0);
+	promise(blk.texel_count > 0);
 
 	uint8_t* dec_weights_uquant = scb.weights;
 	bool is_adjusted = false;
@@ -122,7 +121,7 @@ static bool realign_weights_undecimated_1partition(
 		vmask is_adjusted_batch(false);
 
 		// Color and weight padding allow full SIMD batches for the final texels
-		for (unsigned int texel = 0; texel < bsd.texel_count; texel += ASTCENC_SIMD_WIDTH)
+		for (unsigned int texel = 0; texel < blk.texel_count; texel += ASTCENC_SIMD_WIDTH)
 		{
 			vint uqw(dec_weights_uquant + texel);
 			vfloat uqw_base = int_to_float(uqw);
@@ -161,7 +160,7 @@ static bool realign_weights_undecimated_1partition(
 			pack_and_store_low_bytes(result, dec_weights_uquant + texel);
 
 			// Padding changes must not trigger another refinement iteration
-			vmask is_active = (vint(texel) + vint::lane_id()) < vint(bsd.texel_count);
+			vmask is_active = (vint(texel) + vint::lane_id()) < vint(blk.texel_count);
 			is_adjusted_batch = is_adjusted_batch | ((is_up | is_down) & is_active);
 		}
 
@@ -182,7 +181,8 @@ static bool realign_weights_undecimated_1partition(
  * simplification of this function compared to the single-partition implementation.
  *
  * @param         decode_mode   The decode mode (LDR, HDR).
- * @param         bsd           The block size information.
+ * @param         pi            The selected partitioning.
+ * @param         bm            The selected block mode.
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block whose weights are refined.
  *
@@ -190,16 +190,14 @@ static bool realign_weights_undecimated_1partition(
  */
 static bool realign_weights_undecimated_multipartition(
 	astcenc_profile decode_mode,
-	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const block_mode& bm,
 	const image_block& blk,
 	symbolic_compressed_block& scb
 ) {
 	unsigned int partition_count = scb.partition_count;
 	assert(partition_count > 1);
 	promise(partition_count > 1);
-	const auto& pi = bsd.get_partition_info(partition_count, scb.partition_index);
-
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
 	assert(!bm.is_dual_plane);
 	const quant_and_transfer_table& qat = quant_and_xfer_tables[bm.quant_mode];
 
@@ -226,9 +224,9 @@ static bool realign_weights_undecimated_multipartition(
 	uint8_t* dec_weights_uquant = scb.weights;
 	bool is_adjusted = false;
 
-	promise(bsd.texel_count > 0);
+	promise(blk.texel_count > 0);
 
-	for (unsigned int texel = 0; texel < bsd.texel_count; texel++)
+	for (unsigned int texel = 0; texel < blk.texel_count; texel++)
 	{
 		int uqw = dec_weights_uquant[texel];
 		uint32_t prev_and_next = qat.prev_next_values[uqw];
@@ -327,7 +325,9 @@ static void infill_weights_decimated(
  * down by one quantization step.
  *
  * @param         decode_mode   The decode mode (LDR, HDR).
- * @param         bsd           The block size information.
+ * @param         pi            The selected partitioning.
+ * @param         bm            The selected block mode.
+ * @param         di            The selected weight grid decimation.
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block whose weights are refined.
  *
@@ -335,23 +335,20 @@ static void infill_weights_decimated(
  */
 static bool realign_weights_decimated(
 	astcenc_profile decode_mode,
-	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const block_mode& bm,
+	const decimation_info& di,
 	const image_block& blk,
 	symbolic_compressed_block& scb
 ) {
-	// Get the partition descriptor
 	unsigned int partition_count = scb.partition_count;
-	const auto& pi = bsd.get_partition_info(partition_count, scb.partition_index);
 
 	// Get the quantization table
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
 	unsigned int weight_quant_level = bm.quant_mode;
 	const quant_and_transfer_table& qat = quant_and_xfer_tables[weight_quant_level];
 
-	// Get the decimation table
-	const decimation_info& di = bsd.get_decimation_info(bm.decimation_mode);
 	unsigned int weight_count = di.weight_count;
-	assert(weight_count != bsd.texel_count);
+	assert(weight_count != blk.texel_count);
 
 	unsigned int max_plane = bm.is_dual_plane;
 	int plane2_component = scb.plane2_component;
@@ -824,7 +821,7 @@ static float compress_symbolic_block_for_partition_1plane(
 			// Pre-realign test
 			if (l == 0)
 			{
-				float errorval = compute_difference(config, bsd, workscb, blk);
+				float errorval = compute_difference(config, bsd, pi, di, workscb, blk);
 				if (errorval == -ERROR_CALC_DEFAULT)
 				{
 					errorval = -errorval;
@@ -862,19 +859,19 @@ static float compress_symbolic_block_for_partition_1plane(
 			if (di.weight_count != bsd.texel_count)
 			{
 				is_adjusted = realign_weights_decimated(
-					config.profile, bsd, blk, workscb);
+					config.profile, pi, qw_bm, di, blk, workscb);
 			}
 			else
 			{
 				if (partition_count == 1)
 				{
 					is_adjusted = realign_weights_undecimated_1partition(
-						config.profile, bsd, blk, workscb);
+						config.profile, qw_bm, blk, workscb);
 				}
 				else
 				{
 					is_adjusted = realign_weights_undecimated_multipartition(
-						config.profile, bsd, blk, workscb);
+						config.profile, pi, qw_bm, blk, workscb);
 				}
 			}
 
@@ -885,7 +882,7 @@ static float compress_symbolic_block_for_partition_1plane(
 			}
 
 			// Post-realign test
-			float errorval = compute_difference(config, bsd, workscb, blk);
+			float errorval = compute_difference(config, bsd, pi, di, workscb, blk);
 			if (errorval == -ERROR_CALC_DEFAULT)
 			{
 				errorval = -errorval;
@@ -968,7 +965,8 @@ static float compress_symbolic_block_for_partition_2planes(
 	endpoints_and_weights& ei1 = tmpbuf.ei1;
 	endpoints_and_weights& ei2 = tmpbuf.ei2;
 
-	compute_ideal_colors_and_weights_2planes(bsd, blk, plane2_component, ei1, ei2);
+	const auto& pi = bsd.get_partition_info(1, 0);
+	compute_ideal_colors_and_weights_2planes(pi, blk, plane2_component, ei1, ei2);
 
 	// Compute ideal weights and endpoint colors for every decimation
 	float* dec_weights_ideal = tmpbuf.dec_weights_ideal;
@@ -1111,7 +1109,6 @@ static float compress_symbolic_block_for_partition_2planes(
 	endpoints epm;
 	merge_endpoints(ei1.ep, ei2.ep, plane2_component, epm);
 
-	const auto& pi = bsd.get_partition_info(1, 0);
 	unsigned int candidate_count = compute_ideal_endpoint_formats(
 	    pi, blk, epm, nullptr, qwt_bitcounts, qwt_errors,
 	    config.tune_candidate_limit,
@@ -1161,7 +1158,7 @@ static float compress_symbolic_block_for_partition_2planes(
 		for (unsigned int l = 0; l < config.tune_refinement_limit; l++)
 		{
 			recompute_ideal_colors_2planes(
-			    blk, bsd, di,
+			    blk, pi, di,
 			    workscb.weights, workscb.weights + WEIGHTS_PLANE2_OFFSET,
 			    partition_format_specifiers[i][0],
 			    workep, rgbs_color, rgbo_color, plane2_component);
@@ -1187,7 +1184,7 @@ static float compress_symbolic_block_for_partition_2planes(
 			// Pre-realign test
 			if (l == 0)
 			{
-				float errorval = compute_difference(config, bsd, workscb, blk);
+				float errorval = compute_difference(config, bsd, di, workscb, blk);
 				if (errorval == -ERROR_CALC_DEFAULT)
 				{
 					errorval = -errorval;
@@ -1226,12 +1223,12 @@ static float compress_symbolic_block_for_partition_2planes(
 			if (di.weight_count != bsd.texel_count)
 			{
 				is_adjusted = realign_weights_decimated(
-					config.profile, bsd, blk, workscb);
+					config.profile, pi, qw_bm, di, blk, workscb);
 			}
 			else
 			{
 				is_adjusted = realign_weights_undecimated_1partition(
-					config.profile, bsd, blk, workscb);
+					config.profile, qw_bm, blk, workscb);
 			}
 
 			// The unchanged first-pass candidate was already scored before weight refinement
@@ -1241,7 +1238,7 @@ static float compress_symbolic_block_for_partition_2planes(
 			}
 
 			// Post-realign test
-			float errorval = compute_difference(config, bsd, workscb, blk);
+			float errorval = compute_difference(config, bsd, di, workscb, blk);
 			if (errorval == -ERROR_CALC_DEFAULT)
 			{
 				errorval = -errorval;

@@ -30,6 +30,7 @@
 #endif
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <type_traits>
 #include <new>
 
@@ -520,6 +521,77 @@ struct decimation_mode
 };
 
 /**
+ * @brief Allocate an aligned memory buffer.
+ *
+ * Allocated memory must be freed by aligned_free.
+ *
+ * @tparam T       The buffer element type.
+ *
+ * @param  size    The desired buffer size, in bytes.
+ * @param  align   The desired buffer alignment; must be 2^N, may be increased
+ *                by the implementation to a minimum allowable alignment.
+ *
+ * @return The memory buffer pointer or nullptr on allocation failure.
+ */
+template<typename T>
+T* aligned_malloc(size_t size, size_t align)
+{
+	// Don't allow this to under-align a type
+	size_t min_align = astc::max(alignof(T), sizeof(void*));
+	size_t real_align = astc::max(min_align, align);
+
+	void* ptr = ::operator new(size, std::align_val_t{real_align}, std::nothrow);
+	return static_cast<T*>(ptr);
+}
+
+/**
+ * @brief Free an aligned memory buffer.
+ *
+ * @tparam T   The buffer element type.
+ *
+ * @param ptr     The buffer to free.
+ * @param align   The alignment used when allocating the buffer.
+ */
+template<typename T>
+void aligned_free(T* ptr, size_t align)
+{
+	// Don't allow this to under-align a type
+	size_t min_align = astc::max(alignof(T), sizeof(void*));
+	size_t real_align = astc::max(min_align, align);
+
+	::operator delete(const_cast<typename std::remove_const<T>::type *>(ptr), std::align_val_t{real_align});
+}
+
+/**
+ * @brief Delete an aligned array of trivially destructible elements.
+ *
+ * @tparam T   The array element type.
+ */
+template<typename T>
+struct aligned_deleter
+{
+	/**
+	 * @brief Free the array using its SIMD alignment.
+	 *
+	 * @param ptr   The array to free.
+	 */
+	void operator()(T* ptr) const
+	{
+		static_assert(std::is_trivially_destructible<T>::value,
+		              "Aligned arrays must be trivially destructible");
+		aligned_free(ptr, ASTCENC_VECALIGN);
+	}
+};
+
+/**
+ * @brief Own an array allocated with SIMD alignment.
+ *
+ * @tparam T   The array element type.
+ */
+template<typename T>
+using aligned_unique_ptr = std::unique_ptr<T[], aligned_deleter<T>>;
+
+/**
  * @brief Data tables for a single block size.
  *
  * The decimation tables store the information to apply weight grid dimension reductions. We only
@@ -538,8 +610,28 @@ struct decimation_mode
  * efficiently the @c block_mode_packed_index array stores the mapping between physical ID and the
  * actual remapped array index.
  */
-struct block_size_descriptor
+class block_size_descriptor
 {
+public:
+	/**
+	 * @brief Allocate SIMD-aligned descriptor storage without throwing.
+	 *
+	 * @param size   The allocation size in bytes.
+	 *
+	 * @return The storage pointer, or nullptr on allocation failure.
+	 */
+	void* operator new(size_t size) noexcept;
+
+	/**
+	 * @brief Free SIMD-aligned descriptor storage.
+	 *
+	 * @param ptr   The storage to free.
+	 */
+	void operator delete(void* ptr) noexcept;
+
+	/** @brief Release the owned decimation and partition tables. */
+	~block_size_descriptor() = default;
+
 	/** @brief The block X dimension, in texels. */
 	uint8_t dim_x;
 
@@ -591,7 +683,7 @@ struct block_size_descriptor
 	decimation_mode decimation_modes[WEIGHTS_MAX_DECIMATION_MODES];
 
 	/** @brief The active decimation tables, stored in low indices. */
-	ASTCENC_ALIGNAS decimation_info decimation_tables[WEIGHTS_MAX_DECIMATION_MODES];
+	aligned_unique_ptr<decimation_info> decimation_tables;
 
 	/** @brief The packed block mode array index, or @c BLOCK_BAD_BLOCK_MODE if not active. */
 	uint16_t block_mode_packed_index[WEIGHTS_MAX_BLOCK_MODES];
@@ -599,8 +691,11 @@ struct block_size_descriptor
 	/** @brief The active block modes, stored in low indices. */
 	block_mode block_modes[WEIGHTS_MAX_BLOCK_MODES];
 
-	/** @brief The active partition tables, stored in low indices per-count. */
-	partition_info partitionings[(3 * BLOCK_MAX_PARTITIONINGS) + 1];
+	/** @brief The active partition tables, stored contiguously in partition-count order. */
+	aligned_unique_ptr<partition_info> partitionings;
+
+	/** @brief The offset of each partition table, indexed by partition count minus one. */
+	unsigned int partitioning_offset[BLOCK_MAX_PARTITIONS];
 
 	/**
 	 * @brief The packed partition table array index, or @c BLOCK_BAD_PARTITIONING if not active.
@@ -704,16 +799,11 @@ struct block_size_descriptor
 	 *
 	 * @param partition_count   The number of partitions we want the table for.
 	 *
-	 * @return The pointer to the table of 1024 entries (for 2/3/4 parts) or 1 entry (for 1 part).
+	 * @return The active partition table, with length given by @c partitioning_count_all.
 	 */
 	const partition_info* get_partition_table(unsigned int partition_count) const
 	{
-		if (partition_count == 1)
-		{
-			partition_count = 5;
-		}
-		unsigned int index = (partition_count - 2) * BLOCK_MAX_PARTITIONINGS;
-		return this->partitionings + index;
+		return this->partitionings.get() + this->partitioning_offset[partition_count - 1];
 	}
 
 	/**
@@ -735,21 +825,6 @@ struct block_size_descriptor
 		assert(packed_index != BLOCK_BAD_PARTITIONING && packed_index < this->partitioning_count_all[partition_count - 1]);
 		auto& result = get_partition_table(partition_count)[packed_index];
 		assert(index == result.partition_index);
-		return result;
-	}
-
-	/**
-	 * @brief Get the partition info structure for a given partition count and seed.
-	 *
-	 * @param partition_count   The number of partitions we want the info for.
-	 * @param packed_index      The raw array offset.
-	 *
-	 * @return The partition info structure.
-	 */
-	const partition_info& get_raw_partition_info(unsigned int partition_count, unsigned int packed_index) const
-	{
-		assert(packed_index != BLOCK_BAD_PARTITIONING && packed_index < this->partitioning_count_all[partition_count - 1]);
-		auto& result = get_partition_table(partition_count)[packed_index];
 		return result;
 	}
 };
@@ -1309,8 +1384,10 @@ struct astcenc_contexti
  * @param      partition_count_cutoff   The partition count cutoff to use, if we can omit partitionings.
  * @param      mode_cutoff              The block mode percentile cutoff [0-1].
  * @param[out] bsd                      The descriptor to initialize.
+ *
+ * @return True on success, or false on allocation failure.
  */
-void init_block_size_descriptor(
+bool init_block_size_descriptor(
 	unsigned int texels_x,
 	unsigned int texels_y,
 	unsigned int texels_z,
@@ -1328,8 +1405,10 @@ void init_block_size_descriptor(
  * @param[in,out] bsd                      The block size information structure to populate.
  * @param         can_omit_partitionings   True if we can drop partitionings that astcenc won't use.
  * @param         partition_count_cutoff   The partition count cutoff to use, if we can omit partitionings.
+ *
+ * @return True on success, or false on allocation failure.
  */
-void init_partition_tables(
+bool init_partition_tables(
 	block_size_descriptor& bsd,
 	bool can_omit_partitionings,
 	unsigned int partition_count_cutoff);
@@ -1938,14 +2017,14 @@ bool compute_ideal_colors_and_weights_1plane(
  * defines an exact position on the partition color line. We can then use these to assess the error
  * introduced by removing and quantizing the weight grid.
  *
- * @param      bsd                The block size information.
+ * @param      pi                 The single-partition table entry.
  * @param      blk                The image block color data to compress.
  * @param      plane2_component   The component assigned to plane 2.
  * @param[out] ei1                The endpoint and weight values for plane 1.
  * @param[out] ei2                The endpoint and weight values for plane 2.
  */
 void compute_ideal_colors_and_weights_2planes(
-	const block_size_descriptor& bsd,
+	const partition_info& pi,
 	const image_block& blk,
 	unsigned int plane2_component,
 	endpoints_and_weights& ei1,
@@ -2214,7 +2293,7 @@ void recompute_ideal_colors_1plane(
  * scale and offset models required by the selected endpoint formats.
  *
  * @param         blk                         The image block color data to compress.
- * @param         bsd                         The block_size descriptor.
+ * @param         pi                          The single-partition table entry.
  * @param         di                          The weight grid decimation table.
  * @param         dec_weights_uquant_plane1   The quantized weight set for plane 1.
  * @param         dec_weights_uquant_plane2   The quantized weight set for plane 2.
@@ -2226,7 +2305,7 @@ void recompute_ideal_colors_1plane(
  */
 void recompute_ideal_colors_2planes(
 	const image_block& blk,
-	const block_size_descriptor& bsd,
+	const partition_info& pi,
 	const decimation_info& di,
 	const uint8_t* dec_weights_uquant_plane1,
 	const uint8_t* dec_weights_uquant_plane2,
@@ -2322,6 +2401,7 @@ bool decompress_symbolic_block(
  *
  * @param config   The compressor config.
  * @param bsd      The block size information.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -2331,6 +2411,7 @@ bool decompress_symbolic_block(
 float compute_symbolic_block_difference_2plane(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk);
 
@@ -2341,6 +2422,7 @@ float compute_symbolic_block_difference_2plane(
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -2349,6 +2431,7 @@ float compute_symbolic_block_difference_2plane(
 float compute_symbolic_block_difference_2plane_unweighted(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk);
 
@@ -2361,6 +2444,8 @@ float compute_symbolic_block_difference_2plane_unweighted(
  *
  * @param config   The compressor config.
  * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -2370,6 +2455,8 @@ float compute_symbolic_block_difference_2plane_unweighted(
 float compute_symbolic_block_difference_1plane(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk);
 
@@ -2380,6 +2467,8 @@ float compute_symbolic_block_difference_1plane(
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -2388,6 +2477,8 @@ float compute_symbolic_block_difference_1plane(
 float compute_symbolic_block_difference_1plane_unweighted(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk);
 
@@ -2398,6 +2489,8 @@ float compute_symbolic_block_difference_1plane_unweighted(
  *
  * @param config   The compressor config.
  * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -2406,6 +2499,8 @@ float compute_symbolic_block_difference_1plane_unweighted(
 float compute_symbolic_block_difference_1plane_1partition(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk);
 
@@ -2416,6 +2511,8 @@ float compute_symbolic_block_difference_1plane_1partition(
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -2424,6 +2521,8 @@ float compute_symbolic_block_difference_1plane_1partition(
 float compute_symbolic_block_difference_1plane_1partition_unweighted(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk);
 
@@ -2532,70 +2631,5 @@ void lz_rdo_optimize(
 	float init_pct,
 	uint8_t* data
 );
-
-/* ============================================================================
-Platform-specific functions.
-============================================================================ */
-/**
- * @brief Allocate an aligned memory buffer.
- *
- * Allocated memory must be freed by aligned_free.
- *
- * @tparam T       The buffer element type.
- *
- * @param  size    The desired buffer size, in bytes.
- * @param  align   The desired buffer alignment; must be 2^N, may be increased
- *                by the implementation to a minimum allowable alignment.
- *
- * @return The memory buffer pointer or nullptr on allocation failure.
- */
-template<typename T>
-T* aligned_malloc(size_t size, size_t align)
-{
-	void* ptr;
-	int error = 0;
-
-	// Don't allow this to under-align a type
-	size_t min_align = astc::max(alignof(T), sizeof(void*));
-	size_t real_align = astc::max(min_align, align);
-
-#if (__cplusplus >= 201703L || _MSVC_LANG >= 201703L)
-	ptr = ::operator new(size, std::align_val_t{real_align});
-#elif defined(_WIN32)
-	ptr = _aligned_malloc(size, real_align);
-#else
-	error = posix_memalign(&ptr, real_align, size);
-#endif
-
-	if (error || (!ptr))
-	{
-		return nullptr;
-	}
-
-	return static_cast<T*>(ptr);
-}
-
-/**
- * @brief Free an aligned memory buffer.
- *
- * @tparam T     The buffer element type.
- *
- * @param  ptr   The buffer to free.
- */
-template<typename T>
-void aligned_free(T* ptr, size_t align)
-{
-#if (__cplusplus >= 201703L || _MSVC_LANG >= 201703L)
-	// Don't allow this to under-align a type
-	size_t min_align = astc::max(alignof(T), sizeof(void*));
-	size_t real_align = astc::max(min_align, align);
-
-	::operator delete(const_cast<typename std::remove_const<T>::type *>(ptr), std::align_val_t{real_align});
-#elif defined(_WIN32)
-	_aligned_free(const_cast<typename std::remove_const<T>::type *>(ptr));
-#else
-	free(const_cast<typename std::remove_const<T>::type *>(ptr));
-#endif
-}
 
 #endif

@@ -39,7 +39,9 @@ TEST(compress, weighted_error_cutoff)
 	for (unsigned int block_size : { 4u, 6u })
 	{
 		auto bsd = std::make_unique<block_size_descriptor>();
-		init_block_size_descriptor(block_size, block_size, 1, true, 1, 1.0f, *bsd);
+		bool is_initialized = init_block_size_descriptor(block_size, block_size, 1, true, 1, 1.0f, *bsd);
+		ASSERT_TRUE(is_initialized);
+
 		const block_mode& bm = bsd->block_modes[0];
 		const decimation_info& di = bsd->get_decimation_info(bm.decimation_mode);
 
@@ -215,7 +217,9 @@ TEST(compress, mean_color_fallback)
 {
 	auto bsd = std::make_unique<block_size_descriptor>();
 	auto working_buffers = std::make_unique<compression_working_buffers>();
-	init_block_size_descriptor(4, 4, 1, true, 1, 1.0f, *bsd);
+	bool is_initialized = init_block_size_descriptor(4, 4, 1, true, 1, 1.0f, *bsd);
+	ASSERT_TRUE(is_initialized);
+
 	prepare_angular_tables();
 
 	// Make every single-plane mode exceed the endpoint bit budget to force search failure

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
-// Copyright 2020-2021 Arm Limited
+// Copyright 2020-2026 Arm Limited
 //
 // Licensed under the Apache License, Version 2.0 (the "License"); you may not
 // use this file except in compliance with the License. You may obtain a copy
@@ -48,29 +48,22 @@ std::array<block_size_descriptor, 3> testBSD;
 /**
  * @brief Utility function to create all of the block size descriptors needed.
  *
- * This is triggered once via a static initializer.
+ * Called once on first use, so table construction is amortized across fuzz
+ * inputs. The descriptors have static storage duration and release their
+ * owned tables at shutdown.
  *
- * Triggering once is important so that we only create a single BSD per block
- * size we need, rather than one per fuzzer iteration (it's expensive). This
- * improves fuzzer throughput by ~ 1000x!
- *
- * Triggering via a static initializer, rather than a lazy init in the fuzzer
- * function, is important because is means that the BSD is allocated before
- * fuzzing starts. This means that leaksanitizer will ignore the fact that we
- * "leak" the dynamic allocations inside the BSD (we never call term()).
+ * @return True on success, or false on allocation failure.
  */
 bool bsd_initializer()
 {
 	for (int i = 0; i < testSz.size(); i++)
 	{
-		init_block_size_descriptor(
-		    testSz[i].x,
-		    testSz[i].y,
-		    testSz[i].z,
-		    false,
-		    4,
-		    1.0f,
-		    testBSD[i]);
+		bool is_initialized = init_block_size_descriptor(
+		    testSz[i].x, testSz[i].y, testSz[i].z, false, 4, 1.0f, testBSD[i]);
+		if (!is_initialized)
+		{
+			return false;
+		}
 	}
 
 	return true;
@@ -81,7 +74,11 @@ extern "C" int LLVMFuzzerTestOneInput(
 	size_t size
 ) {
 	// Preinitialize the block size descriptors we need
-	static bool init = bsd_initializer();
+	static const bool is_initialized = bsd_initializer();
+	if (!is_initialized)
+	{
+		return 0;
+	}
 
 	// Must have 4 (select block size) and 16 (payload) bytes
 	if (size < 4 + 16)

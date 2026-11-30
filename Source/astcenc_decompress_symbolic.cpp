@@ -318,6 +318,7 @@ bool decompress_symbolic_block(
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -327,6 +328,7 @@ template<bool is_weighted>
 static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_2plane_impl(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
@@ -339,10 +341,6 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_2plane_impl(
 	assert(scb.block_mode >= 0);
 	assert(scb.partition_count == 1);
 	assert(bsd.get_block_mode(scb.block_mode).is_dual_plane == 1);
-
-	// Get the appropriate block descriptor
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
-	const decimation_info& di = bsd.get_decimation_info(bm.decimation_mode);
 
 	// Undecimate the weights
 	int plane1_weights[BLOCK_MAX_TEXELS];
@@ -433,22 +431,24 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_2plane_impl(
 float compute_symbolic_block_difference_2plane(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
-	return compute_symbolic_block_difference_2plane_impl<true>(config, bsd, scb, blk);
+	return compute_symbolic_block_difference_2plane_impl<true>(config, bsd, di, scb, blk);
 }
 
 /* See header for documentation. */
 float compute_symbolic_block_difference_2plane_unweighted(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
 	assert(all(blk.channel_weight == vfloat4(1.0f)));
 
-	return compute_symbolic_block_difference_2plane_impl<false>(config, bsd, scb, blk);
+	return compute_symbolic_block_difference_2plane_impl<false>(config, bsd, di, scb, blk);
 }
 
 /**
@@ -458,6 +458,8 @@ float compute_symbolic_block_difference_2plane_unweighted(
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -467,6 +469,8 @@ template<bool is_weighted>
 static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_impl(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
@@ -480,13 +484,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_impl(
 
 	assert(scb.block_mode >= 0);
 
-	// Get the appropriate partition-table entry
 	unsigned int partition_count = scb.partition_count;
-	const auto& pi = bsd.get_partition_info(partition_count, scb.partition_index);
-
-	// Get the appropriate block descriptor
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
-	const decimation_info& di = bsd.get_decimation_info(bm.decimation_mode);
 
 	// Undecimate the weights
 	int plane1_weights[BLOCK_MAX_TEXELS];
@@ -576,22 +574,26 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_impl(
 float compute_symbolic_block_difference_1plane(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
-	return compute_symbolic_block_difference_1plane_impl<true>(config, bsd, scb, blk);
+	return compute_symbolic_block_difference_1plane_impl<true>(config, bsd, pi, di, scb, blk);
 }
 
 /* See header for documentation. */
 float compute_symbolic_block_difference_1plane_unweighted(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
 	assert(all(blk.channel_weight == vfloat4(1.0f)));
 
-	return compute_symbolic_block_difference_1plane_impl<false>(config, bsd, scb, blk);
+	return compute_symbolic_block_difference_1plane_impl<false>(config, bsd, pi, di, scb, blk);
 }
 
 /**
@@ -702,6 +704,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
+ * @param di       The selected weight grid decimation.
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
@@ -711,6 +714,7 @@ template<bool is_weighted>
 static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1partition_impl(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
@@ -721,11 +725,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 	}
 
 	assert(scb.block_mode >= 0);
-	assert(bsd.get_partition_info(scb.partition_count, scb.partition_index).partition_count == 1);
-
-	// Get the appropriate block descriptor
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
-	const decimation_info& di = bsd.get_decimation_info(bm.decimation_mode);
+	assert(scb.partition_count == 1);
 
 	// Undecimate the weights
 	ASTCENC_ALIGNAS int plane1_weights[BLOCK_MAX_TEXELS];
@@ -758,22 +758,26 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 float compute_symbolic_block_difference_1plane_1partition(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info&,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
-	return compute_symbolic_block_difference_1plane_1partition_impl<true>(config, bsd, scb, blk);
+	return compute_symbolic_block_difference_1plane_1partition_impl<true>(config, bsd, di, scb, blk);
 }
 
 /* See header for documentation. */
 float compute_symbolic_block_difference_1plane_1partition_unweighted(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
+	const partition_info&,
+	const decimation_info& di,
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
 	assert(all(blk.channel_weight == vfloat4(1.0f)));
 
-	return compute_symbolic_block_difference_1plane_1partition_impl<false>(config, bsd, scb, blk);
+	return compute_symbolic_block_difference_1plane_1partition_impl<false>(config, bsd, di, scb, blk);
 }
 
 /**

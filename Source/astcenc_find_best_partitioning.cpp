@@ -650,6 +650,7 @@ unsigned int find_best_partition_candidates(
 	uint16_t partition_sequence[BLOCK_MAX_PARTITIONINGS];
 	group_partition_candidates(partition_search_limit, partition_ordering, partition_sequence);
 
+	const partition_info* partition_table = bsd.get_partition_table(partition_count);
 	bool uses_alpha = !blk.is_constant_channel(3);
 
 	// Partitioning errors assuming uncorrelated-chrominance endpoints
@@ -702,7 +703,7 @@ unsigned int find_best_partition_candidates(
 			const partition_info* candidates[ASTCENC_SIMD_BATCH_WIDTH];
 			for (unsigned int c = 0; c < ASTCENC_SIMD_BATCH_WIDTH; c++)
 			{
-				candidates[c] = &bsd.get_raw_partition_info(partition_count, partition_sequence[i + c]);
+				candidates[c] = &partition_table[partition_sequence[i + c]];
 			}
 
 			float uncor_errors[ASTCENC_SIMD_BATCH_WIDTH];
@@ -731,7 +732,7 @@ unsigned int find_best_partition_candidates(
 		for (unsigned int i = 0; i < partition_search_limit; i++)
 		{
 			unsigned int partition = partition_sequence[i];
-			const auto& pi = bsd.get_raw_partition_info(partition_count, partition);
+			const auto& pi = partition_table[partition];
 
 			// Compute weighting to give to each component in each partition
 			partition_metrics pms[BLOCK_MAX_PARTITIONS];
@@ -846,7 +847,7 @@ unsigned int find_best_partition_candidates(
 				const partition_info* candidates[ASTCENC_SIMD_BATCH_WIDTH];
 				for (unsigned int c = 0; c < ASTCENC_SIMD_BATCH_WIDTH; c++)
 				{
-					candidates[c] = &bsd.get_raw_partition_info(partition_count, partition_sequence[i + c]);
+					candidates[c] = &partition_table[partition_sequence[i + c]];
 				}
 
 				float uncor_errors[ASTCENC_SIMD_BATCH_WIDTH];
@@ -872,7 +873,7 @@ unsigned int find_best_partition_candidates(
 			for (unsigned int i = 0; i < partition_search_limit; i++)
 			{
 				unsigned int partition = partition_sequence[i];
-				const auto& pi = bsd.get_raw_partition_info(partition_count, partition);
+				const auto& pi = partition_table[partition];
 
 				// Compute weighting to give to each component in each partition
 				partition_metrics pms[BLOCK_MAX_PARTITIONS];
@@ -937,8 +938,8 @@ unsigned int find_best_partition_candidates(
 	unsigned int interleave[2 * TUNE_MAX_PARTITIONING_CANDIDATES];
 	for (unsigned int i = 0; i < requested_candidates; i++)
 	{
-		interleave[2 * i] = bsd.get_raw_partition_info(partition_count, uncor_best_partitions[i]).partition_index;
-		interleave[2 * i + 1] = bsd.get_raw_partition_info(partition_count, samec_best_partitions[i]).partition_index;
+		interleave[2 * i] = partition_table[uncor_best_partitions[i]].partition_index;
+		interleave[2 * i + 1] = partition_table[samec_best_partitions[i]].partition_index;
 	}
 
 	uint64_t bitmasks[1024/64] { 0 };
