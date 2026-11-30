@@ -94,10 +94,10 @@ else()
     set(ASTCENC_UNIVERSAL_BUILD OFF)
 endif()
 
-# MSVC /arch:AVX512 does not enable AVX-512VBMI; Clang-CL and GNU do.
+# MSVC /arch:AVX512 does not enable AVX-512VBMI or AVX-512VNNI; Clang-CL and GNU do.
 if(${ASTCENC_ISA_AVX512} AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     message(FATAL_ERROR
-        "ASTCENC_ISA_AVX512 requires Clang or GCC (AVX-512VBMI). "
+        "ASTCENC_ISA_AVX512 requires Clang or GCC (AVX-512VBMI and AVX-512VNNI). "
         "MSVC /arch:AVX512 is not sufficient; configure with -T ClangCL.")
 endif()
 

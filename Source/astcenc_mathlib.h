@@ -61,7 +61,7 @@
 
 // AVX levels: 1 = AVX, 2 = AVX2, 3 = AVX512
 #if !defined(ASTCENC_AVX)
-  #if defined(__AVX512F__) && defined(__AVX512VBMI__)
+  #if defined(__AVX512F__) && defined(__AVX512VBMI__) && defined(__AVX512VNNI__)
     #define ASTCENC_AVX 3
     #define ASTCENC_X86_GATHERS 1
   #elif defined(__AVX2__)

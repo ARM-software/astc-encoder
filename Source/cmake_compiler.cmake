@@ -367,7 +367,8 @@ function(astcenc_set_compiler_options ASTCENC_TARGET_NAME ASTCENC_ISA_SIMD ASTCE
         else()
             target_compile_options(${ASTCENC_TARGET_NAME}
                 PRIVATE
-                    -mavx512f -mavx512bw -mavx512dq -mavx512vl -mavx512vbmi -mbmi -mbmi2 -mpopcnt -mf16c
+                    -mavx512f -mavx512bw -mavx512dq -mavx512vl -mavx512vbmi -mavx512vnni
+                    -mbmi -mbmi2 -mpopcnt -mf16c
                     $<${is_gnu_fe}:-Wno-unused-command-line-argument>)
         endif()
 

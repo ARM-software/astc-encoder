@@ -659,19 +659,19 @@ QUICK REFERENCE
 void astcenc_print_header()
 {
 #if (ASTCENC_AVX >= 3)
-	const char* simdtype = "avx512+vbmi";
+	const char* simdtype = "avx512+vbmi+vnni";
 #elif (ASTCENC_AVX == 2)
-	const char* simdtype = "avx2";
-#elif (ASTCENC_SSE >= 41)
+	const char* simdtype = "avx2+bmi+bmi2";
+#elif (ASTCENC_SSE == 41)
 	const char* simdtype = "sse4.1";
-#elif (ASTCENC_SVE_WIDTH == 8) && (ASTCENC_SVE >= 2)
-	const char* simdtype = "sve2.256b+bitperm";
-#elif (ASTCENC_SVE_WIDTH == 4) && (ASTCENC_SVE >= 2)
-	const char* simdtype = "sve2.128b+bitperm";
-#elif (ASTCENC_SVE_WIDTH == 8)
-	const char* simdtype = "sve.256b";
-#elif (ASTCENC_SVE_WIDTH == 4)
-	const char* simdtype = "sve.128b";
+#elif (ASTCENC_SVE >= 2) && (ASTCENC_SVE_WIDTH == 8)
+	const char* simdtype = "sve2+bitperm 256-bit";
+#elif (ASTCENC_SVE >= 2) && (ASTCENC_SVE_WIDTH == 4)
+	const char* simdtype = "sve2+bitperm 128-bit";
+#elif (ASTCENC_SVE >= 1) && (ASTCENC_SVE_WIDTH == 8)
+	const char* simdtype = "sve 256-bit";
+#elif (ASTCENC_SVE >= 1) && (ASTCENC_SVE_WIDTH == 4)
+	const char* simdtype = "sve 128-bit";
 #elif (ASTCENC_NEON == 1)
 	const char* simdtype = "neon";
 #else
