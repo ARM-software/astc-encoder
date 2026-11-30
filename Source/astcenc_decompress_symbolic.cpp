@@ -115,20 +115,11 @@ void unpack_weights(
 
 		for (unsigned int i = 0; i < bsd.texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vint summed_value(8);
-			vint weight_count(di.texel_weight_count + i);
-			int max_weight_count = hmax_s(weight_count);
-
-			promise(max_weight_count > 0);
-			for (int j = 0; j < max_weight_count; j++)
-			{
-				vint texel_weights(di.texel_weights_tr[j] + i);
-				vint texel_weights_int(di.texel_weight_contribs_int_tr[j] + i);
-
-				summed_value += vtable_lookup_32bit(table, texel_weights) * texel_weights_int;
-			}
-
-			store(lsr<4>(summed_value), weights_plane1 + i);
+			vint indices = vint::load(di.texel_weights + i * 4);
+			vint factors = vint::load(di.texel_weight_contribs_int + i * 4);
+			vint weights = vtable_lookup_8bit(table, indices, di.weight_count);
+			vint sum = udot4_bytes(weights, factors);
+			store(lsr<4>(sum + vint(8)), weights_plane1 + i);
 		}
 	}
 	else
@@ -140,28 +131,18 @@ void unpack_weights(
 
 		// Plane 2
 		vtable_32x8 tab_plane2;
-		vtable_prepare(tab_plane2, scb.weights + 32);
+		vtable_prepare(tab_plane2, scb.weights + WEIGHTS_PLANE2_OFFSET);
 
 		for (unsigned int i = 0; i < bsd.texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vint sum_plane1(8);
-			vint sum_plane2(8);
-
-			vint weight_count(di.texel_weight_count + i);
-			int max_weight_count = hmax_s(weight_count);
-
-			promise(max_weight_count > 0);
-			for (int j = 0; j < max_weight_count; j++)
-			{
-				vint texel_weights(di.texel_weights_tr[j] + i);
-				vint texel_weights_int(di.texel_weight_contribs_int_tr[j] + i);
-
-				sum_plane1 += vtable_lookup_32bit(tab_plane1, texel_weights) * texel_weights_int;
-				sum_plane2 += vtable_lookup_32bit(tab_plane2, texel_weights) * texel_weights_int;
-			}
-
-			store(lsr<4>(sum_plane1), weights_plane1 + i);
-			store(lsr<4>(sum_plane2), weights_plane2 + i);
+			vint indices = vint::load(di.texel_weights + i * 4);
+			vint factors = vint::load(di.texel_weight_contribs_int + i * 4);
+			vint weights1 = vtable_lookup_8bit(tab_plane1, indices, di.weight_count);
+			vint weights2 = vtable_lookup_8bit(tab_plane2, indices, di.weight_count);
+			vint sum_plane1 = udot4_bytes(weights1, factors);
+			vint sum_plane2 = udot4_bytes(weights2, factors);
+			store(lsr<4>(sum_plane1 + vint(8)), weights_plane1 + i);
+			store(lsr<4>(sum_plane2 + vint(8)), weights_plane2 + i);
 		}
 	}
 }
