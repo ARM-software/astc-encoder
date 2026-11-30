@@ -1524,8 +1524,8 @@ ASTCENC_SIMD_INLINE vint vtable_lookup_8bit(
 /**
  * @brief Sum four unsigned byte products in each 32-bit lane.
  *
- * @param a   The first packed byte vector, with values in [0,64].
- * @param b   The second packed byte vector, with values in [0,64].
+ * @param a   The first packed byte vector, with values in [0, 255].
+ * @param b   The second packed byte vector, with values in [0, 64].
  *
  * @return The four-product sum for each lane.
  */
@@ -1539,7 +1539,7 @@ ASTCENC_SIMD_INLINE vint udot4_bytes(vint a, vint b)
 	vuint16_t odd_a = __riscv_vsrl(halves_a, 8, vl);
 	vuint16_t odd_b = __riscv_vsrl(halves_b, 8, vl);
 
-	// Byte pairs sum to at most 8192, so 16-bit intermediates cannot overflow
+	// Byte pairs sum to at most 32640, so 16-bit intermediates cannot overflow
 	vuint16_t pairs = __riscv_vadd(__riscv_vmul(even_a, even_b, vl),
 	                               __riscv_vmul(odd_a, odd_b, vl), vl);
 	vuint32_t packed_pairs = __riscv_vreinterpret_u32m1(pairs);

@@ -27,87 +27,15 @@
 #include "astcenc_vecmathlib.h"
 
 /**
- * @brief Compute the infilled weight for N texel indices in a decimated grid.
- *
- * @param di        The weight grid decimation to use.
- * @param weights   The decimated weight values to use.
- * @param index     The first texel index to interpolate.
- *
- * @return The interpolated weight for the given set of SIMD_WIDTH texels.
- */
-static vfloat bilinear_infill_vla(
-	const decimation_info& di,
-	const float* weights,
-	unsigned int index
-) {
-	// Load the bilinear filter texel weight indexes in the decimated grid
-	const uint8_t* weight_idx0 = di.texel_weights_tr[0] + index;
-	const uint8_t* weight_idx1 = di.texel_weights_tr[1] + index;
-	const uint8_t* weight_idx2 = di.texel_weights_tr[2] + index;
-	const uint8_t* weight_idx3 = di.texel_weights_tr[3] + index;
-
-	// Load the bilinear filter weights from the decimated grid
-	vgatherf_table wt = vgatherf_load(weights, di.weight_count);
-	vfloat weight_val0 = gatherf(wt, weight_idx0);
-	vfloat weight_val1 = gatherf(wt, weight_idx1);
-	vfloat weight_val2 = gatherf(wt, weight_idx2);
-	vfloat weight_val3 = gatherf(wt, weight_idx3);
-
-	// Load the weight contribution factors for each decimated weight
-	vfloat tex_weight_float0 = loada(di.texel_weight_contribs_float_tr[0] + index);
-	vfloat tex_weight_float1 = loada(di.texel_weight_contribs_float_tr[1] + index);
-	vfloat tex_weight_float2 = loada(di.texel_weight_contribs_float_tr[2] + index);
-	vfloat tex_weight_float3 = loada(di.texel_weight_contribs_float_tr[3] + index);
-
-	// Compute the bilinear interpolation to generate the per-texel weight
-	return (weight_val0 * tex_weight_float0 + weight_val1 * tex_weight_float1) +
-	       (weight_val2 * tex_weight_float2 + weight_val3 * tex_weight_float3);
-}
-
-/**
- * @brief Compute the infilled weight for N texel indices in a decimated grid.
- *
- * This is specialized version which computes only two weights per texel for
- * encodings that are only decimated in a single axis.
- *
- * @param di        The weight grid decimation to use.
- * @param weights   The decimated weight values to use.
- * @param index     The first texel index to interpolate.
- *
- * @return The interpolated weight for the given set of SIMD_WIDTH texels.
- */
-static vfloat bilinear_infill_vla_2(
-	const decimation_info& di,
-	const float* weights,
-	unsigned int index
-) {
-	// Load the bilinear filter texel weight indexes in the decimated grid
-	const uint8_t* weight_idx0 = di.texel_weights_tr[0] + index;
-	const uint8_t* weight_idx1 = di.texel_weights_tr[1] + index;
-
-	// Load the bilinear filter weights from the decimated grid
-	vgatherf_table wt = vgatherf_load(weights, di.weight_count);
-	vfloat weight_val0 = gatherf(wt, weight_idx0);
-	vfloat weight_val1 = gatherf(wt, weight_idx1);
-
-	// Load the weight contribution factors for each decimated weight
-	vfloat tex_weight_float0 = loada(di.texel_weight_contribs_float_tr[0] + index);
-	vfloat tex_weight_float1 = loada(di.texel_weight_contribs_float_tr[1] + index);
-
-	// Compute the bilinear interpolation to generate the per-texel weight
-	return (weight_val0 * tex_weight_float0 + weight_val1 * tex_weight_float1);
-}
-
-/**
  * @brief Compute raw interpolation sums for N texel indices in a decimated grid.
  *
  * @tparam T   The byte-table type, sized for one weight plane.
  *
  * @param di        The weight grid decimation to use.
- * @param weights   The decimated weight values in [0, 64].
+ * @param weights   The decimated weight values in [0, 255].
  * @param index     The first texel index to interpolate.
  *
- * @return The raw weight sums in [0, 1024], with interpolation coefficients summing to 16.
+ * @return The raw weight sums in [0, 4080], with interpolation coefficients summing to 16.
  */
 template<typename T>
 static ASTCENC_SIMD_INLINE vint bilinear_infill_int(
@@ -928,6 +856,7 @@ void compute_ideal_weights_for_decimation(
 	}
 
 	// Full SIMD loads are safe because decimation table tails are initialized
+	ASTCENC_ALIGNAS uint8_t dec_weight_rounded[BLOCK_MAX_WEIGHTS];
 	for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
 	{
 		vfloat weight_weight = vfloat::zero();
@@ -958,27 +887,26 @@ void compute_ideal_weights_for_decimation(
 			initial_weight += gatherf(wtab, texel) * contrib_weight;
 		}
 
-		storea(initial_weight / (weight_weight + vfloat(1e-10f)), dec_weight_ideal_value + i);
+		initial_weight = initial_weight / (weight_weight + vfloat(1e-10f));
+		storea(initial_weight, dec_weight_ideal_value + i);
+
+		// Keep the float estimate for refinement; round only the interpolation input to bytes
+		// For ideal weight calculation we store byte weights in 0-255 range, which is higher
+		// precision than the quanitized 0-64 range used in reality.
+		vint rounded_weight = float_to_int_rtn(initial_weight * vfloat(255.0f));
+		pack_and_store_low_bytes(rounded_weight, dec_weight_rounded + i);
 	}
 
 	// Populate the interpolated weight grid based on the initial average
 	// Process full SIMD vectors; the zeroed tail makes excess lanes safe
 	ASTCENC_ALIGNAS float infilled_weight_diffs[BLOCK_MAX_TEXELS];
-	if (di.max_texel_weight_count <= 2)
+	vtable_64x8 weights;
+	vtable_prepare(weights, dec_weight_rounded);
+
+	for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 	{
-		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
-		{
-			vfloat weight = bilinear_infill_vla_2(di, dec_weight_ideal_value, i);
-			storea(weight - loada(ei.weights + i), infilled_weight_diffs + i);
-		}
-	}
-	else
-	{
-		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
-		{
-			vfloat weight = bilinear_infill_vla(di, dec_weight_ideal_value, i);
-			storea(weight - loada(ei.weights + i), infilled_weight_diffs + i);
-		}
+		vfloat weight = int_to_float(bilinear_infill_int(di, weights, i)) * vfloat(1.0f / 4080.0f);
+		storea(weight - loada(ei.weights + i), infilled_weight_diffs + i);
 	}
 
 	// Perform a single iteration of refinement

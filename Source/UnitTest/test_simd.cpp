@@ -1585,17 +1585,17 @@ TEST(SuiteVint, vtable_lookup_8bit)
 /** @brief Packed byte dot products match scalar sums, including their maximum inputs. */
 TEST(SuiteVint, udot4_bytes)
 {
-	for (unsigned int first = 0; first <= 64; first++)
+	for (unsigned int first = 0; first <= 255; first++)
 	{
 		uint8_t a[ASTCENC_SIMD_WIDTH * 4];
 		uint8_t b[ASTCENC_SIMD_WIDTH * 4];
 		for (unsigned int i = 0; i < ASTCENC_SIMD_WIDTH * 4; i++)
 		{
-			a[i] = static_cast<uint8_t>((first + i) % 65);
+			a[i] = static_cast<uint8_t>((first + i) % 256);
 			b[i] = static_cast<uint8_t>((first + 3 * i) % 65);
-			if (first == 64)
+			if (first == 255)
 			{
-				a[i] = 64;
+				a[i] = 255;
 				b[i] = 64;
 			}
 		}
