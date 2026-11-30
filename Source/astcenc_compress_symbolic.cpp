@@ -285,6 +285,35 @@ static bool realign_weights_undecimated_multipartition(
 }
 
 /**
+ * @brief Compute raw interpolation sums for a decimated weight grid.
+ *
+ * @tparam T                  The byte-table type, sized for one weight plane.
+ * @tparam max_weight_count   The maximum weight count, rounded up to a multiple of 16.
+ *
+ * @param      di                   The weight grid decimation to use.
+ * @param      dec_weights_uquant   The unquantized integer grid weights.
+ * @param[out] infilled_weights     The raw interpolation sums in [0, 1024], with SIMD padding.
+ */
+template<typename T, unsigned int max_weight_count>
+static void infill_weights_decimated(
+	const decimation_info& di,
+	const uint8_t* dec_weights_uquant,
+	float* infilled_weights
+) {
+	T table;
+	vtable_prepare(table, dec_weights_uquant);
+
+	for (unsigned int texel = 0; texel < di.texel_count; texel += ASTCENC_SIMD_WIDTH)
+	{
+		vint indices = vint::load(di.texel_weights + texel * 4);
+		vint contribs = vint::load(di.texel_weight_contribs_int + texel * 4);
+		vint weights = vtable_lookup_8bit(table, indices, max_weight_count);
+		vint sum = udot4_bytes(weights, contribs);
+		storea(int_to_float(sum), infilled_weights + texel);
+	}
+}
+
+/**
  * @brief Refine the weights for the current configuration.
  *
  * Given a fixed weight grid decimation and weight value quantization, iterate over all weights (per
@@ -361,33 +390,23 @@ static bool realign_weights_decimated(
 
 		// Keep raw interpolation sums in [0, 1024] to match the coefficient scale
 		ASTCENC_ALIGNAS float infilled_weights[BLOCK_MAX_TEXELS];
-		if (max_plane == 0)
-		{
-			vtable_64x8 table;
-			vtable_prepare(table, dec_weights_uquant);
 
-			for (unsigned int texel = 0; texel < bsd.texel_count; texel += ASTCENC_SIMD_WIDTH)
-			{
-				vint indices = vint::load(di.texel_weights + texel * 4);
-				vint contribs = vint::load(di.texel_weight_contribs_int + texel * 4);
-				vint weights = vtable_lookup_8bit(table, indices, di.weight_count);
-				vint sum = udot4_bytes(weights, contribs);
-				storea(int_to_float(sum), infilled_weights + texel);
-			}
+		// Dispatch once so lookup row selection is constant inside the SIMD loop
+		if (weight_count <= 16)
+		{
+			infill_weights_decimated<vtable_32x8, 16>(di, dec_weights_uquant, infilled_weights);
+		}
+		else if (weight_count <= 32)
+		{
+			infill_weights_decimated<vtable_32x8, 32>(di, dec_weights_uquant, infilled_weights);
+		}
+		else if (weight_count <= 48)
+		{
+			infill_weights_decimated<vtable_64x8, 48>(di, dec_weights_uquant, infilled_weights);
 		}
 		else
 		{
-			vtable_32x8 table;
-			vtable_prepare(table, dec_weights_uquant);
-
-			for (unsigned int texel = 0; texel < bsd.texel_count; texel += ASTCENC_SIMD_WIDTH)
-			{
-				vint indices = vint::load(di.texel_weights + texel * 4);
-				vint contribs = vint::load(di.texel_weight_contribs_int + texel * 4);
-				vint weights = vtable_lookup_8bit(table, indices, di.weight_count);
-				vint sum = udot4_bytes(weights, contribs);
-				storea(int_to_float(sum), infilled_weights + texel);
-			}
+			infill_weights_decimated<vtable_64x8, 64>(di, dec_weights_uquant, infilled_weights);
 		}
 
 		// For each weight compute the error delta for the previous and next values
