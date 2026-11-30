@@ -71,6 +71,9 @@ static bool g_cpu_has_avx512vl { false };
 /** Does this CPU support AVX-512 VBMI, with OS ZMM state enabled? */
 static bool g_cpu_has_avx512vbmi { false };
 
+/** @brief Does this CPU support AVX-512 VNNI, with OS ZMM state enabled? */
+static bool g_cpu_has_avx512vnni { false };
+
 /** Does this CPU support POPCNT? Set to -1 if not yet initialized. */
 static bool g_cpu_has_popcnt { false };
 
@@ -112,21 +115,20 @@ static void detect_cpu_isa()
 		// BMI1 and BMI2 = Bank 7, EBX, bits 3 and 8
 		g_cpu_has_bmi1 = (data[1] & (1 << 3)) != 0;
 		g_cpu_has_bmi2 = (data[1] & (1 << 8)) != 0;
+
 		// AVX2 = Bank 7, EBX, bit 5
 		g_cpu_has_avx2 = data[1] & (1 << 5) ? true : false;
-		// AVX-512 Bank 7: F/DQ/BW/VL are EBX, VBMI is ECX. Capture them before the leaf 1 read
-		// below overwrites data[].
-		bool avx512f = (data[1] & (1u << 16)) != 0;
-		bool avx512dq = (data[1] & (1u << 17)) != 0;
-		bool avx512bw = (data[1] & (1u << 30)) != 0;
-		bool avx512vl = (data[1] & (1u << 31)) != 0;
-		bool avx512vbmi = (data[2] & (1u << 1)) != 0;
-		g_cpu_has_avx512f = false;
-		g_cpu_has_avx512dq = false;
-		g_cpu_has_avx512bw = false;
-		g_cpu_has_avx512vl = false;
-		g_cpu_has_avx512vbmi = false;
-		if (avx512f && g_cpu_has_sse41)
+
+		// AVX-512 Bank 7: F/DQ/BW/VL are EBX, VBMI is ECX
+		// Capture them before the leaf 1 read below overwrites data[]
+		bool has_avx512f = (data[1] & (1u << 16)) != 0;
+		bool has_avx512dq = (data[1] & (1u << 17)) != 0;
+		bool has_avx512bw = (data[1] & (1u << 30)) != 0;
+		bool has_avx512vl = (data[1] & (1u << 31)) != 0;
+		bool has_avx512vbmi = (data[2] & (1u << 1)) != 0;
+		bool has_avx512vnni = (data[2] & (1u << 11)) != 0;
+
+		if (has_avx512f)
 		{
 			__cpuidex(data, 1, 0);
 			bool osxsave = (data[2] & (1 << 27)) != 0;
@@ -135,11 +137,12 @@ static void detect_cpu_isa()
 				// XMM, YMM, and ZMM state (XCR0 bits 1, 2, 5, 6, 7)
 				unsigned long long xcr = _xgetbv(0);
 				bool os_avx512 = (xcr & 0xE6) == 0xE6;
-				g_cpu_has_avx512f = os_avx512 && avx512f;
-				g_cpu_has_avx512dq = os_avx512 && avx512dq;
-				g_cpu_has_avx512bw = os_avx512 && avx512bw;
-				g_cpu_has_avx512vl = os_avx512 && avx512vl;
-				g_cpu_has_avx512vbmi = os_avx512 && avx512vbmi;
+				g_cpu_has_avx512f = os_avx512 && has_avx512f;
+				g_cpu_has_avx512dq = os_avx512 && has_avx512dq;
+				g_cpu_has_avx512bw = os_avx512 && has_avx512bw;
+				g_cpu_has_avx512vl = os_avx512 && has_avx512vl;
+				g_cpu_has_avx512vbmi = os_avx512 && has_avx512vbmi;
+				g_cpu_has_avx512vnni = os_avx512 && has_avx512vnni;
 			}
 		}
 	}
@@ -172,27 +175,26 @@ static void detect_cpu_isa()
 		g_cpu_has_f16c = data[2] & (1 << 29) ? true : false;
 	}
 
-	g_cpu_has_avx2 = 0;
-	g_cpu_has_avx512f = 0;
-	g_cpu_has_avx512dq = 0;
-	g_cpu_has_avx512bw = 0;
-	g_cpu_has_avx512vl = 0;
-	g_cpu_has_avx512vbmi = 0;
+
 	if (__get_cpuid_count(7, 0, &data[0], &data[1], &data[2], &data[3]))
 	{
 		// BMI1 and BMI2 = Bank 7, EBX, bits 3 and 8
 		g_cpu_has_bmi1 = (data[1] & (1 << 3)) != 0;
 		g_cpu_has_bmi2 = (data[1] & (1 << 8)) != 0;
+
 		// AVX2 = Bank 7, EBX, bit 5
 		g_cpu_has_avx2 = data[1] & (1 << 5) ? true : false;
-		// AVX-512 Bank 7: F/DQ/BW/VL are EBX, VBMI is ECX. Capture them before the leaf 1 read
-		// below overwrites data[].
-		bool avx512f = (data[1] & (1u << 16)) != 0;
-		bool avx512dq = (data[1] & (1u << 17)) != 0;
-		bool avx512bw = (data[1] & (1u << 30)) != 0;
-		bool avx512vl = (data[1] & (1u << 31)) != 0;
-		bool avx512vbmi = (data[2] & (1u << 1)) != 0;
-		if (avx512f)
+
+		// AVX-512 Bank 7: F/DQ/BW/VL are EBX, VBMI is ECX
+		// Capture them before the leaf 1 read below overwrites data[].
+		bool has_avx512f = (data[1] & (1u << 16)) != 0;
+		bool has_avx512dq = (data[1] & (1u << 17)) != 0;
+		bool has_avx512bw = (data[1] & (1u << 30)) != 0;
+		bool has_avx512vl = (data[1] & (1u << 31)) != 0;
+		bool has_avx512vbmi = (data[2] & (1u << 1)) != 0;
+		bool has_avx512vnni = (data[2] & (1u << 11)) != 0;
+
+		if (has_avx512f)
 		{
 			unsigned int eax, edx;
 			if (__get_cpuid_count(1, 0, &data[0], &data[1], &data[2], &data[3]) &&
@@ -201,11 +203,12 @@ static void detect_cpu_isa()
 				// XMM, YMM, and ZMM state (XCR0 bits 1, 2, 5, 6, 7)
 				__asm__ volatile ("xgetbv" : "=a"(eax), "=d"(edx) : "c"(0));
 				bool os_avx512 = (eax & 0xE6) == 0xE6;
-				g_cpu_has_avx512f = os_avx512 && avx512f;
-				g_cpu_has_avx512dq = os_avx512 && avx512dq;
-				g_cpu_has_avx512bw = os_avx512 && avx512bw;
-				g_cpu_has_avx512vl = os_avx512 && avx512vl;
-				g_cpu_has_avx512vbmi = os_avx512 && avx512vbmi;
+				g_cpu_has_avx512f = os_avx512 && has_avx512f;
+				g_cpu_has_avx512dq = os_avx512 && has_avx512dq;
+				g_cpu_has_avx512bw = os_avx512 && has_avx512bw;
+				g_cpu_has_avx512vl = os_avx512 && has_avx512vl;
+				g_cpu_has_avx512vbmi = os_avx512 && has_avx512vbmi;
+				g_cpu_has_avx512vnni = os_avx512 && has_avx512vnni;
 			}
 		}
 	}
@@ -342,6 +345,21 @@ static bool cpu_supports_avx512vbmi()
 
 	return g_cpu_has_avx512vbmi;
 }
+
+/**
+ * @brief Run-time detection if the host CPU supports AVX-512 VNNI.
+ *
+ * @return @c true if supported, @c false if not.
+ */
+static bool cpu_supports_avx512vnni()
+{
+	if (!g_init)
+	{
+		detect_cpu_isa();
+	}
+
+	return g_cpu_has_avx512vnni;
+}
 #endif
 
 #if ASTCENC_AVX >= 2
@@ -426,6 +444,12 @@ static bool validate_cpu_isa()
 		if (!cpu_supports_avx512vbmi())
 		{
 			print_error("ERROR: Host does not support AVX-512 VBMI ISA extension\n");
+			return true;
+		}
+
+		if (!cpu_supports_avx512vnni())
+		{
+			print_error("ERROR: Host does not support AVX-512 VNNI ISA extension\n");
 			return true;
 		}
 	#endif

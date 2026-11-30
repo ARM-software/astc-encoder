@@ -74,7 +74,7 @@ ISA, we ship:
 * `astcenc-sse4.1` - uses SSE4.1 and POPCNT
 * `astcenc-avx2` - uses AVX2, SSE4.2, BMI1, BMI2, POPCNT, and F16C
 * `astcenc-avx512` - uses AVX-512F, AVX-512BW, AVX-512DQ, AVX-512VL,
-   AVX-512VBMI, BMI1, BMI2, POPCNT, and F16C
+   AVX-512VBMI, AVX-512VNNI, BMI1, BMI2, POPCNT, and F16C
 
 The x86-64 SIMD builds require at least SSE4.1 and POPCNT. Use the None backend
 when building for older CPUs. AVX-512 performance varies, and may even be slower

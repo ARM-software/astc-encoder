@@ -233,9 +233,9 @@ Enable `-DASTCENC_ISA_AVX512=ON` to build `astcenc-avx512`. This variant uses
 AVX-512 instructions with a 512-bit vector size.
 
 This build requires these AVX-512 features: AVX-512F, AVX-512BW, AVX-512DQ,
-AVX-512VL, and AVX-512VBMI, plus BMI1 and BMI2. Windows builds need to use
-Clang or Clang-CL (`-T ClangCL`) because MSVC `/arch:AVX512` does not enable
-VBMI.
+AVX-512VL, AVX-512VBMI, and AVX-512VNNI, plus BMI1 and BMI2. Windows builds
+need to use Clang or Clang-CL (`-T ClangCL`) because MSVC `/arch:AVX512` does
+not enable VBMI or VNNI.
 
 ### No x86 gather instruction builds
 
