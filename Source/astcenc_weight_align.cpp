@@ -62,8 +62,8 @@ static const uint8_t steps_for_quant_level[12] {
 	2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32
 };
 
-ASTCENC_ALIGNAS static float sin_table[SINCOS_STEPS][ANGULAR_STEPS];
-ASTCENC_ALIGNAS static float cos_table[SINCOS_STEPS][ANGULAR_STEPS];
+/** @brief Packed Q9 cosine and biased sine values for integer angle accumulation. */
+ASTCENC_ALIGNAS static int32_t sincos_table[SINCOS_STEPS][ANGULAR_STEPS];
 
 #if defined(ASTCENC_DIAGNOSTICS)
 	static bool print_once { true };
@@ -78,8 +78,12 @@ static void fill_angular_tables()
 
 		for (unsigned int j = 0; j < SINCOS_STEPS; j++)
 		{
-			sin_table[j][i] = static_cast<float>(sinf((2.0f * astc::PI / (SINCOS_STEPS - 1.0f)) * angle_step * static_cast<float>(j)));
-			cos_table[j][i] = static_cast<float>(cosf((2.0f * astc::PI / (SINCOS_STEPS - 1.0f)) * angle_step * static_cast<float>(j)));
+			float angle = (2.0f * astc::PI / (SINCOS_STEPS - 1.0f)) * angle_step * static_cast<float>(j);
+			int sin_value = astc::flt2int_rtn((sinf(angle) + 1.0f) * 511.0f);
+			int cos_value = astc::flt2int_rtn((cosf(angle) + 1.0f) * 511.0f) - 511;
+			uint32_t packed = (static_cast<uint32_t>(cos_value) << 16)
+			                | static_cast<uint32_t>(sin_value);
+			sincos_table[j][i] = std::bit_cast<int32_t>(packed);
 		}
 	}
 }
@@ -127,17 +131,18 @@ static void compute_angular_offsets(
 
 	for (unsigned int i = 0; i < max_angular_steps; i += ASTCENC_SIMD_WIDTH)
 	{
-		vfloat anglesum_x = vfloat::zero();
-		vfloat anglesum_y = vfloat::zero();
+		vint anglesum = vint::zero();
 
 		for (unsigned int j = 0; j < weight_count; j++)
 		{
+			// Worst case 64 biased sin values sum to 65408, so no carry reaches packed cos
 			int isample = isamplev[j];
-			anglesum_x += loada(cos_table[isample] + i);
-			anglesum_y += loada(sin_table[isample] + i);
+			anglesum += vint::loada(sincos_table[isample] + i);
 		}
 
-		// Sums are bounded by BLOCK_MAX_WEIGHTS, so the rational form cannot overflow
+		// Convert to floats, and unbias the sin value
+		vfloat anglesum_x = int_to_float(asr<16>(anglesum));
+		vfloat anglesum_y = int_to_float((anglesum & vint(0xFFFF)) - vint(511 * weight_count));
 		vfloat angle = atan2_bounded(anglesum_y, anglesum_x);
 
 		// Suppress NaNs generated if anglesums are both zero
