@@ -543,14 +543,23 @@ static void order_partition_table(
 
 #endif
 
-static void build_partition_table_for_one_partition_count(
+/**
+ * @brief Count retained partitionings and map their seeds to packed indices.
+ *
+ * @param[in,out] bsd                      The block size information.
+ * @param         can_omit_partitionings   True if unused partitionings can be omitted.
+ * @param         partition_count_cutoff   The maximum partition count when omitting partitionings.
+ * @param         partition_count          The number of partitions per candidate.
+ * @param[out]    canonical_patterns       Scratch storage for canonical partition patterns.
+ */
+static void count_partition_table_for_one_partition_count(
 	block_size_descriptor& bsd,
 	bool can_omit_partitionings,
 	unsigned int partition_count_cutoff,
 	unsigned int partition_count,
-	partition_info* ptab,
 	uint64_t* canonical_patterns
 ) {
+	partition_info scratch;
 	unsigned int next_index = 0;
 	bsd.partitioning_count_selected[partition_count - 1] = 0;
 	bsd.partitioning_count_all[partition_count - 1] = 0;
@@ -585,13 +594,13 @@ static void build_partition_table_for_one_partition_count(
 				continue;
 			}
 
-			bool keep_useful = generate_one_partition_info_entry(bsd, partition_count, i, next_index, ptab[next_index]);
+			bool keep_useful = generate_one_partition_info_entry(bsd, partition_count, i, next_index, scratch);
 			if ((x == 0) && !keep_useful)
 			{
 				continue;
 			}
 
-			generate_canonical_partitioning(bsd.texel_count, ptab[next_index].partition_of_texel, canonical_patterns + next_index * BIT_PATTERN_WORDS);
+			generate_canonical_partitioning(bsd.texel_count, scratch.partition_of_texel, canonical_patterns + next_index * BIT_PATTERN_WORDS);
 			bool keep_canonical = true;
 			for (unsigned int j = 0; j < next_index; j++)
 			{
@@ -628,31 +637,60 @@ static void build_partition_table_for_one_partition_count(
 }
 
 /* See header for documentation. */
-void init_partition_tables(
+bool init_partition_tables(
 	block_size_descriptor& bsd,
 	bool can_omit_partitionings,
 	unsigned int partition_count_cutoff
 ) {
-	partition_info* par_tab2 = bsd.partitionings;
-	partition_info* par_tab3 = par_tab2 + BLOCK_MAX_PARTITIONINGS;
-	partition_info* par_tab4 = par_tab3 + BLOCK_MAX_PARTITIONINGS;
-	partition_info* par_tab1 = par_tab4 + BLOCK_MAX_PARTITIONINGS;
-
-	generate_one_partition_info_entry(bsd, 1, 0, 0, *par_tab1);
 	bsd.partitioning_count_selected[0] = 1;
 	bsd.partitioning_count_all[0] = 1;
 
-	uint64_t* canonical_patterns = new uint64_t[BLOCK_MAX_PARTITIONINGS * BIT_PATTERN_WORDS];
+	// Count retained seeds before allocating the combined partition table
+	aligned_unique_ptr<uint64_t> canonical_patterns(aligned_malloc<uint64_t>(
+		sizeof(uint64_t) * BLOCK_MAX_PARTITIONINGS * BIT_PATTERN_WORDS, ASTCENC_VECALIGN));
+	if (!canonical_patterns)
+	{
+		return false;
+	}
 
-	build_partition_table_for_one_partition_count(bsd, can_omit_partitionings, partition_count_cutoff, 2, par_tab2, canonical_patterns);
-	build_partition_table_for_one_partition_count(bsd, can_omit_partitionings, partition_count_cutoff, 3, par_tab3, canonical_patterns);
-	build_partition_table_for_one_partition_count(bsd, can_omit_partitionings, partition_count_cutoff, 4, par_tab4, canonical_patterns);
+	for (unsigned int par_count = 2; par_count <= BLOCK_MAX_PARTITIONS; par_count++)
+	{
+		count_partition_table_for_one_partition_count(bsd, can_omit_partitionings,
+		                                              partition_count_cutoff, par_count,
+		                                              canonical_patterns.get());
+	}
 
-	delete[] canonical_patterns;
+	unsigned int count = 0;
+	for (unsigned int i = 0; i < BLOCK_MAX_PARTITIONS; i++)
+	{
+		bsd.partitioning_offset[i] = count;
+		count += bsd.partitioning_count_all[i];
+	}
+
+	bsd.partitionings.reset(aligned_malloc<partition_info>(sizeof(partition_info) * count, ASTCENC_VECALIGN));
+	if (!bsd.partitionings)
+	{
+		return false;
+	}
+
+	// Populate only retained entries, preserving the selected and non-selected packed ranges
+	generate_one_partition_info_entry(bsd, 1, 0, 0, bsd.partitionings[0]);
+	for (unsigned int par_count = 2; par_count <= BLOCK_MAX_PARTITIONS; par_count++)
+	{
+		partition_info* table = bsd.partitionings.get() + bsd.partitioning_offset[par_count - 1];
+		for (unsigned int seed = 0; seed < BLOCK_MAX_PARTITIONINGS; seed++)
+		{
+			unsigned int index = bsd.partitioning_packed_index[par_count - 2][seed];
+			if (index != BLOCK_BAD_PARTITIONING)
+			{
+				generate_one_partition_info_entry(bsd, par_count, seed, index, table[index]);
+			}
+		}
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-	order_partition_table(bsd, 2, par_tab2);
-	order_partition_table(bsd, 3, par_tab3);
-	order_partition_table(bsd, 4, par_tab4);
+		order_partition_table(bsd, par_count, table);
 #endif
+	}
+
+	return true;
 }

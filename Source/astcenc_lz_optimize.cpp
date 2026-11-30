@@ -1569,7 +1569,6 @@ static void lz_rdo_optimization_passes(
 	const astcenc_config& config = ctx.config;
 	const block_size_descriptor* bsd = ctx.bsd;
 
-	float* per_texel_weights = ctx.lz_rdo_per_texel_weights;
 	astcenc_profile profile = config.profile;
 
 	// HDR not currently supported. Just assert() here, user-level validation
@@ -1616,6 +1615,9 @@ static void lz_rdo_optimization_passes(
 		size_t block_start = ctxo.manage_lz_rdo_optimize.get_task_assignment(MAX_BLOCKS_PER_ITEM, block_count);
 		if (!block_count)
 			break;
+
+		// Only active tasks may access shared buffers; late workers can arrive after cleanup
+		float* per_texel_weights = ctx.lz_rdo_per_texel_weights;
 
 		// Save the original block encodings we had so far
 		std::memcpy(original_blocks, data + block_start * ASTC_BLOCK_BYTES, block_count * ASTC_BLOCK_BYTES);
@@ -2264,8 +2266,6 @@ void lz_rdo_setup(
 
 	ctxo.manage_lz_rdo_setup.init(init_func);
 
-	float* block_texel_weights = ctxo.context.lz_rdo_per_texel_weights;
-
 	// Image dimensions in blocks (only need X and Y)
 	size_t img_blocks_x = ceil_div(img.dim_x, bsd->dim_x);
 	size_t img_blocks_y = ceil_div(img.dim_y, bsd->dim_y);
@@ -2296,7 +2296,17 @@ void lz_rdo_setup(
 		if (!buffers)
 		{
 			buffers = aligned_malloc<weights_tile_buffers>(sizeof(weights_tile_buffers), ASTCENC_VECALIGN);
+			if (!buffers)
+			{
+				ctxo.manage_lz_rdo_setup.cancel(ASTCENC_ERR_OUT_OF_MEM);
+				astcenc_compress_cancel(&ctxo);
+				ctxo.manage_lz_rdo_setup.complete_task_assignment(tile_count);
+				break;
+			}
 		}
+
+		// Only active tasks may access shared buffers; late workers can arrive after cleanup
+		float* block_texel_weights = ctxo.context.lz_rdo_per_texel_weights;
 
 		// Determine tile coordinates
 		size_t tx, ty, tz;
@@ -2507,17 +2517,6 @@ void lz_rdo_optimize(
 		ctxo, thread_index, data, lambda, init_pct,
 		img, swz
 	);
-
-	auto term_optimize = [&ctx]()
-	{
-		delete[] ctx.lz_rdo_restricted_blocks;
-		ctx.lz_rdo_restricted_blocks = nullptr;
-
-		delete[] ctx.lz_rdo_per_texel_weights;
-		ctx.lz_rdo_per_texel_weights = nullptr;
-	};
-
-	ctxo.manage_lz_rdo_optimize.term(term_optimize);
 }
 
 #endif

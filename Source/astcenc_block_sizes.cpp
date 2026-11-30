@@ -21,6 +21,18 @@
 
 #include "astcenc_internal.h"
 
+/* See header for documentation. */
+void* block_size_descriptor::operator new(size_t size) noexcept
+{
+	return aligned_malloc<block_size_descriptor>(size, ASTCENC_VECALIGN);
+}
+
+/* See header for documentation. */
+void block_size_descriptor::operator delete(void* ptr) noexcept
+{
+	aligned_free(static_cast<block_size_descriptor*>(ptr), ASTCENC_VECALIGN);
+}
+
 /**
  * @brief Decode the properties of an encoded 2D block mode.
  *
@@ -681,30 +693,21 @@ static void assign_kmeans_texels(
 #endif
 
 /**
- * @brief Allocate a single 2D decimation table entry.
+ * @brief Initialize the precision limits for a single 2D decimation mode.
  *
- * @param texels_x    The number of texels in the X dimension.
- * @param texels_y    The number of texels in the Y dimension.
- * @param weights_x   The number of weights in the X dimension.
- * @param weights_y   The number of weights in the Y dimension.
- * @param bsd         The block size descriptor we are populating.
- * @param index       The packed array index to populate.
+ * @param      weights_x   The number of weights in the X dimension.
+ * @param      weights_y   The number of weights in the Y dimension.
+ * @param[out] dm          The decimation mode to populate.
  */
-static void construct_dt_entry_2d(
-	unsigned int texels_x,
-	unsigned int texels_y,
+static void init_decimation_mode_2d(
 	unsigned int weights_x,
 	unsigned int weights_y,
-	block_size_descriptor& bsd,
-	unsigned int index
+	decimation_mode& dm
 ) {
 	unsigned int weight_count = weights_x * weights_y;
 	assert(weight_count <= BLOCK_MAX_WEIGHTS);
 
 	bool is_dual_plane_allowed = (2 * weight_count) <= BLOCK_MAX_WEIGHTS;
-
-	decimation_info& di = bsd.decimation_tables[index];
-	init_decimation_info_2d(texels_x, texels_y, weights_x, weights_y, di);
 
 	int maxprec_1plane = -1;
 	int maxprec_2planes = -1;
@@ -728,10 +731,10 @@ static void construct_dt_entry_2d(
 
 	// At least one of the two should be valid ...
 	assert(maxprec_1plane >= 0 || maxprec_2planes >= 0);
-	bsd.decimation_modes[index].maxprec_1plane = static_cast<int8_t>(maxprec_1plane);
-	bsd.decimation_modes[index].maxprec_2planes = static_cast<int8_t>(maxprec_2planes);
-	bsd.decimation_modes[index].refprec_1plane = 0;
-	bsd.decimation_modes[index].refprec_2planes = 0;
+	dm.maxprec_1plane = static_cast<int8_t>(maxprec_1plane);
+	dm.maxprec_2planes = static_cast<int8_t>(maxprec_2planes);
+	dm.refprec_1plane = 0;
+	dm.refprec_2planes = 0;
 }
 
 /**
@@ -742,8 +745,10 @@ static void construct_dt_entry_2d(
  * @param      can_omit_modes   Can we discard modes that astcenc won't use, even if legal?
  * @param      mode_cutoff      Percentile cutoff in range [0,1]. Low values more likely to be used.
  * @param[out] bsd              The block size descriptor to populate.
+ *
+ * @return True on success, or false on allocation failure.
  */
-static void construct_block_size_descriptor_2d(
+static bool construct_block_size_descriptor_2d(
 	unsigned int texels_x,
 	unsigned int texels_y,
 	bool can_omit_modes,
@@ -862,11 +867,11 @@ static void construct_block_size_descriptor_2d(
 				continue;
 			}
 
-			// Initialize each decimation table entry on first use
+			// Register each decimation mode on first use; allocate its table after counting modes
 			int decimation_mode = decimation_mode_index[weights_y * 16 + weights_x];
 			if (decimation_mode < 0)
 			{
-				construct_dt_entry_2d(texels_x, texels_y, weights_x, weights_y, bsd, packed_dm_idx);
+				init_decimation_mode_2d(weights_x, weights_y, bsd.decimation_modes[packed_dm_idx]);
 				decimation_mode_index[weights_y * 16 + weights_x] = packed_dm_idx;
 				decimation_mode = packed_dm_idx;
 
@@ -916,6 +921,24 @@ static void construct_block_size_descriptor_2d(
 	delete[] percentiles;
 #endif
 
+	// Allocate only the registered grids, preserving their packed indices
+	bsd.decimation_tables.reset(aligned_malloc<decimation_info>(
+		sizeof(decimation_info) * bsd.decimation_mode_count_all, ASTCENC_VECALIGN));
+	if (!bsd.decimation_tables)
+	{
+		return false;
+	}
+
+	for (unsigned int i = 0; i < MAX_DMI; i++)
+	{
+		int index = decimation_mode_index[i];
+		if (index >= 0)
+		{
+			// Recover grid dimensions from the lookup key weights_y * 16 + weights_x
+			init_decimation_info_2d(texels_x, texels_y, i % 16, i / 16, bsd.decimation_tables[index]);
+		}
+	}
+
 	// Ensure the end of the array contains valid data (should never get read)
 	for (unsigned int i = bsd.decimation_mode_count_all; i < WEIGHTS_MAX_DECIMATION_MODES; i++)
 	{
@@ -929,6 +952,8 @@ static void construct_block_size_descriptor_2d(
 	// Determine the texels to use for kmeans clustering
 	assign_kmeans_texels(bsd);
 #endif
+
+	return true;
 }
 
 /**
@@ -941,8 +966,10 @@ static void construct_block_size_descriptor_2d(
  * @param      texels_y   The number of texels in the Y dimension.
  * @param      texels_z   The number of texels in the Z dimension.
  * @param[out] bsd        The block size descriptor to populate.
+ *
+ * @return True on success, or false on allocation failure.
  */
-static void construct_block_size_descriptor_3d(
+static bool construct_block_size_descriptor_3d(
 	unsigned int texels_x,
 	unsigned int texels_y,
 	unsigned int texels_z,
@@ -977,9 +1004,7 @@ static void construct_block_size_descriptor_3d(
 					continue;
 				}
 
-				decimation_info& di = bsd.decimation_tables[decimation_mode_count];
 				decimation_mode_index[weights_z * 64 + weights_y * 8 + weights_x] = decimation_mode_count;
-				init_decimation_info_3d(texels_x, texels_y, texels_z, weights_x, weights_y, weights_z, di);
 
 				int maxprec_1plane = -1;
 				int maxprec_2planes = -1;
@@ -1024,6 +1049,28 @@ static void construct_block_size_descriptor_3d(
 	bsd.decimation_mode_count_always = 0;  // Skipped for 3D modes
 	bsd.decimation_mode_count_selected = decimation_mode_count;
 	bsd.decimation_mode_count_all = decimation_mode_count;
+
+	// Allocate only the registered grids, preserving their packed indices
+	bsd.decimation_tables.reset(aligned_malloc<decimation_info>(
+	    sizeof(decimation_info) * decimation_mode_count,
+	    ASTCENC_VECALIGN));
+
+	if (!bsd.decimation_tables)
+	{
+		return false;
+	}
+
+	for (unsigned int i = 0; i < MAX_DMI; i++)
+	{
+		int index = decimation_mode_index[i];
+		if (index >= 0)
+		{
+			// Recover grid dimensions from lookup key weights_z * 64 + weights_y * 8 + weights_x
+			init_decimation_info_3d(texels_x, texels_y, texels_z,
+			                        i % 8, (i / 8) % 8, i / 64,
+			                        bsd.decimation_tables[index]);
+		}
+	}
 
 	// Construct the list of block formats referencing the decimation tables
 
@@ -1109,10 +1156,12 @@ static void construct_block_size_descriptor_3d(
 	// Determine the texels to use for kmeans clustering
 	assign_kmeans_texels(bsd);
 #endif
+
+	return true;
 }
 
 /* See header for documentation. */
-void init_block_size_descriptor(
+bool init_block_size_descriptor(
 	unsigned int texels_x,
 	unsigned int texels_y,
 	unsigned int texels_z,
@@ -1121,16 +1170,27 @@ void init_block_size_descriptor(
 	float mode_cutoff,
 	block_size_descriptor& bsd
 ) {
+	bool is_initialized;
 	if (texels_z > 1)
 	{
-		construct_block_size_descriptor_3d(texels_x, texels_y, texels_z, bsd);
+		is_initialized = construct_block_size_descriptor_3d(texels_x, texels_y, texels_z, bsd);
 	}
 	else
 	{
-		construct_block_size_descriptor_2d(texels_x, texels_y, can_omit_modes, mode_cutoff, bsd);
+		is_initialized = construct_block_size_descriptor_2d(texels_x, texels_y, can_omit_modes,
+		                                                    mode_cutoff, bsd);
 	}
 
-	init_partition_tables(bsd, can_omit_modes, partition_count_cutoff);
+	if (!is_initialized)
+	{
+		return false;
+	}
+
+	is_initialized = init_partition_tables(bsd, can_omit_modes, partition_count_cutoff);
+	if (!is_initialized)
+	{
+		return false;
+	}
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Initialize weight bits table for RDO encoding
@@ -1147,4 +1207,6 @@ void init_block_size_descriptor(
 		}
 	}
 #endif
+
+	return true;
 }

@@ -596,13 +596,12 @@ bool compute_ideal_colors_and_weights_1plane(
 
 /* See header for documentation. */
 void compute_ideal_colors_and_weights_2planes(
-	const block_size_descriptor& bsd,
+	const partition_info& pi,
 	const image_block& blk,
 	unsigned int plane2_component,
 	endpoints_and_weights& ei1,
 	endpoints_and_weights& ei2
 ) {
-	const auto& pi = bsd.get_partition_info(1, 0);
 	bool uses_alpha = !blk.is_constant_channel(3);
 	partition_metrics pms[BLOCK_MAX_PARTITIONS];
 
@@ -1538,7 +1537,7 @@ void recompute_ideal_colors_1plane(
 /* See header for documentation. */
 void recompute_ideal_colors_2planes(
 	const image_block& blk,
-	const block_size_descriptor& bsd,
+	const partition_info& pi,
 	const decimation_info& di,
 	const uint8_t* dec_weights_uquant_plane1,
 	const uint8_t* dec_weights_uquant_plane2,
@@ -1567,7 +1566,7 @@ void recompute_ideal_colors_2planes(
 			weights_a = weights2;
 		}
 
-		recompute_ideal_colors_ra(blk, bsd.get_partition_info(1, 0), weights_r, weights_a,
+		recompute_ideal_colors_ra(blk, pi, weights_r, weights_a,
 		                          ep, &rgbs_vector);
 		return;
 	}

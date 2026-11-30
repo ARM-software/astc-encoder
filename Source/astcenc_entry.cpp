@@ -772,7 +772,7 @@ astcenc_error astcenc_context_alloc(
 
 	if (!parent_context)
 	{
-		block_size_descriptor* bsd = aligned_malloc<block_size_descriptor>(sizeof(block_size_descriptor), ASTCENC_VECALIGN);
+		block_size_descriptor* bsd = new block_size_descriptor();
 		if (!bsd)
 		{
 			delete ctxo;
@@ -780,11 +780,16 @@ astcenc_error astcenc_context_alloc(
 		}
 
 		bool can_omit_modes = static_cast<bool>(config.flags & ASTCENC_FLG_SELF_DECOMPRESS_ONLY);
-		init_block_size_descriptor(config.block_x, config.block_y, config.block_z,
-		                           can_omit_modes,
-		                           config.tune_partition_count_limit,
-		                           static_cast<float>(config.tune_block_mode_limit) / 100.0f,
-		                           *bsd);
+		bool is_initialized = init_block_size_descriptor(
+		    config.block_x, config.block_y, config.block_z,
+		    can_omit_modes, config.tune_partition_count_limit,
+		    static_cast<float>(config.tune_block_mode_limit) / 100.0f, *bsd);
+		if (!is_initialized)
+		{
+			delete bsd;
+			delete ctxo;
+			return ASTCENC_ERR_OUT_OF_MEM;
+		}
 
 		ctx->owns_bsd = true;
 		ctx->bsd = bsd;
@@ -824,7 +829,7 @@ astcenc_error astcenc_context_alloc(
 		{
 			if (ctx->owns_bsd)
 			{
-				aligned_free<const block_size_descriptor>(ctx->bsd, ASTCENC_VECALIGN);
+				delete ctx->bsd;
 			}
 			delete ctxo;
 			*context = nullptr;
@@ -864,7 +869,7 @@ void astcenc_context_free(
 		aligned_free<compression_working_buffers>(ctx->working_buffers, ASTCENC_VECALIGN);
 		if (ctx->owns_bsd)
 		{
-			aligned_free<const block_size_descriptor>(ctx->bsd, ASTCENC_VECALIGN);
+			delete ctx->bsd;
 		}
 #if defined(ASTCENC_DIAGNOSTICS)
 		delete ctx->trace_log;
@@ -1287,12 +1292,28 @@ astcenc_error astcenc_compress_image(
 		// does not).
 		ctxo->manage_lz_rdo_setup.wait();
 
-		// All threads will enter this function and dynamically grab work
-		// this function calls wait() and term() on ctxo->manage_lz_rdo_optimize.
-		lz_rdo_optimize(*ctxo, thread_index, image, *swizzle, compression_pct, data_out);
+		// Skip optimization after setup failure; all workers must observe the same error
+		status = ctxo->manage_lz_rdo_setup.get_status();
+		if (status == ASTCENC_SUCCESS)
+		{
+			// All threads dynamically grab work and wait for optimization to finish
+			lz_rdo_optimize(*ctxo, thread_index, image, *swizzle, compression_pct, data_out);
+		}
+
+		// Release shared buffers once after all setup and optimization tasks have finished
+		auto term_optimize = [ctx]()
+		{
+			delete[] ctx->lz_rdo_restricted_blocks;
+			ctx->lz_rdo_restricted_blocks = nullptr;
+
+			delete[] ctx->lz_rdo_per_texel_weights;
+			ctx->lz_rdo_per_texel_weights = nullptr;
+		};
+
+		ctxo->manage_lz_rdo_optimize.term(term_optimize);
 	}
 
-	return ASTCENC_SUCCESS;
+	return status;
 #endif
 }
 

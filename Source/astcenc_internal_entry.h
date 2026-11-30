@@ -108,6 +108,9 @@ private:
 	/** @brief True if the stage term() step has been executed. */
 	bool m_term_done;
 
+	/** @brief The first error reported for the current stage. */
+	astcenc_error m_status;
+
 	/** @brief Condition variable for tracking stage processing completion. */
 	std::condition_variable m_complete;
 
@@ -159,6 +162,7 @@ public:
 		m_init_done = false;
 		m_term_done = false;
 		m_is_cancelled = false;
+		m_status = ASTCENC_SUCCESS;
 		m_issued_task_count = 0;
 		m_done_task_count = 0;
 		m_total_task_count = 0;
@@ -173,14 +177,33 @@ public:
 	 * @brief Stop new tasks being assigned while preserving outstanding work.
 	 *
 	 * Note, all in-flight tasks in a worker will still complete normally.
+	 *
+	 * @param status   The failure to report, or ASTCENC_SUCCESS for explicit cancellation.
 	 */
-	void cancel()
+	void cancel(astcenc_error status = ASTCENC_SUCCESS)
 	{
 		std::unique_lock<std::mutex> lck(m_lock);
+
+		if (m_status == ASTCENC_SUCCESS)
+		{
+			m_status = status;
+		}
 
 		m_is_cancelled = true;
 		lck.unlock();
 		m_complete.notify_all();
+	}
+
+	/**
+	 * @brief Get the current stage status.
+	 *
+	 * @return The first reported error, or ASTCENC_SUCCESS if none was reported.
+	 */
+	astcenc_error get_status()
+	{
+		std::lock_guard<std::mutex> lck(m_lock);
+
+		return m_status;
 	}
 
 	/**
