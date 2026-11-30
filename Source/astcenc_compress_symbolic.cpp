@@ -371,7 +371,7 @@ static bool realign_weights_decimated(
 	}
 
 	uint8_t* dec_weights_uquant = scb.weights;
-	bool adjustments = false;
+	bool is_adjusted = false;
 	vfloat4 error_weight = blk.channel_weight;
 
 	// For each plane and partition
@@ -417,6 +417,10 @@ static bool realign_weights_decimated(
 
 			int uqw_down = static_cast<int>(prev_and_next & 0xFF);
 			int uqw_up = static_cast<int>((prev_and_next >> 8) & 0xFF);
+
+			// Verify that all weights stay in range
+			assert((uqw_down >= 0) && (uqw_down <= uqw));
+			assert((uqw_up >= uqw) && (uqw_up <= 64));
 
 			float uqw_diff_down = static_cast<float>(uqw_down - uqw);
 			float uqw_diff_up = static_cast<float>(uqw_up - uqw);
@@ -466,25 +470,26 @@ static bool realign_weights_decimated(
 			float error_down = uqw_diff_down * (error_linear2 + uqw_diff_down * error_quadratic);
 			float error_up = uqw_diff_up * (error_linear2 + uqw_diff_up * error_quadratic);
 
-			// Check if the prev or next error is better, and if so use it
-			bool is_weight_adjusted = false;
-			float weight_delta = 0.0f;
-			if ((error_up < 0.0f) && (error_up < error_down) && (uqw < 64))
+			// Clamped table neighbors give zero error deltas at the weight bounds so uqw_new will
+			// not actually change in this scenario; ifs usually compile into conditional moves.
+			int uqw_new = uqw;
+			if (error_down < 0.0f)
 			{
-				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_up);
-				weight_delta = uqw_diff_up;
-				is_weight_adjusted = true;
-			}
-			else if ((error_down < 0.0f) && (uqw > 0))
-			{
-				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_down);
-				weight_delta = uqw_diff_down;
-				is_weight_adjusted = true;
+				uqw_new = uqw_down;
 			}
 
+			if ((error_up < 0.0f) && (error_up < error_down))
+			{
+				uqw_new = uqw_up;
+			}
+
+			bool is_weight_adjusted = uqw_new != uqw;
 			if (is_weight_adjusted)
 			{
-				adjustments = true;
+				is_adjusted = true;
+
+				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_new);
+				float weight_delta = static_cast<float>(uqw_new - uqw);
 
 				// Integer weights and interpolation coefficients make this update exact
 				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
@@ -501,7 +506,7 @@ static bool realign_weights_decimated(
 		plane_mask = ~plane_mask;
 	}
 
-	return adjustments;
+	return is_adjusted;
 }
 
 /**
@@ -830,28 +835,28 @@ static float compress_symbolic_block_for_partition_1plane(
 				}
 			}
 
-			bool adjustments;
+			bool is_adjusted;
 			if (di.weight_count != bsd.texel_count)
 			{
-				adjustments = realign_weights_decimated(
+				is_adjusted = realign_weights_decimated(
 					config.profile, bsd, blk, workscb);
 			}
 			else
 			{
 				if (partition_count == 1)
 				{
-					adjustments = realign_weights_undecimated_1partition(
+					is_adjusted = realign_weights_undecimated_1partition(
 						config.profile, bsd, blk, workscb);
 				}
 				else
 				{
-					adjustments = realign_weights_undecimated_multipartition(
+					is_adjusted = realign_weights_undecimated_multipartition(
 						config.profile, bsd, blk, workscb);
 				}
 			}
 
 			// The unchanged first-pass candidate was already scored before weight refinement
-			if ((l == 0) && !adjustments)
+			if ((l == 0) && !is_adjusted)
 			{
 				break;
 			}
@@ -890,7 +895,7 @@ static float compress_symbolic_block_for_partition_1plane(
 				}
 			}
 
-			if (!adjustments)
+			if (!is_adjusted)
 			{
 				break;
 			}
@@ -1194,20 +1199,20 @@ static float compress_symbolic_block_for_partition_2planes(
 			}
 
 			// Perform a final pass over the weights to try to improve them
-			bool adjustments;
+			bool is_adjusted;
 			if (di.weight_count != bsd.texel_count)
 			{
-				adjustments = realign_weights_decimated(
+				is_adjusted = realign_weights_decimated(
 					config.profile, bsd, blk, workscb);
 			}
 			else
 			{
-				adjustments = realign_weights_undecimated_1partition(
+				is_adjusted = realign_weights_undecimated_1partition(
 					config.profile, bsd, blk, workscb);
 			}
 
 			// The unchanged first-pass candidate was already scored before weight refinement
-			if ((l == 0) && !adjustments)
+			if ((l == 0) && !is_adjusted)
 			{
 				break;
 			}
@@ -1246,7 +1251,7 @@ static float compress_symbolic_block_for_partition_2planes(
 				}
 			}
 
-			if (!adjustments)
+			if (!is_adjusted)
 			{
 				break;
 			}
