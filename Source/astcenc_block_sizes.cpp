@@ -325,7 +325,7 @@ static void init_decimation_info_2d(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 					unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
 					di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
-					di.weights_texel_contribs_tr[weight_texel_index][weight_index] = static_cast<float>(contribution);
+					di.weights_texel_contribs_tr[weight_texel_index][weight_index] = contribution;
 					di.weight_contrib_sums[weight_index] += static_cast<float>(contribution);
 					di.weight_contrib_squared_sums[weight_index] += static_cast<float>(contribution * contribution);
 					max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
@@ -355,7 +355,7 @@ static void init_decimation_info_2d(
 		for (unsigned int j = texel_count_wt; j < max_texel_count_of_weight; j++)
 		{
 			di.weight_texels_tr[j][i] = last_texel;
-			di.weights_texel_contribs_tr[j][i] = 0.0f;
+			di.weights_texel_contribs_tr[j][i] = 0;
 		}
 	}
 #endif
@@ -386,7 +386,7 @@ static void init_decimation_info_2d(
 		for (size_t j = 0; j < max_texel_count_of_weight; j++)
 		{
 			di.weight_texels_tr[j][i] = last_texel;
-			di.weights_texel_contribs_tr[j][i] = 0.0f;
+			di.weights_texel_contribs_tr[j][i] = 0;
 		}
 	}
 #endif
@@ -557,7 +557,7 @@ static void init_decimation_info_3d(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 						unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
 						di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
-						di.weights_texel_contribs_tr[weight_texel_index][weight_index] = static_cast<float>(contribution);
+						di.weights_texel_contribs_tr[weight_texel_index][weight_index] = contribution;
 						di.weight_contrib_sums[weight_index] += static_cast<float>(contribution);
 						di.weight_contrib_squared_sums[weight_index] += static_cast<float>(contribution * contribution);
 						max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
@@ -588,7 +588,7 @@ static void init_decimation_info_3d(
 		for (unsigned int j = texel_count_wt; j < max_texel_count_of_weight; j++)
 		{
 			di.weight_texels_tr[j][i] = last_texel;
-			di.weights_texel_contribs_tr[j][i] = 0.0f;
+			di.weights_texel_contribs_tr[j][i] = 0;
 		}
 	}
 #endif
@@ -619,7 +619,7 @@ static void init_decimation_info_3d(
 		for (size_t j = 0; j < max_texel_count_of_weight; j++)
 		{
 			di.weight_texels_tr[j][i] = last_texel;
-			di.weights_texel_contribs_tr[j][i] = 0.0f;
+			di.weights_texel_contribs_tr[j][i] = 0;
 		}
 	}
 #endif

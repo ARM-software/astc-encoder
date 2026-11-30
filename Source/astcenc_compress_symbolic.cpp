@@ -451,7 +451,7 @@ static bool realign_weights_decimated(
 			{
 				unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
 
-				float tw_base = di.weights_texel_contribs_tr[te_idx][we_idx];
+				float tw_base = static_cast<float>(di.weights_texel_contribs_tr[te_idx][we_idx]);
 
 				float weight_base = infilled_weights[texel];
 
@@ -518,7 +518,7 @@ static bool realign_weights_decimated(
 				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
 				{
 					unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
-					float contrib = di.weights_texel_contribs_tr[te_idx][we_idx];
+					float contrib = static_cast<float>(di.weights_texel_contribs_tr[te_idx][we_idx]);
 					infilled_weights[texel] += weight_delta * contrib;
 				}
 			}
