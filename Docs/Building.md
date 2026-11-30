@@ -32,15 +32,15 @@ cd build
 
 # x86-64 using a Visual Studio solution
 cmake -G "Visual Studio 17 2022" -T ClangCL -DCMAKE_INSTALL_PREFIX=..\ ^
-    -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON ..
+    -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON ..
 
 # x86-64 using NMake
 cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=..\ ^
-    -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON ..
+    -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON ..
 ```
 
 A single CMake configure can build multiple binaries for a single target CPU
-architecture, for example building x64 for both SSE2 and AVX2. Each binary name
+architecture, for example building x64 for both SSE4.1 and AVX2. Each binary name
 will include the build variant as a postfix. It is possible to build any set of
 the supported SIMD variants by enabling only the ones you require.
 
@@ -83,14 +83,14 @@ cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ 
 
 # x86-64
 cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ \
-    -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON ..
+    -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON ..
 
 # macOS universal binary build
 cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ ..
 ```
 
 A single CMake configure can build multiple binaries for a single target CPU
-architecture, for example building x64 for both SSE2 and AVX2. Each binary name
+architecture, for example building x64 for both SSE4.1 and AVX2. Each binary name
 will include the build variant as a postfix. It is possible to build any set of
 the supported SIMD variants by enabling only the ones you require.
 

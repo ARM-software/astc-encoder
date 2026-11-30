@@ -35,7 +35,6 @@ set(ASTCENC_VERSION "main" CACHE STRING "ASTCEncoder git version to import")
 # SIMD enable to the CMAKE_CACHE_ARGS option to force something specific, but
 # remember to change the link library in target_link_libraries() to match.
 #
-#  *  Add "-DASTCENC_ISA_SSE2:String=ON" and link against "astcenc-sse2-static"
 #  *  Add "-DASTCENC_ISA_SSE41:String=ON" and link against "astcenc-sse4.1-static"
 #  *  Add "-DASTCENC_ISA_AVX2:String=ON" and link against "astcenc-avx2-static"
 #  *  Add "-DASTCENC_ISA_AVX512:String=ON" and link against "astcenc-avx512-static"

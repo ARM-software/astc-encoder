@@ -662,10 +662,8 @@ void astcenc_print_header()
 	const char* simdtype = "avx512+vbmi";
 #elif (ASTCENC_AVX == 2)
 	const char* simdtype = "avx2";
-#elif (ASTCENC_SSE == 41)
+#elif (ASTCENC_SSE >= 41)
 	const char* simdtype = "sse4.1";
-#elif (ASTCENC_SSE == 20)
-	const char* simdtype = "sse2";
 #elif (ASTCENC_SVE_WIDTH == 8) && (ASTCENC_SVE >= 2)
 	const char* simdtype = "sve2.256b+bitperm";
 #elif (ASTCENC_SVE_WIDTH == 4) && (ASTCENC_SVE >= 2)

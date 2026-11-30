@@ -2761,7 +2761,7 @@ def main() -> int:
         # Arm aarch64
         'neon', 'sve_128', 'sve_256', 'sve2_128', 'sve2_256',
         # x86-64
-        'sse2', 'sse4.1', 'avx2', 'avx512'
+        'sse4.1', 'avx2', 'avx512'
     ]
 
     parser.add_argument(

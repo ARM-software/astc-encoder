@@ -46,7 +46,6 @@
  *     * 1-wide for scalar reference
  *     * 4-wide for Armv8-A NEON
  *     * 4-wide for Armv8-A SVE or SVE2, using NEON data and SVE masks
- *     * 4-wide for x86-64 SSE2
  *     * 4-wide for x86-64 SSE4.1
  *     * 8-wide for Armv8-A 256-bit SVE or SVE2
  *     * 8-wide for x86-64 AVX2
@@ -149,7 +148,7 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 	constexpr auto load1 = vfloat8::load1;
 	constexpr auto vint_from_size = vint8_from_size;
 
-#elif ASTCENC_SSE >= 20
+#elif ASTCENC_SSE >= 41
 	// If we have SSE, expose 4-wide VLA and 4-wide fixed width
 	#include "astcenc_vecmathlib_sse_4.h"
 	#include "astcenc_vecmathlib_common_4.h"

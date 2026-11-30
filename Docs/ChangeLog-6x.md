@@ -54,6 +54,8 @@ header from the same release to avoid compatibility issues.
   * **Feature:** Add an AVX-512 SIMD backend to the library, with a
     corresponding command line tool variant operating on 512-bit vectors.
   * **Build Change:** AVX2 builds now also require BMI and BMI2.
+  * **Build Change:** Remove the SSE2 backend. The minimum x86-64 SIMD target
+    is SSE4.1 and POPCNT; use the None backend for older CPUs.
   * **Feature:** Add 128-bit and 256-bit SVE2 backends requiring BitPerm,
     with corresponding command line tool variants.
   * **Build Change:** Require C++20 to build the codec, replacing local library
