@@ -711,6 +711,41 @@ alignas(32) static const uint8_t u8_data[9] {
 	0, 1, 2, 3, 4, 5 , 6, 7, 8
 };
 
+/** @brief Rounding preserves special values and uses ties-to-even. */
+TEST(SuiteVfloat, round_edge_cases)
+{
+	float inf = std::numeric_limits<float>::infinity();
+	float tiny = std::numeric_limits<float>::denorm_min();
+	float largest = std::numeric_limits<float>::max();
+	float inputs[] {
+		0.0f, 0.1f, 0.25f, -0.25f, 0.5f, -0.5f, tiny, -tiny,
+		1.5f, -1.5f, 2.5f, -2.5f, 3.5f, -3.5f, 8388607.5f, -8388607.5f,
+		8388608.0f, -8388608.0f, 2147483648.0f, -2147483648.0f,
+		4294967296.0f, -4294967296.0f, largest, -largest,
+		inf, -inf, qnan, -qnan, 1.1f, -1.1f, 1.6f, -1.6f
+	};
+
+	for (unsigned int i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i += ASTCENC_SIMD_WIDTH)
+	{
+		vfloat rounded = round(vfloat(inputs + i));
+		float actual[ASTCENC_SIMD_WIDTH];
+		store(rounded, actual);
+		for (unsigned int lane = 0; lane < ASTCENC_SIMD_WIDTH; lane++)
+		{
+			float expected = std::nearbyint(inputs[i + lane]);
+			if (std::isnan(expected))
+			{
+				bool is_nan = std::isnan(actual[lane]);
+				EXPECT_TRUE(is_nan);
+			}
+			else
+			{
+				EXPECT_EQ(actual[lane], expected) << "Input " << inputs[i + lane];
+			}
+		}
+	}
+}
+
 // VFLOAT4 tests - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 /** @brief Test unaligned vfloat4 data load. */
@@ -3242,6 +3277,28 @@ TEST(SuiteVfloat8, hadd_s)
 	float r = hadd_s(a1);
 	EXPECT_EQ(r, sum);
 }
+
+#if !defined(ASTCENC_NO_INVARIANCE)
+
+/** @brief Horizontal sums preserve the four-lane reduction order. */
+TEST(SuiteVfloat8, hadd_s_invariant)
+{
+	float inputs[][8] {
+		{ 16777216.0f, -16777216.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+		{ 16777216.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f },
+		{ 0.0f, 0.0f, 0.0f, 0.0f, 16777216.0f, -16777216.0f, 1.0f, 0.0f },
+		{ 0.0f, 0.0f, 0.0f, 0.0f, 16777216.0f, 1.0f, 0.0f, 1.0f }
+	};
+
+	for (const auto& input : inputs)
+	{
+		float expected = hadd_s(vfloat4(input)) + hadd_s(vfloat4(input + 4));
+		float actual = hadd_s(vfloat8(input));
+		EXPECT_EQ(actual, expected);
+	}
+}
+
+#endif
 
 /** @brief Test vfloat8 sqrt. */
 TEST(SuiteVfloat8, sqrt)
