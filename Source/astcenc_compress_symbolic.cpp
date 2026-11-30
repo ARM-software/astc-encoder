@@ -151,10 +151,9 @@ static bool realign_weights_undecimated_1partition(
 
 			// Compare float weights to avoid byte-mask conversions
 			// Preserve the scalar branch precedence when the selection masks overlap
-			vmask is_up = (error_up < vfloat::zero()) & (error_up < error_down)
-			            & (uqw_base < vfloat(64.0f));
+			vmask is_down = error_down < vfloat::zero();
 
-			vmask is_down = (error_down < vfloat::zero()) & (uqw_base > vfloat::zero());
+			vmask is_up = (error_up < vfloat::zero()) & (error_up < error_down);
 
 			vint result = select(uqw, uqw_down, is_down);
 			result = select(result, uqw_up, is_up);
@@ -235,11 +234,11 @@ static bool realign_weights_undecimated_multipartition(
 		uint32_t prev_and_next = qat.prev_next_values[uqw];
 
 		float uqw_base = static_cast<float>(uqw);
-		float uqw_down = static_cast<float>(prev_and_next & 0xFF);
-		float uqw_up = static_cast<float>((prev_and_next >> 8) & 0xFF);
+		int uqw_down = static_cast<int>(prev_and_next & 0xFF);
+		int uqw_up = static_cast<int>((prev_and_next >> 8) & 0xFF);
 
-		float uqw_diff_down = uqw_down - uqw_base;
-		float uqw_diff_up = uqw_up - uqw_base;
+		float uqw_diff_down = static_cast<float>(uqw_down - uqw);
+		float uqw_diff_up = static_cast<float>(uqw_up - uqw);
 
 		// Squared error is quadratic in the weight adjustment d:
 		//   E(d) - E(0) = 2 * d * A + d * d * B
@@ -268,15 +267,22 @@ static bool realign_weights_undecimated_multipartition(
 		float error_down = uqw_diff_down * (error_linear2 + uqw_diff_down * error_quadratic);
 		float error_up = uqw_diff_up * (error_linear2 + uqw_diff_up * error_quadratic);
 
-		// Check if the prev or next error is better, and if so use it
-		if ((error_up < 0.0f) && (error_up < error_down) && (uqw < 64))
+		// Clamped table neighbors give zero error deltas at the weight bounds so uqw_new will
+		// not actually change in this scenario; ifs usually compile into conditional moves.
+		int uqw_new = uqw;
+		if (error_down < 0.0f)
 		{
-			dec_weights_uquant[texel] = static_cast<uint8_t>(uqw_up);
-			is_adjusted = true;
+			uqw_new = uqw_down;
 		}
-		else if ((error_down < 0.0f) && (uqw > 0))
+
+		if ((error_up < 0.0f) && (error_up < error_down))
 		{
-			dec_weights_uquant[texel] = static_cast<uint8_t>(uqw_down);
+			uqw_new = uqw_up;
+		}
+
+		if (uqw != uqw_new)
+		{
+			dec_weights_uquant[texel] = static_cast<uint8_t>(uqw_new);
 			is_adjusted = true;
 		}
 	}
@@ -501,8 +507,7 @@ static bool realign_weights_decimated(
 				uqw_new = uqw_up;
 			}
 
-			bool is_weight_adjusted = uqw_new != uqw;
-			if (is_weight_adjusted)
+			if (uqw_new != uqw)
 			{
 				is_adjusted = true;
 
