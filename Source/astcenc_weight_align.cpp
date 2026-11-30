@@ -212,32 +212,72 @@ static void compute_lowest_and_highest_weight(
 	// Arrays are ANGULAR_STEPS long, so always safe to run full vectors
 	for (unsigned int sp = 0; sp < max_angular_steps; sp += ASTCENC_SIMD_WIDTH)
 	{
-		vfloat errval = vfloat::zero();
-		vfloat cut_low_weight_err = vfloat::zero();
-		vfloat cut_high_weight_err = vfloat::zero();
+		vfloat errval_even = vfloat::zero();
+		vfloat cut_low_weight_err_even = vfloat::zero();
+		vfloat cut_high_weight_err_even = vfloat::zero();
+
+		vfloat errval_odd = vfloat::zero();
+		vfloat cut_low_weight_err_odd = vfloat::zero();
+		vfloat cut_high_weight_err_odd = vfloat::zero();
+
 		vfloat offset = loada(offsets + sp);
 
 		// Compute the minimum and maximum weight indices before the texel loop
 		vfloat minidx = round(min_weight * rcp_stepsize - offset);
 		vfloat maxidx = round(max_weight * rcp_stepsize - offset);
 
-		for (unsigned int j = 0; j < weight_count; j++)
+		// Interleave even and odd weight computation to shorten the three accumulation chains
+		unsigned int j;
+		for (j = 0; (j + 1) < weight_count; j += 2)
 		{
 			vfloat sval = load1(dec_weight_ideal_value + j) * rcp_stepsize - offset;
 			vfloat svalrte = round(sval);
 			vfloat diff = sval - svalrte;
-			errval += diff * diff;
+			errval_even += diff * diff;
 
 			// Accumulate errors for minimum index
 			vmask mask = svalrte == minidx;
 			vfloat accum = vfloat(0.5f) - diff;
-			cut_low_weight_err += select(vfloat::zero(), accum, mask);
+			cut_low_weight_err_even += select(vfloat::zero(), accum, mask);
 
 			// Accumulate errors for maximum index
 			mask = svalrte == maxidx;
 			accum = vfloat(0.5f) + diff;
-			cut_high_weight_err += select(vfloat::zero(), accum, mask);
+			cut_high_weight_err_even += select(vfloat::zero(), accum, mask);
+
+			sval = load1(dec_weight_ideal_value + j + 1) * rcp_stepsize - offset;
+			svalrte = round(sval);
+			diff = sval - svalrte;
+			errval_odd += diff * diff;
+
+			mask = svalrte == minidx;
+			accum = vfloat(0.5f) - diff;
+			cut_low_weight_err_odd += select(vfloat::zero(), accum, mask);
+
+			mask = svalrte == maxidx;
+			accum = vfloat(0.5f) + diff;
+			cut_high_weight_err_odd += select(vfloat::zero(), accum, mask);
 		}
+
+		if (j < weight_count)
+		{
+			vfloat sval = load1(dec_weight_ideal_value + j) * rcp_stepsize - offset;
+			vfloat svalrte = round(sval);
+			vfloat diff = sval - svalrte;
+			errval_even += diff * diff;
+
+			vmask mask = svalrte == minidx;
+			vfloat accum = vfloat(0.5f) - diff;
+			cut_low_weight_err_even += select(vfloat::zero(), accum, mask);
+
+			mask = svalrte == maxidx;
+			accum = vfloat(0.5f) + diff;
+			cut_high_weight_err_even += select(vfloat::zero(), accum, mask);
+		}
+
+		vfloat errval = errval_even + errval_odd;
+		vfloat cut_low_weight_err = cut_low_weight_err_even + cut_low_weight_err_odd;
+		vfloat cut_high_weight_err = cut_high_weight_err_even + cut_high_weight_err_odd;
 
 		// Rescale errors to full range
 		cut_low_weight_err = cut_low_weight_err * vfloat(2.0f);
