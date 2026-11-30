@@ -1437,17 +1437,17 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
 /**
  * @brief Compute a 4-element uint8 dot product within each 32-bit lane.
  *
- * Used for bilinear filtering. Only used with values in [0,64], so
- * almost any byte dot product-type operation, no matter the signedness
- * or internal overflow handling, works.
+ * The first operand is unsigned; the second fits in signed bytes. Pairwise
+ * products sum to at most 32640, avoiding signed 16-bit saturation.
  *
- * @param a   The first vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
- * @param b   The second vector. Each 32-bit lane is itself interpreted as a 4-vector of bytes.
+ * @param a   The first packed byte vector, with values in [0, 255].
+ * @param b   The second packed byte vector, with values in [0, 64].
+ *
+ * @return The four-product sum for each lane.
  */
 ASTCENC_SIMD_INLINE vint4 udot4_bytes(vint4 a, vint4 b)
 {
-	// 2-element dot product between adjacent byte lanes to signed 16-bit
-	// (actually unsigned*signed, but our values are small enough it doesn't matter)
+	// Multiply unsigned weights by signed-safe coefficients, summing pairs into signed 16-bit lanes
 	__m128i byte_dot2 = _mm_maddubs_epi16(a.m, b.m);
 
 	// Use madd to get a horizontal sum of 16-bit values to 32-bit
