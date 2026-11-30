@@ -162,7 +162,7 @@ struct vint8
 	 */
 	ASTCENC_SIMD_INLINE explicit vint8(const uint8_t *p)
 	{
-		// Copy through a uint32_t to avoid load through a reinterpreted pointer, which is both
+		// Copy through a uint64_t to avoid load through a reinterpreted pointer, which is both
 		// unaligned and an aliasing violation
 		uint64_t tmp;
 		std::memcpy(&tmp, p, sizeof(tmp));

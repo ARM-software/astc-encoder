@@ -268,6 +268,13 @@ static void init_decimation_info_2d(
 	promise(texels_y > 0);
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+	// Zero all lanes, including padding used by SIMD loads
+	for (unsigned int i = 0; i < BLOCK_MAX_WEIGHTS; i++)
+	{
+		di.weight_contrib_sums[i] = 0.0f;
+		di.weight_contrib_squared_sums[i] = 0.0f;
+	}
+
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
 		di.weight_texel_count[i] = 0;
@@ -322,6 +329,8 @@ static void init_decimation_info_2d(
 					unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
 					di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
 					di.weights_texel_contribs_tr[weight_texel_index][weight_index] = static_cast<float>(contribution);
+					di.weight_contrib_sums[weight_index] += static_cast<float>(contribution);
+					di.weight_contrib_squared_sums[weight_index] += static_cast<float>(contribution * contribution);
 					max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
 #endif
 				}
@@ -431,6 +440,13 @@ static void init_decimation_info_3d(
 	promise(texels_per_block > 0);
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+	// Zero all lanes, including padding used by SIMD loads
+	for (unsigned int i = 0; i < BLOCK_MAX_WEIGHTS; i++)
+	{
+		di.weight_contrib_sums[i] = 0.0f;
+		di.weight_contrib_squared_sums[i] = 0.0f;
+	}
+
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
 		di.weight_texel_count[i] = 0;
@@ -556,6 +572,8 @@ static void init_decimation_info_3d(
 						unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
 						di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
 						di.weights_texel_contribs_tr[weight_texel_index][weight_index] = static_cast<float>(contribution);
+						di.weight_contrib_sums[weight_index] += static_cast<float>(contribution);
+						di.weight_contrib_squared_sums[weight_index] += static_cast<float>(contribution * contribution);
 						max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
 #endif
 					}

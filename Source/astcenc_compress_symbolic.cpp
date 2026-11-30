@@ -409,6 +409,13 @@ static bool realign_weights_decimated(
 			infill_weights_decimated<vtable_64x8, 64>(di, dec_weights_uquant, infilled_weights);
 		}
 
+		// A single partition shares its endpoint delta across every contributing texel
+		float error_quadratic_scale = 0.0f;
+		if (partition_count == 1)
+		{
+			error_quadratic_scale = hadd_s((offset[0] * offset[0]) * error_weight);
+		}
+
 		// For each weight compute the error delta for the previous and next values
 		for (unsigned int we_idx = 0; we_idx < weight_count; we_idx++)
 		{
@@ -457,12 +464,23 @@ static bool realign_weights_decimated(
 
 				// Accumulate coefficients
 				error_linearv += color_diff * color_delta;
-				error_quadraticv += color_delta * color_delta;
+				if (partition_count > 1)
+				{
+					error_quadraticv += color_delta * color_delta;
+				}
 			}
 
 			// Apply the channel weights to scale coefficients
 			float error_linear = hadd_s(error_linearv * error_weight);
-			float error_quadratic = hadd_s(error_quadraticv * error_weight);
+			float error_quadratic;
+			if (partition_count == 1)
+			{
+				error_quadratic = error_quadratic_scale * di.weight_contrib_squared_sums[we_idx];
+			}
+			else
+			{
+				error_quadratic = hadd_s(error_quadraticv * error_weight);
+			}
 
 			// Evaluate the polynomial for each candidate
 			// Current weight has d = 0 and therefore an error delta of zero

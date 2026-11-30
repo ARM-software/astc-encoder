@@ -400,6 +400,16 @@ struct decimation_info
 	ASTCENC_ALIGNAS uint8_t weight_texel_count[BLOCK_MAX_WEIGHTS];
 
 	/**
+	 * @brief Sum of integer interpolation coefficients for each weight.
+	 */
+	ASTCENC_ALIGNAS float weight_contrib_sums[BLOCK_MAX_WEIGHTS];
+
+	/**
+	 * @brief Sum of squared integer interpolation coefficients for each weight.
+	 */
+	ASTCENC_ALIGNAS float weight_contrib_squared_sums[BLOCK_MAX_WEIGHTS];
+
+	/**
 	 * @brief The list of texels that use a specific weight index.
 	 * Stored transposed to improve vectorization.
 	 */
@@ -415,7 +425,7 @@ struct decimation_info
 	/** @brief The weight index of the up to 4 weights that are interpolated for each texel. */
 	ASTCENC_ALIGNAS uint8_t texel_weights[BLOCK_MAX_TEXELS * 4];
 
-	/** 
+	/**
 	 * @brief Bilinear contribution of the up to 4 weights that are interpolated for each texel.
 	 * Values are between 0 and 16 inclusive.
 	 */
