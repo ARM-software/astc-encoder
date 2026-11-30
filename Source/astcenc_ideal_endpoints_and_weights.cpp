@@ -931,6 +931,11 @@ void compute_ideal_weights_for_decimation(
 	for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
 	{
 		vfloat weight_weight = vfloat::zero();
+		if (constant_wes)
+		{
+			weight_weight = loada(di.weight_contrib_sums + i);
+		}
+
 		vfloat initial_weight = vfloat::zero();
 
 		// Accumulate error weighting of all the texels using this weight
@@ -947,9 +952,9 @@ void compute_ideal_weights_for_decimation(
 			if (!constant_wes)
 			{
 				contrib_weight = contrib_weight * gatherf(etab, texel);
+				weight_weight += contrib_weight;
 			}
 
-			weight_weight += contrib_weight;
 			initial_weight += gatherf(wtab, texel) * contrib_weight;
 		}
 
@@ -989,6 +994,11 @@ void compute_ideal_weights_for_decimation(
 
 		// Accumulate error weighting of all the texels using this weight
 		vfloat error_change0 = vfloat::zero();
+		if (constant_wes)
+		{
+			error_change0 = loada(di.weight_contrib_squared_sums + i);
+		}
+
 		vfloat error_change1 = vfloat::zero();
 
 		// Accumulate error weighting of all the texels using this weight
@@ -1005,11 +1015,11 @@ void compute_ideal_weights_for_decimation(
 			if (!constant_wes)
 			{
 				scale = scale * gatherf(etab, texel);
+				error_change0 += contrib_weight * scale;
 			}
 
 			vfloat weight_diff = gatherf(dtab, texel);
 
-			error_change0 += contrib_weight * scale;
 			error_change1 += weight_diff * scale;
 		}
 
