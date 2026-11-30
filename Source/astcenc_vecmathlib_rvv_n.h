@@ -1037,8 +1037,13 @@ ASTCENC_SIMD_INLINE vfloat abs(vfloat a)
  */
 ASTCENC_SIMD_INLINE vfloat round(vfloat a)
 {
-	vint32_t r = __riscv_vfcvt_x(a.m, 0, vfloat::vl());
-	return vfloat(__riscv_vfcvt_f(r, 0, vfloat::vl()));
+	// Values at or above 2^23 are integral; the bit comparison also excludes NaNs and infinities
+	size_t vl = vfloat::vl();
+	vuint32_t magnitude = __riscv_vand(__riscv_vreinterpret_u32m1(a.m), 0x7FFFFFFF, vl);
+	vbool_t is_small = __riscv_vmsltu(magnitude, 0x4B000000, vl);
+	vint32_t r = __riscv_vfcvt_x(is_small, a.m, 0, vl);
+	vfloat_t result = __riscv_vfcvt_f_mu(is_small, a.m, r, 0, vl);
+	return vfloat(result);
 }
 
 /**
@@ -1087,6 +1092,8 @@ ASTCENC_SIMD_INLINE float hmax_s(vfloat a)
  * @brief Return the horizontal sum of a vector as a scalar.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The sum of all vector lanes.
  */
 ASTCENC_SIMD_INLINE float hadd_s(vfloat a)
 {
@@ -1105,7 +1112,11 @@ ASTCENC_SIMD_INLINE float hadd_s(vfloat a)
 	vfloat32mf2_t r01 = __riscv_vreinterpret_f32mf2(__riscv_vnsrl(r0, 32, vl));
 	vfloat32mf2_t r10 = __riscv_vreinterpret_f32mf2(__riscv_vnsrl(r1, 0, vl));
 	vfloat32mf2_t r11 = __riscv_vreinterpret_f32mf2(__riscv_vnsrl(r1, 32, vl));
-	vfloat32mf2_t sum = __riscv_vfadd(__riscv_vfadd(r00, r10, vl), __riscv_vfadd(r01, r11, vl), vl);
+
+	// Match the four-lane reduction order: (a0 + a2) + (a1 + a3)
+	vfloat32mf2_t sum02 = __riscv_vfadd(r00, r01, vl);
+	vfloat32mf2_t sum13 = __riscv_vfadd(r10, r11, vl);
+	vfloat32mf2_t sum = __riscv_vfadd(sum02, sum13, vl);
 	return __riscv_vfmv_f(__riscv_vfredosum(sum, z, vl));
 #endif
 }
@@ -1342,11 +1353,7 @@ struct vtable_16x8 {
  * Table structure for a 32x 8-bit entry table.
  */
 struct vtable_32x8 {
-#if __riscv_v_fixed_vlen >= (32 * 8)
 	vuint8_t t0;
-#else /* minimum VLEN is 128 */
-	vuint8_t t0, t1;
-#endif
 };
 
 /*
@@ -1356,10 +1363,8 @@ struct vtable_64x8 {
 #if __riscv_v_fixed_vlen >= (64 * 8)
 	/* currently unreachable and not tested */
 	vuint8_t t0;
-#elif (__riscv_v_fixed_vlen * 2) >= (64 * 8)
+#else
 	vuint8_t t0, t1;
-#else /* minimum VLEN is 128 */
-	vuint8_t t0, t1, t2, t3;
 #endif
 };
 
@@ -1387,13 +1392,8 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
 	vtable_32x8& table,
 	const uint8_t* data
 ) {
-#if __riscv_v_fixed_vlen >= (32 * 8)
 	vuint8m1_t z = __riscv_vmv_v_x_u8m1(0, __riscv_vsetvlmax_e8m1());
 	table.t0 = __riscv_vle8_tu(z, data, 32);
-#else /* minimum VLEN is 128 */
-	table.t0 = __riscv_vle8_v_u8m1(data + 0 * 16, 16);
-	table.t1 = __riscv_vle8_v_u8m1(data + 1 * 16, 16);
-#endif
 }
 
 /**
@@ -1410,14 +1410,9 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
 	/* currently unreachable and not tested */
 	vuint8m1_t z = __riscv_vmv_v_x_u8m1(0, __riscv_vsetvlmax_e8m1());
 	table.t0 = __riscv_vle8_tu(z, data, 64);
-#elif (__riscv_v_fixed_vlen * 2) >= (64 * 8)
+#else
 	table.t0 = __riscv_vle8_v_u8m1(data+0*32, 32);
 	table.t1 = __riscv_vle8_v_u8m1(data+1*32, 32);
-#else /* minimum VLEN is 128 */
-	table.t0 = __riscv_vle8_v_u8m1(data+0*16, 16);
-	table.t1 = __riscv_vle8_v_u8m1(data+1*16, 16);
-	table.t2 = __riscv_vle8_v_u8m1(data+2*16, 16);
-	table.t3 = __riscv_vle8_v_u8m1(data+3*16, 16);
 #endif
 }
 
@@ -1449,20 +1444,9 @@ ASTCENC_SIMD_INLINE vint vtable_lookup_32bit(
 	const vtable_32x8& tbl,
 	vint idx
 ) {
-#if __riscv_v_fixed_vlen >= (32 * 8)
 	vtable_16x8 tbl16;
 	tbl16.t0 = tbl.t0;
 	return vtable_lookup_32bit(tbl16, idx);
-#else /* minimum VLEN is 128 */
-	vint32_t idx_masked = __riscv_vor(idx.m, 0xFFFFFF00, vint::vl());
-	size_t vl = __riscv_vsetvlmax_e8m1();
-	vuint8_t idx_bytes0 = __riscv_vreinterpret_u8m1(__riscv_vreinterpret_u32m1(idx_masked));
-	vuint8_t idx_bytes1 = __riscv_vadd(idx_bytes0, -16, vl);
-	vbool8_t lt16 = __riscv_vmsltu(idx_bytes0, 16, vl);
-	vuint8_t res = __riscv_vrgather(tbl.t1, idx_bytes1, vl);
-	res = __riscv_vrgather_mu(lt16, res, tbl.t0, idx_bytes0, vl);
-	return vint(__riscv_vreinterpret_i32m1(__riscv_vreinterpret_u32m1(res)));
-#endif
 }
 
 /**
@@ -1480,28 +1464,13 @@ ASTCENC_SIMD_INLINE vint vtable_lookup_32bit(
 	vtable_16x8 tbl16;
 	tbl16.t0 = tbl.t0;
 	return vtable_lookup_32bit(tbl16, idx);
-#elif (__riscv_v_fixed_vlen * 2) >= (64 * 8)
+#else
 	vint32_t idx_masked = __riscv_vor(idx.m, 0xFFFFFF00, vint::vl());
 	size_t vl = __riscv_vsetvlmax_e8m1();
 	vuint8_t idx_bytes0 = __riscv_vreinterpret_u8m1(__riscv_vreinterpret_u32m1(idx_masked));
 	vuint8_t idx_bytes1 = __riscv_vadd(idx_bytes0, -32, vl);
 	vbool8_t lt32 = __riscv_vmsltu(idx_bytes0, 32, vl);
 	vuint8_t res = __riscv_vrgather(tbl.t1, idx_bytes1, vl);
-	res = __riscv_vrgather_mu(lt32, res, tbl.t0, idx_bytes0, vl);
-	return vint(__riscv_vreinterpret_i32m1(__riscv_vreinterpret_u32m1(res)));
-#else /* minimum VLEN is 128 */
-	vint32_t idx_masked = __riscv_vor(idx.m, 0xFFFFFF00, vint::vl());
-	size_t vl = __riscv_vsetvlmax_e8m1();
-	vuint8_t idx_bytes0 = __riscv_vreinterpret_u8m1(__riscv_vreinterpret_u32m1(idx_masked));
-	vuint8_t idx_bytes1 = __riscv_vadd(idx_bytes0, -32, vl);
-	vuint8_t idx_bytes2 = __riscv_vadd(idx_bytes0, -64, vl);
-	vuint8_t idx_bytes3 = __riscv_vadd(idx_bytes0, -96, vl);
-	vbool8_t lt32 = __riscv_vmsltu(idx_bytes0, 32, vl);
-	vbool8_t lt64 = __riscv_vmsltu(idx_bytes0, 64, vl);
-	vbool8_t lt96 = __riscv_vmsltu(idx_bytes0, 96, vl);
-	vuint8_t res = __riscv_vrgather(tbl.t1, idx_bytes3, vl);
-	res = __riscv_vrgather_mu(lt96, res, tbl.t0, idx_bytes2, vl);
-	res = __riscv_vrgather_mu(lt64, res, tbl.t0, idx_bytes1, vl);
 	res = __riscv_vrgather_mu(lt32, res, tbl.t0, idx_bytes0, vl);
 	return vint(__riscv_vreinterpret_i32m1(__riscv_vreinterpret_u32m1(res)));
 #endif
