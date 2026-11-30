@@ -86,7 +86,7 @@ jobs:
           export CXX=clang++
           mkdir build_rel
           cd build_rel
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 ..
           make install package -j4
 
       - name: Upload binaries
@@ -120,7 +120,6 @@ jobs:
 
       - name: Run image tests
         run: |
-          python ./Test/astc_test_image.py --encoder sse2 --test-set Small
           python ./Test/astc_test_image.py --encoder sse4.1 --test-set Small
           python ./Test/astc_test_image.py --encoder avx2 --test-set Small
           if ./bin/astcenc-avx512 -help >/dev/null 2>&1; then
@@ -145,8 +144,8 @@ jobs:
             encoders: none neon sve_128
           - platform: x64
             runner: ubuntu-24.04
-            isa_flags: -DASTCENC_ISA_NONE=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_AVX512=ON
-            encoders: none sse2 sse4.1 avx2
+            isa_flags: -DASTCENC_ISA_NONE=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_AVX512=ON
+            encoders: none sse4.1 avx2
     env:
       CXX: clang++
     steps:
@@ -264,7 +263,7 @@ jobs:
         run: |
           mkdir build_rel
           cd build_rel
-          cmake -G "Visual Studio 17 2022" -T ClangCL -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "Visual Studio 17 2022" -T ClangCL -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 ..
           msbuild astcencoder.sln -property:Configuration=Release
           msbuild PACKAGE.vcxproj -property:Configuration=Release
           msbuild INSTALL.vcxproj -property:Configuration=Release

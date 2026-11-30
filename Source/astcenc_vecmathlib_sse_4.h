@@ -19,8 +19,7 @@
  * @brief 4x32-bit vectors, implemented using SSE.
  *
  * This module implements 4-wide 32-bit float, int, and mask vectors for x86
- * SSE. The implementation requires at least SSE2, but higher levels of SSE can
- * be selected at compile time to improve performance.
+ * SSE. The implementation requires SSE4.1.
  *
  * There is a baseline level of functionality provided by all vector widths and
  * implementations. This is implemented using identical function signatures,
@@ -124,15 +123,8 @@ struct vfloat4
 	 */
 	template <int l> ASTCENC_SIMD_INLINE void set_lane(float a)
 	{
-#if ASTCENC_SSE >= 41
 		__m128 v = _mm_set1_ps(a);
 		m = _mm_insert_ps(m, v, l << 6 | l << 4);
-#else
-		alignas(16) float idx[4];
-		_mm_store_ps(idx, m);
-		idx[l] = a;
-		m = _mm_load_ps(idx);
-#endif
 	}
 
 	/**
@@ -253,12 +245,7 @@ struct vint4
 		// on GCC 11.x before 11.3
 		__m128i t = _mm_cvtsi32_si128(tmp);
 
-#if ASTCENC_SSE >= 41
 		m = _mm_cvtepu8_epi32(t);
-#else
-		t = _mm_unpacklo_epi8(t, _mm_setzero_si128());
-		m = _mm_unpacklo_epi16(t, _mm_setzero_si128());
-#endif
 	}
 
 	/**
@@ -317,14 +304,7 @@ struct vint4
 	 */
 	template <int l> ASTCENC_SIMD_INLINE void set_lane(int a)
 	{
-#if ASTCENC_SSE >= 41
 		m = _mm_insert_epi32(m, a, l);
-#else
-		alignas(16) int idx[4];
-		_mm_store_si128(reinterpret_cast<__m128i*>(idx), m);
-		idx[l] = a;
-		m = _mm_load_si128(reinterpret_cast<const __m128i*>(idx));
-#endif
 	}
 
 	/**
@@ -352,11 +332,7 @@ struct vint4
 	 */
 	static ASTCENC_SIMD_INLINE vint4 load(const uint8_t* p)
 	{
-#if ASTCENC_SSE >= 41
 		return vint4(_mm_lddqu_si128(reinterpret_cast<const __m128i*>(p)));
-#else
-		return vint4(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p)));
-#endif
 	}
 
 	/**
@@ -570,18 +546,7 @@ ASTCENC_SIMD_INLINE vint4 operator-(vint4 a, vint4 b)
  */
 ASTCENC_SIMD_INLINE vint4 operator*(vint4 a, vint4 b)
 {
-#if ASTCENC_SSE >= 41
 	return vint4(_mm_mullo_epi32 (a.m, b.m));
-#else
-	__m128i t1 = _mm_mul_epu32(a.m, b.m);
-	__m128i t2 = _mm_mul_epu32(
-	                 _mm_srli_si128(a.m, 4),
-	                 _mm_srli_si128(b.m, 4));
-	__m128i r =  _mm_unpacklo_epi32(
-	                 _mm_shuffle_epi32(t1, _MM_SHUFFLE (0, 0, 2, 0)),
-	                 _mm_shuffle_epi32(t2, _MM_SHUFFLE (0, 0, 2, 0)));
-	return vint4(r);
-#endif
 }
 
 /**
@@ -715,14 +680,7 @@ template <int s> ASTCENC_SIMD_INLINE vint4 asr(vint4 a)
  */
 ASTCENC_SIMD_INLINE vint4 min(vint4 a, vint4 b)
 {
-#if ASTCENC_SSE >= 41
 	return vint4(_mm_min_epi32(a.m, b.m));
-#else
-	vmask4 d = a < b;
-	__m128i ap = _mm_and_si128(_mm_castps_si128(d.m), a.m);
-	__m128i bp = _mm_andnot_si128(_mm_castps_si128(d.m), b.m);
-	return vint4(_mm_or_si128(ap,bp));
-#endif
 }
 
 /**
@@ -733,14 +691,7 @@ ASTCENC_SIMD_INLINE vint4 min(vint4 a, vint4 b)
  */
 ASTCENC_SIMD_INLINE vint4 max(vint4 a, vint4 b)
 {
-#if ASTCENC_SSE >= 41
 	return vint4(_mm_max_epi32(a.m, b.m));
-#else
-	vmask4 d = a > b;
-	__m128i ap = _mm_and_si128(_mm_castps_si128(d.m), a.m);
-	__m128i bp = _mm_andnot_si128(_mm_castps_si128(d.m), b.m);
-	return vint4(_mm_or_si128(ap,bp));
-#endif
 }
 
 /**
@@ -838,16 +789,9 @@ ASTCENC_SIMD_INLINE void store_nbytes(vint4 a, uint8_t* p, unsigned int count)
  */
 ASTCENC_SIMD_INLINE void pack_and_store_low_bytes(vint4 v, uint8_t* p)
 {
-#if ASTCENC_SSE >= 41
 	__m128i shuf = _mm_set_epi8(0,0,0,0, 0,0,0,0, 0,0,0,0, 12,8,4,0);
 	v = vint4(_mm_shuffle_epi8(v.m, shuf));
 	store_nbytes(v, p);
-#else
-	__m128i va = _mm_unpacklo_epi8(v.m, _mm_shuffle_epi32(v.m, _MM_SHUFFLE(1,1,1,1)));
-	__m128i vb = _mm_unpackhi_epi8(v.m, _mm_shuffle_epi32(v.m, _MM_SHUFFLE(3,3,3,3)));
-	v = vint4(_mm_unpacklo_epi16(va, vb));
-	store_nbytes(v, p);
-#endif
 }
 
 /**
@@ -861,14 +805,8 @@ ASTCENC_SIMD_INLINE vint4 select(vint4 a, vint4 b, vmask4 cond)
 {
 	__m128i condi = _mm_castps_si128(cond.m);
 
-#if ASTCENC_SSE >= 41
 	return vint4(_mm_blendv_epi8(a.m, b.m, condi));
-#else
-	return vint4(_mm_or_si128(_mm_and_si128(condi, b.m), _mm_andnot_si128(condi, a.m)));
-#endif
 }
-
-#if ASTCENC_SSE >= 41
 
 /**
  * @brief Apply optional UNORM8 rounding to UNORM16 color lanes.
@@ -882,8 +820,6 @@ ASTCENC_SIMD_INLINE vint4 apply_unorm8_rounding(vint4 a, vint4 control)
 {
 	return vint4(_mm_shuffle_epi8(a.m, control.m));
 }
-
-#endif
 
 // ============================================================================
 // vfloat4 operators and functions
@@ -1048,24 +984,8 @@ ASTCENC_SIMD_INLINE vfloat4 abs(vfloat4 a)
  */
 ASTCENC_SIMD_INLINE vfloat4 round(vfloat4 a)
 {
-#if ASTCENC_SSE >= 41
 	constexpr int flags = _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC;
 	return vfloat4(_mm_round_ps(a.m, flags));
-#else
-	__m128 v = a.m;
-	__m128 neg_zero = _mm_castsi128_ps(_mm_set1_epi32(static_cast<int>(0x80000000)));
-	__m128 no_fraction = _mm_set1_ps(8388608.0f);
-	__m128 abs_mask = _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF));
-	__m128 sign = _mm_and_ps(v, neg_zero);
-	__m128 s_magic = _mm_or_ps(no_fraction, sign);
-	__m128 r1 = _mm_add_ps(v, s_magic);
-	r1 = _mm_sub_ps(r1, s_magic);
-	__m128 r2 = _mm_and_ps(v, abs_mask);
-	__m128 mask = _mm_cmple_ps(r2, no_fraction);
-	r2 = _mm_andnot_ps(mask, v);
-	r1 = _mm_and_ps(r1, mask);
-	return vfloat4(_mm_xor_ps(r1, r2));
-#endif
 }
 
 /**
@@ -1127,11 +1047,7 @@ ASTCENC_SIMD_INLINE vfloat4 sqrt(vfloat4 a)
  */
 ASTCENC_SIMD_INLINE vfloat4 select(vfloat4 a, vfloat4 b, vmask4 cond)
 {
-#if ASTCENC_SSE >= 41
 	return vfloat4(_mm_blendv_ps(a.m, b.m, cond.m));
-#else
-	return vfloat4(_mm_or_ps(_mm_and_ps(cond.m, b.m), _mm_andnot_ps(cond.m, a.m)));
-#endif
 }
 
 /**
@@ -1311,37 +1227,25 @@ ASTCENC_SIMD_INLINE vfloat4 int_as_float(vint4 a)
  * Table structure for a 16x 8-bit entry table.
  */
 struct vtable4_16x8 {
-#if ASTCENC_SSE >= 41
 	vint4 t0;
-#else
-	const uint8_t* data;
-#endif
 };
 
 /*
  * Table structure for a 32x 8-bit entry table.
  */
 struct vtable4_32x8 {
-#if ASTCENC_SSE >= 41
 	vint4 t0;
 	vint4 t1;
-#else
-	const uint8_t* data;
-#endif
 };
 
 /*
  * Table structure for a 64x 8-bit entry table.
  */
 struct vtable4_64x8 {
-#if ASTCENC_SSE >= 41
 	vint4 t0;
 	vint4 t1;
 	vint4 t2;
 	vint4 t3;
-#else
-	const uint8_t* data;
-#endif
 };
 
 /**
@@ -1354,11 +1258,7 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
 	vtable4_16x8& table,
 	const uint8_t* data
 ) {
-#if ASTCENC_SSE >= 41
 	table.t0 = vint4::load(data);
-#else
-	table.data = data;
-#endif
 }
 
 /**
@@ -1371,14 +1271,10 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
 	vtable4_32x8& table,
 	const uint8_t* data
 ) {
-#if ASTCENC_SSE >= 41
 	table.t0 = vint4::load(data);
 	table.t1 = vint4::load(data + 16);
 
 	table.t1 = table.t1 ^ table.t0;
-#else
-	table.data = data;
-#endif
 }
 
 /**
@@ -1391,7 +1287,6 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
 	vtable4_64x8& table,
 	const uint8_t* data
 ) {
-#if ASTCENC_SSE >= 41
 	table.t0 = vint4::load(data);
 	table.t1 = vint4::load(data + 16);
 	table.t2 = vint4::load(data + 32);
@@ -1400,9 +1295,6 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
 	table.t3 = table.t3 ^ table.t2;
 	table.t2 = table.t2 ^ table.t1;
 	table.t1 = table.t1 ^ table.t0;
-#else
-	table.data = data;
-#endif
 }
 
 /**
@@ -1415,18 +1307,11 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	const vtable4_16x8& tbl,
 	vint4 idx
 ) {
-#if ASTCENC_SSE >= 41
 	// Set index byte MSB to 1 for unused bytes so shuffle returns zero
 	__m128i idxx = _mm_or_si128(idx.m, _mm_set1_epi32(static_cast<int>(0xFFFFFF00)));
 
 	__m128i result = _mm_shuffle_epi8(tbl.t0.m, idxx);
 	return vint4(result);
-#else
-	return vint4(tbl.data[idx.lane<0>()],
-	             tbl.data[idx.lane<1>()],
-	             tbl.data[idx.lane<2>()],
-	             tbl.data[idx.lane<3>()]);
-#endif
 }
 
 /**
@@ -1439,7 +1324,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	const vtable4_32x8& tbl,
 	vint4 idx
 ) {
-#if ASTCENC_SSE >= 41
 	// Set index byte MSB to 1 for unused bytes so shuffle returns zero
 	__m128i idxx = _mm_or_si128(idx.m, _mm_set1_epi32(static_cast<int>(0xFFFFFF00)));
 
@@ -1450,12 +1334,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	result = _mm_xor_si128(result, result2);
 
 	return vint4(result);
-#else
-	return vint4(tbl.data[idx.lane<0>()],
-	             tbl.data[idx.lane<1>()],
-	             tbl.data[idx.lane<2>()],
-	             tbl.data[idx.lane<3>()]);
-#endif
 }
 
 /**
@@ -1468,7 +1346,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	const vtable4_64x8& tbl,
 	vint4 idx
 ) {
-#if ASTCENC_SSE >= 41
 	// Set index byte MSB to 1 for unused bytes so shuffle returns zero
 	__m128i idxx = _mm_or_si128(idx.m, _mm_set1_epi32(static_cast<int>(0xFFFFFF00)));
 
@@ -1487,12 +1364,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_32bit(
 	result = _mm_xor_si128(result, result2);
 
 	return vint4(result);
-#else
-	return vint4(tbl.data[idx.lane<0>()],
-	             tbl.data[idx.lane<1>()],
-	             tbl.data[idx.lane<2>()],
-	             tbl.data[idx.lane<3>()]);
-#endif
 }
 
 /**
@@ -1509,7 +1380,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
     vint4 idx,
 	unsigned int count
 ) {
-#if ASTCENC_SSE >= 41
 	__m128i idxx = idx.m;
 	__m128i result = _mm_shuffle_epi8(tbl.t0.m, idxx);
 
@@ -1521,19 +1391,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
 	}
 
 	return vint4(result);
-#else
-	(void)count; // unused in this version
-
-	alignas(16) uint8_t scalar_idx[16];
-	alignas(16) uint8_t result[16];
-	_mm_store_si128(reinterpret_cast<__m128i*>(scalar_idx), idx.m);
-
-	for (unsigned int i = 0; i < 16; i++)
-	{
-		result[i] = tbl.data[scalar_idx[i]];
-	}
-	return vint4::load(result);
-#endif
 }
 
 /**
@@ -1550,7 +1407,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
     vint4 idx,
 	unsigned int count
 ) {
-#if ASTCENC_SSE >= 41
 	__m128i idxx = idx.m;
 	__m128i result = _mm_shuffle_epi8(tbl.t0.m, idxx);
 
@@ -1576,19 +1432,6 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
 	}
 
 	return vint4(result);
-#else
-	(void)count; // unused in this version
-
-	alignas(16) uint8_t scalar_idx[16];
-	alignas(16) uint8_t result[16];
-	_mm_store_si128(reinterpret_cast<__m128i*>(scalar_idx), idx.m);
-
-	for (unsigned int i = 0; i < 16; i++)
-	{
-		result[i] = tbl.data[scalar_idx[i]];
-	}
-	return vint4::load(result);
-#endif
 }
 
 /**
@@ -1603,18 +1446,9 @@ ASTCENC_SIMD_INLINE vint4 vtable_lookup_8bit(
  */
 ASTCENC_SIMD_INLINE vint4 udot4_bytes(vint4 a, vint4 b)
 {
-#if ASTCENC_SSE >= 41
 	// 2-element dot product between adjacent byte lanes to signed 16-bit
 	// (actually unsigned*signed, but our values are small enough it doesn't matter)
 	__m128i byte_dot2 = _mm_maddubs_epi16(a.m, b.m);
-
-#else
-	// 2-element dot product between adjacent byte lanes to signed 16-bit
-	__m128i even_mask = _mm_set1_epi16(0x00FF);
-	__m128i even_byte_prod = _mm_mullo_epi16(_mm_and_si128(a.m, even_mask), _mm_and_si128(b.m, even_mask));
-	__m128i odd_byte_prod = _mm_mullo_epi16(_mm_srli_epi16(a.m, 8), _mm_srli_epi16(b.m, 8));
-	__m128i byte_dot2 = _mm_add_epi16(even_byte_prod, odd_byte_prod);
-#endif
 
 	// Use madd to get a horizontal sum of 16-bit values to 32-bit
 	__m128i byte_dot4 = _mm_madd_epi16(byte_dot2, _mm_set1_epi16(1));
@@ -1721,7 +1555,7 @@ ASTCENC_SIMD_INLINE void store_lanes_masked(uint8_t* base, vint4 data, vmask4 ma
 
 #endif
 
-#if defined(ASTCENC_NO_INVARIANCE) && (ASTCENC_SSE >= 41)
+#if defined(ASTCENC_NO_INVARIANCE)
 
 #define ASTCENC_USE_NATIVE_DOT_PRODUCT 1
 
@@ -1769,6 +1603,6 @@ ASTCENC_SIMD_INLINE vfloat4 dot3(vfloat4 a, vfloat4 b)
 	return vfloat4(_mm_dp_ps(a.m, b.m, 0x77));
 }
 
-#endif  // #if defined(ASTCENC_NO_INVARIANCE) && (ASTCENC_SSE >= 41)
+#endif  // #if defined(ASTCENC_NO_INVARIANCE)
 
 #endif  // #ifndef ASTC_VECMATHLIB_SSE_4_H_INCLUDED

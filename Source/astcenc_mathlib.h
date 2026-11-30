@@ -50,11 +50,13 @@
     #define ASTCENC_SSE 42
   #elif defined(__SSE4_1__)
     #define ASTCENC_SSE 41
-  #elif defined(__SSE2__) || (defined(_M_AMD64) && !defined(_M_ARM64EC))
-    #define ASTCENC_SSE 20
   #else
     #define ASTCENC_SSE 0
   #endif
+#endif
+
+#if (ASTCENC_SSE != 0) && (ASTCENC_SSE < 41)
+  #error "The SSE backend requires SSE4.1 or newer"
 #endif
 
 // AVX levels: 1 = AVX, 2 = AVX2, 3 = AVX512

@@ -189,7 +189,7 @@ jobs:
           export CXX=clang++
           mkdir build_rel
           cd build_rel
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON -DASTCENC_UNITTEST=ON -DASTCENC_PACKAGE=x64 -DASTCENC_RDO_SIZE=ON ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON -DASTCENC_UNITTEST=ON -DASTCENC_PACKAGE=x64 -DASTCENC_RDO_SIZE=ON ..
           make install package -j4
 
       - name: Build release decompressor
@@ -198,7 +198,7 @@ jobs:
           cmake -S . -B build_dec -G "Unix Makefiles" \
             -DCMAKE_BUILD_TYPE=Release -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF \
             -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON \
-            -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON
+            -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
           cmake --build build_dec -j4
 
       - name: Build debug
@@ -206,7 +206,7 @@ jobs:
           export CXX=clang++
           mkdir build_dbg
           cd build_dbg
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON ..
           make -j4
 
       - name: Build example
@@ -249,7 +249,6 @@ jobs:
       - name: Run functional tests
         run: |
           python ./Test/astc_test_functional.py --encoder none
-          python ./Test/astc_test_functional.py --encoder sse2
           python ./Test/astc_test_functional.py --encoder sse4.1
           python ./Test/astc_test_functional.py --encoder avx2
           if ./bin/astcenc-avx512 -help >/dev/null 2>&1; then
@@ -294,7 +293,7 @@ jobs:
           export CXX=g++
           mkdir build_rel
           cd build_rel
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON -DASTCENC_UNITTEST=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON -DASTCENC_UNITTEST=ON -DASTCENC_PACKAGE=x64 ..
           make install package -j4
 
       - name: Build release decompressor
@@ -303,7 +302,7 @@ jobs:
           cmake -S . -B build_dec -G "Unix Makefiles" \
             -DCMAKE_BUILD_TYPE=Release -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF \
             -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON \
-            -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON
+            -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
           cmake --build build_dec -j4
 
       - name: Build debug
@@ -311,7 +310,7 @@ jobs:
           export CXX=g++
           mkdir build_dbg
           cd build_dbg
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON ..
           make -j4
 
       - name: Build example
@@ -346,7 +345,6 @@ jobs:
       - name: Run functional tests
         run: |
           python ./Test/astc_test_functional.py --encoder none
-          python ./Test/astc_test_functional.py --encoder sse2
           python ./Test/astc_test_functional.py --encoder sse4.1
           python ./Test/astc_test_functional.py --encoder avx2
           if ./bin/astcenc-avx512 -help >/dev/null 2>&1; then
@@ -384,9 +382,9 @@ jobs:
             image_encoders: none neon sve_128 sve2_128
           - platform: x64
             runner: ubuntu-24.04
-            isa_flags: -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON
+            isa_flags: -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
             extra_flags: -DASTCENC_PACKAGE=x64
-            functional_encoders: none sse2 sse4.1 avx2 avx512
+            functional_encoders: none sse4.1 avx2 avx512
             image_encoders: none all-x86 avx512
           - compiler: Clang
             cxx: clang++
@@ -536,21 +534,21 @@ jobs:
         run: |
           mkdir build_rel
           cd build_rel
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 ..
           make install package -j4
 
       - name: Build release decompressor
         run: |
           cmake -S . -B build_dec -G "Unix Makefiles" \
             -DCMAKE_BUILD_TYPE=Release -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF \
-            -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON
+            -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON
           cmake --build build_dec -j4
 
       - name: Build debug
         run: |
           mkdir build_dbg
           cd build_dbg
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON ..
           make -j4
 
       - name: Setup Python
@@ -643,13 +641,13 @@ jobs:
         run: |
           mkdir build_rel
           cd build_rel
-          cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 ..
           nmake install package
         shell: cmd
 
       - name: Build release decompressor
         run: |
-          cmake -S . -B build_dec -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON
+          cmake -S . -B build_dec -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON
           if errorlevel 1 exit /b 1
           cmake --build build_dec
         shell: cmd
@@ -658,7 +656,7 @@ jobs:
         run: |
           mkdir build_dbg
           cd build_dbg
-          cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_ISA_NONE=ON ..
+          cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON ..
           nmake
         shell: cmd
 
@@ -698,7 +696,7 @@ jobs:
         run: |
           mkdir build_rel
           cd build_rel
-          cmake -G "Visual Studio 17 2022" -T ClangCL -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "Visual Studio 17 2022" -T ClangCL -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 ..
           msbuild astcencoder.sln -property:Configuration=Release
           msbuild PACKAGE.vcxproj -property:Configuration=Release
           msbuild INSTALL.vcxproj -property:Configuration=Release
@@ -706,7 +704,7 @@ jobs:
 
       - name: Build release decompressor
         run: |
-          cmake -S . -B build_dec -G "Visual Studio 17 2022" -T ClangCL -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON
+          cmake -S . -B build_dec -G "Visual Studio 17 2022" -T ClangCL -DASTCENC_DECOMPRESSOR=ON -DASTCENC_UNITTEST=OFF -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON
           if errorlevel 1 exit /b 1
           cmake --build build_dec --config Release
         shell: cmd
@@ -715,7 +713,7 @@ jobs:
         run: |
           mkdir build_dbg
           cd build_dbg
-          cmake -G "Visual Studio 17 2022" -T ClangCL -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_SSE2=ON ..
+          cmake -G "Visual Studio 17 2022" -T ClangCL -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON ..
           msbuild astcencoder.sln -property:Configuration=Debug
         shell: cmd
 

@@ -319,26 +319,6 @@ function(astcenc_set_compiler_options ASTCENC_TARGET_NAME ASTCENC_ISA_SIMD ASTCE
                     -march=armv8-a+sve)
         endif()
 
-    elseif(${ASTCENC_ISA_SIMD} MATCHES "sse2")
-        target_compile_definitions(${ASTCENC_TARGET_NAME}
-            PRIVATE
-                ASTCENC_NEON=0
-                ASTCENC_SVE=0
-                ASTCENC_SVE_WIDTH=0
-                ASTCENC_SSE=20
-                ASTCENC_AVX=0
-                ASTCENC_POPCNT=0
-                ASTCENC_F16C=0
-                ASTCENC_X86_GATHERS=0)
-
-        # Force SSE2 on AppleClang (normally SSE4.1 is the default)
-        target_compile_options(${ASTCENC_TARGET_NAME}
-            PRIVATE
-                $<${is_clangcl}:-msse2>
-                $<${is_gnu_fe}:-msse2>
-                $<${is_gnu_fe}:-mno-sse4.1>
-                $<${is_gnu_fe}:-Wno-unused-command-line-argument>)
-
     elseif(${ASTCENC_ISA_SIMD} MATCHES "sse4.1")
         target_compile_definitions(${ASTCENC_TARGET_NAME}
             PRIVATE
