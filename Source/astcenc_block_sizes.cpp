@@ -358,8 +358,10 @@ static void init_decimation_info_2d(
 	}
 #endif
 
-	// Pad for full SIMD loads without a scalar tail
+	// Pad for full SIMD loads; Clang does not infer the maximum padding from the rounded end index
+	// The explicit bound avoids vectorizing this short loop with costly runtime alias checks
 	size_t texels_per_block_simd = round_up_to_simd_multiple_vla(texels_per_block);
+	promise((texels_per_block_simd - texels_per_block) < ASTCENC_SIMD_WIDTH);
 	for (size_t i = texels_per_block; i < texels_per_block_simd; i++)
 	{
 		for (size_t j = 0; j < 4; j++)
@@ -591,8 +593,10 @@ static void init_decimation_info_3d(
 	}
 #endif
 
-	// Pad for full SIMD loads without a scalar tail
+	// Pad for full SIMD loads; Clang does not infer the maximum padding from the rounded end index
+	// The explicit bound avoids vectorizing this short loop with costly runtime alias checks
 	size_t texels_per_block_simd = round_up_to_simd_multiple_vla(texels_per_block);
+	promise((texels_per_block_simd - texels_per_block) < ASTCENC_SIMD_WIDTH);
 	for (size_t i = texels_per_block; i < texels_per_block_simd; i++)
 	{
 		for (size_t j = 0; j < 4; j++)
