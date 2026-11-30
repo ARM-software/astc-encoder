@@ -285,26 +285,6 @@ static bool realign_weights_undecimated_multipartition(
 }
 
 /**
- * @brief Compute the interpolated weight for a texel in a decimated grid.
- *
- * @param di        The weight grid decimation to use.
- * @param weights   The decimated weight values to use.
- * @param texel     The texel index to interpolate.
- *
- * @return The interpolated weight for the texel.
- */
-static inline float infill_weight(
-	const decimation_info& di,
-	const float* weights,
-	unsigned int texel
-) {
-	return (weights[di.texel_weights_tr[0][texel]] * di.texel_weight_contribs_float_tr[0][texel]
-	      + weights[di.texel_weights_tr[1][texel]] * di.texel_weight_contribs_float_tr[1][texel])
-	     + (weights[di.texel_weights_tr[2][texel]] * di.texel_weight_contribs_float_tr[2][texel]
-	      + weights[di.texel_weights_tr[3][texel]] * di.texel_weight_contribs_float_tr[3][texel]);
-}
-
-/**
  * @brief Refine the weights for the current configuration.
  *
  * Given a fixed weight grid decimation and weight value quantization, iterate over all weights (per
@@ -315,6 +295,8 @@ static inline float infill_weight(
  * @param         bsd           The block size information.
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block whose weights are refined.
+ *
+ * @return True if any weight was adjusted.
  */
 static bool realign_weights_decimated(
 	astcenc_profile decode_mode,
@@ -377,20 +359,35 @@ static bool realign_weights_decimated(
 			offset[pa_idx] = int_to_float(epd) * (1.0f / 1024.0f);
 		}
 
-		// Create an unquantized weight grid for this decimation level
-		ASTCENC_ALIGNAS float uq_weightsf[BLOCK_MAX_WEIGHTS];
-		for (unsigned int we_idx = 0; we_idx < weight_count; we_idx += ASTCENC_SIMD_WIDTH)
+		// Keep raw interpolation sums in [0, 1024] to match the coefficient scale
+		ASTCENC_ALIGNAS float infilled_weights[BLOCK_MAX_TEXELS];
+		if (max_plane == 0)
 		{
-			vint unquant_value(dec_weights_uquant + we_idx);
-			vfloat unquant_valuef = int_to_float(unquant_value);
-			storea(unquant_valuef, uq_weightsf + we_idx);
-		}
+			vtable_64x8 table;
+			vtable_prepare(table, dec_weights_uquant);
 
-		// Keep raw sums in [0, 1024] to share the integer-valued interpolation coefficients
-		float infilled_weights[BLOCK_MAX_TEXELS];
-		for (unsigned int texel = 0; texel < bsd.texel_count; texel++)
+			for (unsigned int texel = 0; texel < bsd.texel_count; texel += ASTCENC_SIMD_WIDTH)
+			{
+				vint indices = vint::load(di.texel_weights + texel * 4);
+				vint contribs = vint::load(di.texel_weight_contribs_int + texel * 4);
+				vint weights = vtable_lookup_8bit(table, indices, di.weight_count);
+				vint sum = udot4_bytes(weights, contribs);
+				storea(int_to_float(sum), infilled_weights + texel);
+			}
+		}
+		else
 		{
-			infilled_weights[texel] = infill_weight(di, uq_weightsf, texel) * WEIGHTS_TEXEL_SUM;
+			vtable_32x8 table;
+			vtable_prepare(table, dec_weights_uquant);
+
+			for (unsigned int texel = 0; texel < bsd.texel_count; texel += ASTCENC_SIMD_WIDTH)
+			{
+				vint indices = vint::load(di.texel_weights + texel * 4);
+				vint contribs = vint::load(di.texel_weight_contribs_int + texel * 4);
+				vint weights = vtable_lookup_8bit(table, indices, di.weight_count);
+				vint sum = udot4_bytes(weights, contribs);
+				storea(int_to_float(sum), infilled_weights + texel);
+			}
 		}
 
 		// For each weight compute the error delta for the previous and next values
@@ -399,12 +396,11 @@ static bool realign_weights_decimated(
 			int uqw = dec_weights_uquant[we_idx];
 			uint32_t prev_and_next = qat.prev_next_values[uqw];
 
-			float uqw_base = uq_weightsf[we_idx];
-			float uqw_down = static_cast<float>(prev_and_next & 0xFF);
-			float uqw_up = static_cast<float>((prev_and_next >> 8) & 0xFF);
+			int uqw_down = static_cast<int>(prev_and_next & 0xFF);
+			int uqw_up = static_cast<int>((prev_and_next >> 8) & 0xFF);
 
-			float uqw_diff_down = uqw_down - uqw_base;
-			float uqw_diff_up = uqw_up - uqw_base;
+			float uqw_diff_down = static_cast<float>(uqw_down - uqw);
+			float uqw_diff_up = static_cast<float>(uqw_up - uqw);
 
 			// Squared error is quadratic in the weight adjustment d:
 			//   E(d) - E(0) = 2 * d * A + d * d * B
@@ -452,24 +448,24 @@ static bool realign_weights_decimated(
 			float error_up = uqw_diff_up * (error_linear2 + uqw_diff_up * error_quadratic);
 
 			// Check if the prev or next error is better, and if so use it
-			bool weight_adjusted = false;
+			bool is_weight_adjusted = false;
+			float weight_delta = 0.0f;
 			if ((error_up < 0.0f) && (error_up < error_down) && (uqw < 64))
 			{
-				uq_weightsf[we_idx] = uqw_up;
 				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_up);
-				weight_adjusted = true;
+				weight_delta = uqw_diff_up;
+				is_weight_adjusted = true;
 			}
 			else if ((error_down < 0.0f) && (uqw > 0))
 			{
-				uq_weightsf[we_idx] = uqw_down;
 				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw_down);
-				weight_adjusted = true;
+				weight_delta = uqw_diff_down;
+				is_weight_adjusted = true;
 			}
 
-			if (weight_adjusted)
+			if (is_weight_adjusted)
 			{
 				adjustments = true;
-				float weight_delta = uq_weightsf[we_idx] - uqw_base;
 
 				// Integer weights and interpolation coefficients make this update exact
 				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
