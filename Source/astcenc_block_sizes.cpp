@@ -240,36 +240,6 @@ static bool decode_block_mode_3d(
 }
 
 /**
- * @brief Fill in the non-transposed texel interpolation fields from the transposed ones.
- *
- * @param[in,out] di   The decimation info structure to populate.
- */
-static void populate_non_transposed_weights(
-	decimation_info& di
-) {
-	// Zero-initialize everything first
-	for (unsigned int i = 0; i < BLOCK_MAX_TEXELS * 4; i++)
-	{
-		di.texel_weights[i] = 0;
-	}
-
-	for (unsigned int i = 0; i < BLOCK_MAX_TEXELS * 4; i++)
-	{
-		di.texel_weight_contribs_int[i] = 0;
-	}
-
-	// Then populate the non-transposed fields
-	for (unsigned int i = 0; i < di.texel_count; i++)
-	{
-		for (unsigned int j = 0; j < 4; j++)
-		{
-			di.texel_weights[i * 4 + j] = di.texel_weights_tr[j][i];
-			di.texel_weight_contribs_int[i * 4 + j] = di.texel_weight_contribs_int_tr[j][i];
-		}
-	}
-}
-
-/**
  * @brief Create a 2D decimation entry for a block-size and weight-decimation pair.
  *
  * @param      texels_x    The number of texels in the X dimension.
@@ -304,10 +274,7 @@ static void init_decimation_info_2d(
 	}
 #endif
 
-	for (unsigned int i = 0; i < texels_per_block; i++)
-	{
-		di.texel_weight_count[i] = 0;
-	}
+	uint8_t max_texel_weight_count = 0;
 
 	for (unsigned int y = 0; y < texels_y; y++)
 	{
@@ -338,16 +305,18 @@ static void init_decimation_info_2d(
 			weight[2] = y_weight_frac - weight[3];
 			weight[0] = 16 - x_weight_frac - y_weight_frac + weight[3];
 
+			uint8_t texel_weight_count = 0;
 			for (unsigned int i = 0; i < 4; i++)
 			{
 				if (weight[i] != 0)
 				{
 					uint8_t weight_index = static_cast<uint8_t>(qweight[i]);
 					uint8_t contribution = static_cast<uint8_t>(weight[i]);
-					unsigned int tap_index = di.texel_weight_count[texel]++;
-					di.texel_weights_tr[tap_index][texel] = weight_index;
-					di.texel_weight_contribs_int_tr[tap_index][texel] = contribution;
+					unsigned int tap_index = texel_weight_count++;
+					di.texel_weights[texel * 4 + tap_index] = weight_index;
+					di.texel_weight_contribs_int[texel * 4 + tap_index] = contribution;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+					di.texel_weights_tr[tap_index][texel] = weight_index;
 					di.texel_weight_contribs_float_tr[tap_index][texel] = static_cast<float>(contribution) * (1.0f / WEIGHTS_TEXEL_SUM);
 
 					unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
@@ -357,22 +326,18 @@ static void init_decimation_info_2d(
 #endif
 				}
 			}
-		}
-	}
+			max_texel_weight_count = astc::max(max_texel_weight_count, texel_weight_count);
 
-	uint8_t max_texel_weight_count = 0;
-	for (unsigned int i = 0; i < texels_per_block; i++)
-	{
-		max_texel_weight_count = astc::max(max_texel_weight_count, di.texel_weight_count[i]);
-
-		// Zero-initialize entries needed by SIMD loads
-		for (unsigned int j = di.texel_weight_count[i]; j < 4; j++)
-		{
-			di.texel_weight_contribs_int_tr[j][i] = 0;
+			// Zero-initialize entries needed by SIMD loads
+			for (unsigned int j = texel_weight_count; j < 4; j++)
+			{
+				di.texel_weight_contribs_int[texel * 4 + j] = 0;
+				di.texel_weights[texel * 4 + j] = 0;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-			di.texel_weight_contribs_float_tr[j][i] = 0.0f;
+				di.texel_weight_contribs_float_tr[j][texel] = 0.0f;
+				di.texel_weights_tr[j][texel] = 0;
 #endif
-			di.texel_weights_tr[j][i] = 0;
+			}
 		}
 	}
 
@@ -397,15 +362,14 @@ static void init_decimation_info_2d(
 	size_t texels_per_block_simd = round_up_to_simd_multiple_vla(texels_per_block);
 	for (size_t i = texels_per_block; i < texels_per_block_simd; i++)
 	{
-		di.texel_weight_count[i] = 0;
-
 		for (size_t j = 0; j < 4; j++)
 		{
+			di.texel_weights[i * 4 + j] = 0;
+			di.texel_weight_contribs_int[i * 4 + j] = 0;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 			di.texel_weight_contribs_float_tr[j][i] = 0;
-#endif
 			di.texel_weights_tr[j][i] = 0;
-			di.texel_weight_contribs_int_tr[j][i] = 0;
+#endif
 		}
 	}
 
@@ -432,8 +396,6 @@ static void init_decimation_info_2d(
 	di.weight_x = static_cast<uint8_t>(weights_x);
 	di.weight_y = static_cast<uint8_t>(weights_y);
 	di.weight_z = 1;
-
-	populate_non_transposed_weights(di);
 }
 
 /**
@@ -473,10 +435,7 @@ static void init_decimation_info_3d(
 	}
 #endif
 
-	for (unsigned int i = 0; i < texels_per_block; i++)
-	{
-		di.texel_weight_count[i] = 0;
-	}
+	uint8_t max_texel_weight_count = 0;
 
 	for (unsigned int z = 0; z < texels_z; z++)
 	{
@@ -578,16 +537,18 @@ static void init_decimation_info_3d(
 				weight[2] = w2;
 				weight[3] = w3;
 
+				uint8_t texel_weight_count = 0;
 				for (unsigned int i = 0; i < 4; i++)
 				{
 					if (weight[i] != 0)
 					{
 						uint8_t weight_index = static_cast<uint8_t>(qweight[i]);
 						uint8_t contribution = static_cast<uint8_t>(weight[i]);
-						unsigned int tap_index = di.texel_weight_count[texel]++;
-						di.texel_weights_tr[tap_index][texel] = weight_index;
-						di.texel_weight_contribs_int_tr[tap_index][texel] = contribution;
+						unsigned int tap_index = texel_weight_count++;
+						di.texel_weights[texel * 4 + tap_index] = weight_index;
+						di.texel_weight_contribs_int[texel * 4 + tap_index] = contribution;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+						di.texel_weights_tr[tap_index][texel] = weight_index;
 						di.texel_weight_contribs_float_tr[tap_index][texel] = static_cast<float>(contribution) * (1.0f / WEIGHTS_TEXEL_SUM);
 
 						unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
@@ -597,23 +558,19 @@ static void init_decimation_info_3d(
 #endif
 					}
 				}
-			}
-		}
-	}
+				max_texel_weight_count = astc::max(max_texel_weight_count, texel_weight_count);
 
-	uint8_t max_texel_weight_count = 0;
-	for (unsigned int i = 0; i < texels_per_block; i++)
-	{
-		max_texel_weight_count = astc::max(max_texel_weight_count, di.texel_weight_count[i]);
-
-		// Zero-initialize entries needed by SIMD loads
-		for (unsigned int j = di.texel_weight_count[i]; j < 4; j++)
-		{
-			di.texel_weight_contribs_int_tr[j][i] = 0;
+				// Zero-initialize entries needed by SIMD loads
+				for (unsigned int j = texel_weight_count; j < 4; j++)
+				{
+					di.texel_weight_contribs_int[texel * 4 + j] = 0;
+					di.texel_weights[texel * 4 + j] = 0;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-			di.texel_weight_contribs_float_tr[j][i] = 0.0f;
+					di.texel_weight_contribs_float_tr[j][texel] = 0.0f;
+					di.texel_weights_tr[j][texel] = 0;
 #endif
-			di.texel_weights_tr[j][i] = 0;
+				}
+			}
 		}
 	}
 
@@ -638,15 +595,14 @@ static void init_decimation_info_3d(
 	size_t texels_per_block_simd = round_up_to_simd_multiple_vla(texels_per_block);
 	for (size_t i = texels_per_block; i < texels_per_block_simd; i++)
 	{
-		di.texel_weight_count[i] = 0;
-
 		for (size_t j = 0; j < 4; j++)
 		{
+			di.texel_weights[i * 4 + j] = 0;
+			di.texel_weight_contribs_int[i * 4 + j] = 0;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 			di.texel_weight_contribs_float_tr[j][i] = 0;
-#endif
 			di.texel_weights_tr[j][i] = 0;
-			di.texel_weight_contribs_int_tr[j][i] = 0;
+#endif
 		}
 	}
 
@@ -673,8 +629,6 @@ static void init_decimation_info_3d(
 	di.weight_x = static_cast<uint8_t>(weights_x);
 	di.weight_y = static_cast<uint8_t>(weights_y);
 	di.weight_z = static_cast<uint8_t>(weights_z);
-
-	populate_non_transposed_weights(di);
 }
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)

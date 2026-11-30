@@ -383,25 +383,13 @@ struct decimation_info
 	/** @brief The number of stored weights in the Z dimension. */
 	uint8_t weight_z;
 
-	/**
-	 * @brief The number of weights that contribute to each texel.
-	 * Value is between 1 and 4.
-	 */
-	ASTCENC_ALIGNAS uint8_t texel_weight_count[BLOCK_MAX_TEXELS];
-
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
 	/**
 	 * @brief The weight index of the N weights that are interpolated for each texel.
 	 * Stored transposed to improve vectorization.
 	 */
 	ASTCENC_ALIGNAS uint8_t texel_weights_tr[4][BLOCK_MAX_TEXELS];
 
-	/**
-	 * @brief The bilinear contribution of the N weights that are interpolated for each texel.
-	 * Value is between 0 and 16, stored transposed to improve vectorization.
-	 */
-	ASTCENC_ALIGNAS uint8_t texel_weight_contribs_int_tr[4][BLOCK_MAX_TEXELS];
-
-#if !defined(ASTCENC_DECOMPRESS_ONLY)
 	/**
 	 * @brief The bilinear contribution of the N weights that are interpolated for each texel.
 	 * Value is between 0 and 1, stored transposed to improve vectorization.
