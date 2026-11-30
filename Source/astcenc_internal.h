@@ -422,6 +422,7 @@ struct decimation_info
 	 * Value is between 0 and 16, stored transposed to improve vectorization.
 	 */
 	ASTCENC_ALIGNAS float weights_texel_contribs_tr[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
+#endif
 
 	/** @brief The weight index of the up to 4 weights that are interpolated for each texel. */
 	ASTCENC_ALIGNAS uint8_t texel_weights[BLOCK_MAX_TEXELS * 4];
@@ -431,8 +432,6 @@ struct decimation_info
 	 * Values are between 0 and 16 inclusive.
 	 */
 	ASTCENC_ALIGNAS uint8_t texel_weight_contribs_int[BLOCK_MAX_TEXELS * 4];
-
-#endif
 };
 
 /**
