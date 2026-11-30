@@ -99,18 +99,18 @@ static vfloat bilinear_infill_vla_2(
 }
 
 /**
- * @brief Compute the infilled weight for N texel indices in a decimated grid.
+ * @brief Compute raw interpolation sums for N texel indices in a decimated grid.
  *
  * @tparam T   The byte-table type, sized for one weight plane.
  *
  * @param di        The weight grid decimation to use.
- * @param weights   The decimated weight values to use.
+ * @param weights   The decimated weight values in [0, 64].
  * @param index     The first texel index to interpolate.
  *
- * @return The interpolated weight for the given set of SIMD_WIDTH texels.
+ * @return The raw weight sums in [0, 1024], with interpolation coefficients summing to 16.
  */
 template<typename T>
-static ASTCENC_SIMD_INLINE vfloat bilinear_infill_int(
+static ASTCENC_SIMD_INLINE vint bilinear_infill_int(
 	const decimation_info& di,
 	const T& weights,
 	unsigned int index
@@ -125,10 +125,7 @@ static ASTCENC_SIMD_INLINE vfloat bilinear_infill_int(
 	vint tex_weight = vint::load(di.texel_weight_contribs_int + index * 4);
 
 	// Unsigned byte dot product to sum the contributions
-	vint filtered = udot4_bytes(grid_weights, tex_weight);
-
-	// Convert to float and handle scaling
-	return int_to_float(filtered) * vfloat(1.0f / 16.0f);
+	return udot4_bytes(grid_weights, tex_weight);
 }
 
 /**
@@ -740,7 +737,6 @@ float compute_error_of_weight_set_1plane(
 	unsigned int texel_count = di.texel_count;
 	promise(texel_count > 0);
 
-	vfloat scalev(dec_weight_scale);
 	vfloat biasv(dec_weight_bias);
 
 	// Process SIMD-width chunks, safe to over-fetch - the extra space is zero initialized
@@ -749,10 +745,13 @@ float compute_error_of_weight_set_1plane(
 		vtable_64x8 weights;
 		vtable_prepare(weights, dec_weight_uquant);
 
+		// Fold the interpolation coefficient sum into the weight scale
+		vfloat scalev(dec_weight_scale * (1.0f / 16.0f));
+
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values = bilinear_infill_int(di, weights, i);
+			vfloat current_values = int_to_float(bilinear_infill_int(di, weights, i));
 
 			// Apply scaling
 			current_values = current_values * scalev + biasv;
@@ -768,6 +767,8 @@ float compute_error_of_weight_set_1plane(
 	}
 	else
 	{
+		vfloat scalev(dec_weight_scale);
+
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Load the weight set directly, without interpolation
@@ -807,9 +808,7 @@ float compute_error_of_weight_set_2planes(
 	unsigned int texel_count = di.texel_count;
 	promise(texel_count > 0);
 
-	vfloat scale1v(dec_weight_scale1);
 	vfloat bias1v(dec_weight_bias1);
-	vfloat scale2v(dec_weight_scale2);
 	vfloat bias2v(dec_weight_bias2);
 
 	// Process SIMD-width chunks, safe to over-fetch - the extra space is zero initialized
@@ -819,11 +818,15 @@ float compute_error_of_weight_set_2planes(
 		vtable_prepare(weights1, dec_weight_uquant_plane1);
 		vtable_prepare(weights2, dec_weight_uquant_plane2);
 
+		// Fold the interpolation coefficient sum into each weight scale
+		vfloat scale1v(dec_weight_scale1 * (1.0f / 16.0f));
+		vfloat scale2v(dec_weight_scale2 * (1.0f / 16.0f));
+
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Plane 1
 			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values1 = bilinear_infill_int(di, weights1, i);
+			vfloat current_values1 = int_to_float(bilinear_infill_int(di, weights1, i));
 
 			// Apply scaling
 			current_values1 = current_values1 * scale1v + bias1v;
@@ -835,7 +838,7 @@ float compute_error_of_weight_set_2planes(
 
 			// Plane 2
 			// Compute the bilinear interpolation of the decimated weight grid
-			vfloat current_values2 = bilinear_infill_int(di, weights2, i);
+			vfloat current_values2 = int_to_float(bilinear_infill_int(di, weights2, i));
 
 			// Apply scaling
 			current_values2 = current_values2 * scale2v + bias2v;
@@ -850,6 +853,9 @@ float compute_error_of_weight_set_2planes(
 	}
 	else
 	{
+		vfloat scale1v(dec_weight_scale1);
+		vfloat scale2v(dec_weight_scale2);
+
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			// Plane 1
@@ -1201,7 +1207,8 @@ static void unpack_refit_weights(
 	const uint8_t* quant,
 	float* texel
 ) {
-	vfloat scalev(1.0f / 64.0f);
+	// Normalize [0, 64] weights and interpolation coefficients summing to 16
+	vfloat scalev(1.0f / 1024.0f);
 
 	if (di.max_texel_weight_count > 1)
 	{
@@ -1210,7 +1217,7 @@ static void unpack_refit_weights(
 
 		for (unsigned int i = 0; i < di.texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_int(di, quant_weights, i);
+			vfloat weight = int_to_float(bilinear_infill_int(di, quant_weights, i));
 			storea(weight * scalev, texel + i);
 		}
 	}
@@ -1219,7 +1226,7 @@ static void unpack_refit_weights(
 		for (unsigned int i = 0; i < di.texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
 			vint weight_int(quant + i);
-			storea(int_to_float(weight_int) * scalev, texel + i);
+			storea(int_to_float(weight_int) * vfloat(1.0f / 64.0f), texel + i);
 		}
 	}
 }
@@ -1371,8 +1378,8 @@ void recompute_ideal_colors_1plane(
 
 		for (unsigned int i = 0; i < total_texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_int(di, weights, i);
-			storea(weight * vfloat(1.0f / 64.0f), undec_weight + i);
+			vfloat weight = int_to_float(bilinear_infill_int(di, weights, i));
+			storea(weight * vfloat(1.0f / 1024.0f), undec_weight + i);
 		}
 	}
 	else
@@ -1652,11 +1659,11 @@ void recompute_ideal_colors_2planes(
 
 		for (unsigned int i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
 		{
-			vfloat weight = bilinear_infill_int(di, weights1, i);
-			storea(weight * vfloat(1.0f / 64.0f), undec_weight_plane1 + i);
+			vfloat weight = int_to_float(bilinear_infill_int(di, weights1, i));
+			storea(weight * vfloat(1.0f / 1024.0f), undec_weight_plane1 + i);
 
-			weight = bilinear_infill_int(di, weights2, i);
-			storea(weight * vfloat(1.0f / 64.0f), undec_weight_plane2 + i);
+			weight = int_to_float(bilinear_infill_int(di, weights2, i));
+			storea(weight * vfloat(1.0f / 1024.0f), undec_weight_plane2 + i);
 		}
 	}
 	else
