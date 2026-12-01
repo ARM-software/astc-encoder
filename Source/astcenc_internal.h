@@ -1090,15 +1090,6 @@ struct ASTCENC_ALIGNAS compression_working_buffers
 	/** @brief Error of the best encoding combination for each block mode. */
 	ASTCENC_ALIGNAS float errors_of_best_combination[WEIGHTS_MAX_BLOCK_MODES];
 
-	/** @brief The best color quant for each block mode. */
-	uint8_t best_quant_levels[WEIGHTS_MAX_BLOCK_MODES];
-
-	/** @brief The best color quant for each block mode if modes are the same and we have spare bits. */
-	uint8_t best_quant_levels_mod[WEIGHTS_MAX_BLOCK_MODES];
-
-	/** @brief The best endpoint format for each partition. */
-	uint8_t best_ep_formats[WEIGHTS_MAX_BLOCK_MODES][BLOCK_MAX_PARTITIONS];
-
 	/** @brief The total bit storage needed for quantized weights for each block mode. */
 	int8_t qwt_bitcounts[WEIGHTS_MAX_BLOCK_MODES];
 
