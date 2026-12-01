@@ -332,7 +332,7 @@ ADVANCED COMPRESSION
         block, are:
 
             -fastest      : MAX( 63.2-19*log10(N),  85.2-35*log10(N))
-            -fast         : MAX( 65.9-19*log10(N),  89.1-35*log10(N))
+            -fast         : MAX( 65.5-19*log10(N),  88.5-35*log10(N))
             -medium       : MAX( 70.0-19*log10(N),  95.0-35*log10(N))
             -thorough     : MAX( 77.0-19*log10(N), 105.0-35*log10(N))
             -verythorough : MAX( 83.0-19*log10(N), 111.0-35*log10(N))
@@ -353,7 +353,7 @@ ADVANCED COMPRESSION
         Preset defaults are:
 
             -fastest      :   10 |   6 |   4
-            -fast         :   24 |  17 |  11
+            -fast         :   22 |  15 |  10
             -medium       :   34 |  28 |  16
             -thorough     :   82 |  60 |  30
             -verythorough :  256 | 128 |  64
@@ -377,7 +377,7 @@ ADVANCED COMPRESSION
         textures. Preset defaults are:
 
             -fastest      :  43
-            -fast         :  64
+            -fast         :  61
             -medium       :  77
             -thorough     :  94
             -verythorough :  98
@@ -410,7 +410,7 @@ ADVANCED COMPRESSION
         partitions by more than the specified factor. Preset defaults are:
 
             -fastest       : 1.00 | 1.00
-            -fast          : 1.04 | 1.02
+            -fast          : 1.03 | 1.02
             -medium        : 1.10 | 1.05
             -thorough      : 1.35 | 1.15
             -verythorough  : 1.60 | 1.40
@@ -423,7 +423,7 @@ ADVANCED COMPRESSION
         normal maps. Preset defaults are:
 
             -fastest      : 0.85
-            -fast         : 0.92
+            -fast         : 0.91
             -medium       : 0.95
             -thorough     : 0.97
             -verythorough : 0.98
@@ -433,9 +433,15 @@ ADVANCED COMPRESSION
         Only test dual-plane components whose predicted error reduction
         is at least <factor> times the best predicted reduction. Values
         range from 0 to 1; 0 disables component pruning. Ambiguous
-        predictions retain all eligible components. Defaults are 0.95
-        for blocks with 25 to 63 texels, and 0.5 otherwise. The correlation
-        cutoff still applies.
+        predictions retain all eligible components. The correlation
+        cutoff still applies. Preset defaults are:
+
+            -fastest      : 0.98
+            -fast         : 0.96
+            -medium       : 0.95
+            -thorough     : 0.90
+            -verythorough : 0.85
+            -exhaustive   : 0.80
 )"
 // This split in the literals needed for MSVC, compiler will concatenate
 R"(
