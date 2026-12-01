@@ -1082,6 +1082,8 @@ void compute_quantized_weights_for_decimation(
  * @param weight_weight_sum   Sum of partition component error weights * texel weight.
  * @param rgbq_sum            Sum of partition component error weights * texel weight * color data.
  * @param psum                Sum of RGB color weights * texel weight^2.
+ *
+ * @return The RGB base color and luminance offset, packed in lane order.
  */
 static inline vfloat4 compute_rgbo_vector(
 	vfloat4 rgba_weight_sum,

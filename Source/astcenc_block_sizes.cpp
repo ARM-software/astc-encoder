@@ -39,11 +39,11 @@ void block_size_descriptor::operator delete(void* ptr) noexcept
  * @param      block_mode      The encoded block mode.
  * @param[out] weights_x       The number of weights in the X dimension.
  * @param[out] weights_y       The number of weights in the Y dimension.
- * @param[out] is_dual_plane   True if this block mode has two weight planes.
+ * @param[out] is_dual_plane   @c true if this block mode has two weight planes.
  * @param[out] quant_mode      The quantization level for the weights.
  * @param[out] weight_bits     The storage bit count for the weights.
  *
- * @return Returns true if a valid mode, false otherwise.
+ * @return @c true if the mode is valid, @c false otherwise.
  */
 static bool decode_block_mode_2d(
 	unsigned int block_mode,
@@ -155,11 +155,11 @@ static bool decode_block_mode_2d(
  * @param[out] weights_x       The number of weights in the X dimension.
  * @param[out] weights_y       The number of weights in the Y dimension.
  * @param[out] weights_z       The number of weights in the Z dimension.
- * @param[out] is_dual_plane   True if this block mode has two weight planes.
+ * @param[out] is_dual_plane   @c true if this block mode has two weight planes.
  * @param[out] quant_mode      The quantization level for the weights.
  * @param[out] weight_bits     The storage bit count for the weights.
  *
- * @return Returns true if a valid mode, false otherwise.
+ * @return @c true if the mode is valid, @c false otherwise.
  */
 static bool decode_block_mode_3d(
 	unsigned int block_mode,
@@ -746,7 +746,7 @@ static void init_decimation_mode_2d(
  * @param      mode_cutoff      Percentile cutoff in range [0,1]. Low values more likely to be used.
  * @param[out] bsd              The block size descriptor to populate.
  *
- * @return True on success, or false on allocation failure.
+ * @return @c true on success, or @c false on allocation failure.
  */
 static bool construct_block_size_descriptor_2d(
 	unsigned int texels_x,
@@ -967,7 +967,7 @@ static bool construct_block_size_descriptor_2d(
  * @param      texels_z   The number of texels in the Z dimension.
  * @param[out] bsd        The block size descriptor to populate.
  *
- * @return True on success, or false on allocation failure.
+ * @return @c true on success, or @c false on allocation failure.
  */
 static bool construct_block_size_descriptor_3d(
 	unsigned int texels_x,

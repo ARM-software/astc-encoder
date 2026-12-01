@@ -314,7 +314,7 @@ bool decompress_symbolic_block(
 /**
  * @brief Compute two-plane block error with optional channel weighting.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
@@ -454,7 +454,7 @@ float compute_symbolic_block_difference_2plane_unweighted(
 /**
  * @brief Compute single-plane block error with optional channel weighting.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
@@ -599,8 +599,8 @@ float compute_symbolic_block_difference_1plane_unweighted(
 /**
  * @brief Compute single-plane, single-partition error using known endpoints and weights.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
- * @tparam is_rgb        True if the source and both decoded endpoints have opaque alpha.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
+ * @tparam is_rgb        @c true if the source and both decoded endpoints have opaque alpha.
  *
  * @param bsd              The block size information.
  * @param blk              The original image block color data.
@@ -700,7 +700,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 /**
  * @brief Compute single-plane, single-partition block error with optional channel weighting.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param config   The compressor configuration.
  * @param bsd      The block size information.
@@ -783,7 +783,7 @@ float compute_symbolic_block_difference_1plane_1partition_unweighted(
 /**
  * @brief Compute weighted single-plane, single-partition LDR error.
  *
- * @tparam is_rgb   True if the source and both decoded endpoints have opaque alpha.
+ * @tparam is_rgb   @c true if the source and both decoded endpoints have opaque alpha.
  *
  * @param config        The compressor configuration.
  * @param bsd           The block size information.

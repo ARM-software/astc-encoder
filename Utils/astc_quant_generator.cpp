@@ -51,6 +51,13 @@ enum quant_method
 	QUANT_256 = 20
 };
 
+/**
+ * @brief Get the number of levels for a quantization method.
+ *
+ * @param method   The quantization method.
+ *
+ * @return The number of quantization levels, or zero for an invalid method.
+ */
 static inline unsigned int get_quant_level(quant_method method)
 {
 	switch (method)
@@ -388,6 +395,11 @@ void generate_unquant_to_unpacked_quant(
 	}
 }
 
+/**
+ * @brief Generate and print the quantization tables.
+ *
+ * @return Zero on success.
+ */
 int main(void)
 {
 	printf("const uint8_t color_unquant_to_uquant_tables[17][512] {\n");

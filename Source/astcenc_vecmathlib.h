@@ -90,6 +90,8 @@
  *
  * @param  base      The source float table.
  * @param  indices   The byte-sized table indices, one per lane.
+ *
+ * @return The selected table entries.
  */
 template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indices);
 
@@ -616,6 +618,8 @@ ASTCENC_SIMD_INLINE vgatherf_table vgatherf_load(const float* base, unsigned int
  *
  * @param t         The prepared float table.
  * @param indices   The table index for each lane.
+ *
+ * @return The selected table entries.
  */
 ASTCENC_SIMD_INLINE vfloat gatherf(const vgatherf_table& t, vint indices)
 {
@@ -627,6 +631,8 @@ ASTCENC_SIMD_INLINE vfloat gatherf(const vgatherf_table& t, vint indices)
  *
  * @param t         The prepared float table.
  * @param indices   The byte-sized table indices, one per lane.
+ *
+ * @return The selected table entries.
  */
 ASTCENC_SIMD_INLINE vfloat gatherf(const vgatherf_table& t, const uint8_t* indices)
 {
@@ -668,6 +674,8 @@ ASTCENC_SIMD_INLINE size_t round_up_to_simd_multiple_vla(size_t count)
  *
  * @param a   The values to conditionally negate.
  * @param b   The values whose sign bits control negation.
+ *
+ * @return The lanes of @c a, negated where the corresponding lane of @c b has its sign bit set.
  */
 ASTCENC_SIMD_INLINE vfloat change_sign(vfloat a, vfloat b)
 {
@@ -684,6 +692,8 @@ ASTCENC_SIMD_INLINE vfloat change_sign(vfloat a, vfloat b)
  * Max error of this implementation is 0.004883.
  *
  * @param x   The values whose arctangents are required.
+ *
+ * @return The approximate arctangent of each lane in radians.
  */
 ASTCENC_SIMD_INLINE vfloat atan(vfloat x)
 {
@@ -699,6 +709,8 @@ ASTCENC_SIMD_INLINE vfloat atan(vfloat x)
  *
  * @param y   The y coordinates.
  * @param x   The x coordinates.
+ *
+ * @return The approximate signed angle for each input pair in radians.
  */
 ASTCENC_SIMD_INLINE vfloat atan2(vfloat y, vfloat x)
 {
@@ -734,6 +746,8 @@ ASTCENC_SIMD_INLINE vfloat atan2_bounded(vfloat y, vfloat x)
 
 /**
  * @brief Factory that returns a unit length 4 component vfloat4.
+ *
+ * @return The unit vector with all four lanes equal.
  */
 static ASTCENC_SIMD_INLINE vfloat4 unit4()
 {
@@ -742,6 +756,8 @@ static ASTCENC_SIMD_INLINE vfloat4 unit4()
 
 /**
  * @brief Factory that returns a unit length 3 component vfloat4.
+ *
+ * @return The unit vector with equal first three lanes and zero in the fourth lane.
  */
 static ASTCENC_SIMD_INLINE vfloat4 unit3()
 {
@@ -751,6 +767,8 @@ static ASTCENC_SIMD_INLINE vfloat4 unit3()
 
 /**
  * @brief Factory that returns a unit length 2 component vfloat4.
+ *
+ * @return The unit vector with equal first two lanes and zeros in the remaining lanes.
  */
 static ASTCENC_SIMD_INLINE vfloat4 unit2()
 {
@@ -764,6 +782,8 @@ static ASTCENC_SIMD_INLINE vfloat4 unit2()
  * @param a   The value for lane 0.
  * @param b   The value for lane 1.
  * @param c   The value for lane 2.
+ *
+ * @return A vector containing @c a, @c b, and @c c, followed by zero.
  */
 static ASTCENC_SIMD_INLINE vfloat4 vfloat3(float a, float b, float c)
 {
@@ -775,6 +795,8 @@ static ASTCENC_SIMD_INLINE vfloat4 vfloat3(float a, float b, float c)
  *
  * @param a   The value for lane 0.
  * @param b   The value for lane 1.
+ *
+ * @return A vector containing @c a and @c b, followed by two zeros.
  */
 static ASTCENC_SIMD_INLINE vfloat4 vfloat2(float a, float b)
 {
@@ -785,6 +807,8 @@ static ASTCENC_SIMD_INLINE vfloat4 vfloat2(float a, float b)
  * @brief Normalize a non-zero length vector to unit length.
  *
  * @param a   The non-zero vector to normalize.
+ *
+ * @return The input vector scaled to unit length.
  */
 static ASTCENC_SIMD_INLINE vfloat4 normalize(vfloat4 a)
 {
@@ -797,6 +821,8 @@ static ASTCENC_SIMD_INLINE vfloat4 normalize(vfloat4 a)
  *
  * @param a      The vector to normalize.
  * @param safe   The fallback vector if @c a has zero length.
+ *
+ * @return The normalized vector, or @c safe if the input length is zero.
  */
 static ASTCENC_SIMD_INLINE vfloat4 normalize_safe(vfloat4 a, vfloat4 safe)
 {
@@ -881,6 +907,8 @@ static ASTCENC_SIMD_INLINE vfloat4 normalize_safe(vfloat4 a, vfloat4 safe)
  * https://jrfonseca.blogspot.com/2008/09/fast-sse2-pow-tables-or-polynomials.html
  *
  * @param x   The exponents.
+ *
+ * @return The approximate value of 2 raised to the power of each lane.
  */
 static ASTCENC_SIMD_INLINE vfloat4 exp2(vfloat4 x)
 {
@@ -911,6 +939,8 @@ static ASTCENC_SIMD_INLINE vfloat4 exp2(vfloat4 x)
  * https://jrfonseca.blogspot.com/2008/09/fast-sse2-pow-tables-or-polynomials.html
  *
  * @param x   The values whose logarithms are required.
+ *
+ * @return The approximate base-2 logarithm of each lane.
  */
 static ASTCENC_SIMD_INLINE vfloat4 log2(vfloat4 x)
 {
@@ -945,6 +975,8 @@ static ASTCENC_SIMD_INLINE vfloat4 log2(vfloat4 x)
  *
  * @param x   The bases.
  * @param y   The exponents.
+ *
+ * @return The approximate value of @c x raised to the power @c y in each lane.
  */
 static ASTCENC_SIMD_INLINE vfloat4 pow(vfloat4 x, vfloat4 y)
 {
@@ -961,6 +993,8 @@ static ASTCENC_SIMD_INLINE vfloat4 pow(vfloat4 x, vfloat4 y)
  * Valid for all data values of @c a; will return a per-lane value [0, 32].
  *
  * @param a   The values whose leading zeros are counted.
+ *
+ * @return The number of leading zero bits in each lane.
  */
 static ASTCENC_SIMD_INLINE vint4 clz(vint4 a)
 {
@@ -983,6 +1017,8 @@ static ASTCENC_SIMD_INLINE vint4 clz(vint4 a)
  * Use of signed int means that this is only valid for values in range [0, 31].
  *
  * @param a   The exponents, in the range [0, 30].
+ *
+ * @return The value of 2 raised to the power of each lane.
  */
 static ASTCENC_SIMD_INLINE vint4 two_to_the_n(vint4 a)
 {
@@ -1005,6 +1041,8 @@ static ASTCENC_SIMD_INLINE vint4 two_to_the_n(vint4 a)
  * @brief Convert unorm16 [0, 65535] to float16 in range [0, 1].
  *
  * @param p   The unsigned normalized 16-bit values.
+ *
+ * @return The half-precision bit pattern for each normalized input lane.
  */
 static ASTCENC_SIMD_INLINE vint4 unorm16_to_sf16(vint4 p)
 {
@@ -1042,6 +1080,8 @@ static ASTCENC_SIMD_INLINE vint4 unorm16_to_sf16(vint4 p)
  * @brief Convert 16-bit LNS to float16.
  *
  * @param p   The 16-bit LNS values.
+ *
+ * @return The half-precision bit pattern for each LNS lane.
  */
 static ASTCENC_SIMD_INLINE vint4 lns_to_sf16(vint4 p)
 {
@@ -1089,6 +1129,8 @@ static ASTCENC_SIMD_INLINE vfloat4 frexp(vfloat4 a, vint4& exp)
  * @brief Convert float to 16-bit LNS.
  *
  * @param a   The floating-point values to convert.
+ *
+ * @return The 16-bit LNS encoding of each lane.
  */
 static ASTCENC_SIMD_INLINE vfloat4 float_to_lns(vfloat4 a)
 {
@@ -1138,6 +1180,8 @@ namespace astc
  *
  * @param x   The base.
  * @param y   The exponent.
+ *
+ * @return The approximate value of @c x raised to the power @c y.
  */
 static ASTCENC_SIMD_INLINE float pow(float x, float y)
 {

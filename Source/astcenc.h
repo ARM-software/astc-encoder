@@ -731,16 +731,16 @@ struct astcenc_block_info
 	/** @brief The number of texels in the block. */
 	unsigned int texel_count;
 
-	/** @brief True if this block is an error block. */
+	/** @brief @c true if this block is an error block. */
 	bool is_error_block;
 
-	/** @brief True if this block is a constant color block. */
+	/** @brief @c true if this block is a constant color block. */
 	bool is_constant_block;
 
-	/** @brief True if this block is an HDR block. */
+	/** @brief @c true if this block is an HDR block. */
 	bool is_hdr_block;
 
-	/** @brief True if this block uses two weight planes. */
+	/** @brief @c true if this block uses two weight planes. */
 	bool is_dual_plane_block;
 
 	/** @brief The number of partitions if not constant color. */

@@ -272,7 +272,7 @@ static uint8_t select_partition(
  * @param         partition_remap_index   The remapped partition index of this partitioning.
  * @param[out]    pi                      The partition info structure to populate.
  *
- * @return True if this is a useful partition index, False if we can skip it.
+ * @return @c true if this is a useful partition index, @c false if we can skip it.
  */
 static bool generate_one_partition_info_entry(
 	block_size_descriptor& bsd,
@@ -547,7 +547,7 @@ static void order_partition_table(
  * @brief Count retained partitionings and map their seeds to packed indices.
  *
  * @param[in,out] bsd                      The block size information.
- * @param         can_omit_partitionings   True if unused partitionings can be omitted.
+ * @param         can_omit_partitionings   @c true if unused partitionings can be omitted.
  * @param         partition_count_cutoff   The maximum partition count when omitting partitionings.
  * @param         partition_count          The number of partitions per candidate.
  * @param[out]    canonical_patterns       Scratch storage for canonical partition patterns.

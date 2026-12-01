@@ -230,7 +230,7 @@ static void quantize_rgba(
  * @param[out] color1_out    The output quantized color1 endpoint.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_rgb_blue_contract(
 	vfloat4 color0,
@@ -277,7 +277,7 @@ static bool try_quantize_rgb_blue_contract(
  * @param[out] color1_out    The output quantized color1 endpoint.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_rgba_blue_contract(
 	vfloat4 color0,
@@ -313,7 +313,7 @@ static bool try_quantize_rgba_blue_contract(
  * @param[out] color1_out    The output quantized color1 endpoint.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_rgb_delta(
 	vfloat4 color0,
@@ -394,7 +394,7 @@ static bool try_quantize_rgb_delta(
  * @param[out] color1_out    The output quantized color1 endpoint.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_rgb_delta_blue_contract(
 	vfloat4 color0,
@@ -494,7 +494,7 @@ static bool try_quantize_rgb_delta_blue_contract(
  * @param[in,out] color1_out    The quantized color1 endpoint; RGB lanes are preserved.
  * @param         quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_alpha_delta(
 	vfloat4 color0,
@@ -561,7 +561,7 @@ static bool try_quantize_alpha_delta(
  * @param[out] output        The output endpoints, returned as (l0, l1, a0, a1).
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_luminance_alpha_delta(
 	vfloat4 color0,
@@ -673,7 +673,7 @@ static bool try_quantize_luminance_alpha_delta(
  * @param[out] color1_out    The output quantized color1 endpoint.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_rgba_delta(
 	vfloat4 color0,
@@ -699,7 +699,7 @@ static bool try_quantize_rgba_delta(
  * @param[out] color1_out    The output quantized color1 endpoint.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_rgba_delta_blue_contract(
 	vfloat4 color0,
@@ -1762,7 +1762,7 @@ static void quantize_hdr_luminance_large_range(
  * @param[out] output        The output endpoints, returned as packed (l0, l1) with mode bits.
  * @param      quant_level   The quantization level to use.
  *
- * @return Returns @c false on failure, @c true on success.
+ * @return @c true on success, @c false on failure.
  */
 static bool try_quantize_hdr_luminance_small_range(
 	vfloat4 color0,

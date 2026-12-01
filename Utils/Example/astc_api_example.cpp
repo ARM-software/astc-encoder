@@ -35,6 +35,14 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "ThirdParty/stb_image_write.h"
 
+/**
+ * @brief Compress and decompress an image using the codec API.
+ *
+ * @param argc   The number of arguments.
+ * @param argv   The vector of arguments.
+ *
+ * @return Zero on success, or one on error.
+ */
 int main(int argc, char **argv)
 {
 	// Parse command line

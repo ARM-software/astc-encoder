@@ -124,6 +124,8 @@ TEST(SuiteVint4, store_nbytes_count)
  * @param f   The value for lane 5.
  * @param g   The value for lane 6.
  * @param h   The value for lane 7.
+ *
+ * @return The vector containing the eight input values in lane order.
  */
 static vfloat8 vfloat8_lit(
 	float a, float b, float c, float d,
@@ -149,6 +151,8 @@ static vfloat8 vfloat8_lit(
  * @param f   The value for lane 5.
  * @param g   The value for lane 6.
  * @param h   The value for lane 7.
+ *
+ * @return The vector containing the eight input values in lane order.
  */
 static vint8 vint8_lit(
 	int a, int b, int c, int d,
@@ -416,6 +420,8 @@ TEST(SuiteVfloat, group_reductions)
  * @param n   The value for lane 13.
  * @param o   The value for lane 14.
  * @param p   The value for lane 15.
+ *
+ * @return The vector containing the sixteen input values in lane order.
  */
 static vfloat16 vfloat16_lit(
 	float a, float b, float c, float d,
@@ -451,6 +457,8 @@ static vfloat16 vfloat16_lit(
  * @param n   The value for lane 13.
  * @param o   The value for lane 14.
  * @param p   The value for lane 15.
+ *
+ * @return The vector containing the sixteen input values in lane order.
  */
 static vint16 vint16_lit(
 	int a, int b, int c, int d,
@@ -467,12 +475,26 @@ static vint16 vint16_lit(
 
 #endif
 
+/**
+ * @brief Round a value down to a multiple of the SIMD width.
+ *
+ * @param x   The input value.
+ *
+ * @return The nearest SIMD-width multiple rounding down.
+ */
 static unsigned int round_down(unsigned int x)
 {
 	unsigned int remainder = x % ASTCENC_SIMD_WIDTH;
 	return x - remainder;
 }
 
+/**
+ * @brief Round a value up to a multiple of the SIMD width.
+ *
+ * @param x   The input value.
+ *
+ * @return The nearest SIMD-width multiple rounding up.
+ */
 static unsigned int round_up(unsigned int x)
 {
 	unsigned int remainder = x % ASTCENC_SIMD_WIDTH;

@@ -431,7 +431,7 @@ static bool parse_float(
  * @param target   The string to test.
  * @param suffix   The suffix to match.
  *
- * @return \c true if ends with suffix \c false otherwise.
+ * @return @c true if the string ends with the suffix, @c false otherwise.
  */
 static bool ends_with(
 	const std::string& target,
@@ -508,7 +508,7 @@ static void decompression_workload_runner(
  *
  * @param      basename   The base pattern; must contain a file extension.
  * @param      index      The slice index.
- * @param[out] error      Set to false on success, true on error (no extension found).
+ * @param[out] error      Set to @c false on success, @c true on error (no extension found).
  *
  * @return The slice file name.
  */

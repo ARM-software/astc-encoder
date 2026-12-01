@@ -214,7 +214,7 @@ static float mpsnr_sumdiff(
  * @param      y           The row index.
  * @param      width       The comparison width.
  * @param      radius      The filter radius.
- * @param      is_hdr      True to apply the mPSNR tone map.
+ * @param      is_hdr      @c true to apply the mPSNR tone map.
  * @param      fstop       The exposure fstop for HDR tone mapping.
  * @param[out] row         The padded output row, centered around zero.
  */
@@ -336,7 +336,7 @@ static void load_ssim_row(
  * @param img1        The original image.
  * @param img2        The compressed image.
  * @param component   The color component index, in RGBA order.
- * @param is_hdr      True to apply the mPSNR tone map before computing SSIM.
+ * @param is_hdr      @c true to apply the mPSNR tone map before computing SSIM.
  * @param fstop       The exposure fstop for HDR tone mapping, in range [-12, 12].
  *
  * @return The mean SSIM, where 1 indicates identical images.
@@ -509,7 +509,7 @@ static float compute_ssim(
  * @param img1             The original image.
  * @param img2             The compressed image.
  * @param component_mask   The mask of input color components.
- * @param is_hdr           True to average tone-mapped RGB scores over HDR exposures.
+ * @param is_hdr           @c true to average tone-mapped RGB scores over HDR exposures.
  * @param fstop_lo         The low exposure fstop (HDR only).
  * @param fstop_hi         The high exposure fstop (HDR only).
  *
