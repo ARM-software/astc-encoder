@@ -235,7 +235,7 @@ struct physical_block
 	 *
 	 * @param[in] other   The other block.
 	 *
-	 * @return True if the block bits are identical.
+	 * @return @c true if the block bits are identical.
 	 */
 	bool operator ==(const physical_block& other) const
 	{
@@ -247,7 +247,7 @@ struct physical_block
 	 *
 	 * @param[in] other   The other block.
 	 *
-	 * @return True if the block bits differ.
+	 * @return @c true if the block bits differ.
 	 */
 	bool operator !=(const physical_block& other) const
 	{
@@ -1103,7 +1103,7 @@ struct candidate_list
 	 *
 	 * @param[in] cost_lower_bound   The lower bound on the candidate cost.
 	 *
-	 * @return True if the candidate cannot improve the list.
+	 * @return @c true if the candidate cannot improve the list.
 	 */
 	bool quick_reject(float cost_lower_bound) const
 	{
@@ -1248,7 +1248,7 @@ struct compact_simple_endpoints
 	 *
 	 * @param[in] x   The other endpoint encoding.
 	 *
-	 * @return True if the block modes and endpoint encodings are identical.
+	 * @return @c true if the block modes and endpoint encodings are identical.
 	 */
 	bool operator ==(const compact_simple_endpoints& x) const
 	{
@@ -1466,7 +1466,7 @@ struct endpoint_subst_mtf
  * @param[in] bytes   The encoded block.
  * @param[in] bsd     The block size descriptor.
  *
- * @return True if the block has one weight plane and one partition.
+ * @return @c true if the block has one weight plane and one partition.
  */
 static bool is_simple_block(
 	const uint8_t* bytes,

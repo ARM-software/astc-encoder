@@ -99,13 +99,13 @@ private:
 	/** @brief Lock used for critical section and condition synchronization. */
 	std::mutex m_lock;
 
-	/** @brief True if the current operation is cancelled. */
+	/** @brief @c true if the current operation is cancelled. */
 	bool m_is_cancelled;
 
-	/** @brief True if the stage init() step has been executed. */
+	/** @brief @c true if the stage init() step has been executed. */
 	bool m_init_done;
 
-	/** @brief True if the stage term() step has been executed. */
+	/** @brief @c true if the stage term() step has been executed. */
 	bool m_term_done;
 
 	/** @brief The first error reported for the current stage. */

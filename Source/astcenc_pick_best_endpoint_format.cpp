@@ -86,7 +86,7 @@ struct endpoint_format_choice
  * assumes storing RGB + lumashift (HDR only). Luminance error assumes storing RGB channels as a
  * single value.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param      pi                The partition info data.
  * @param      partition_index   The partition index to compute the error for.

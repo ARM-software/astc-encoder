@@ -44,6 +44,14 @@ typedef enum
 } roundmode;
 
 
+/**
+ * @brief Shift an unsigned integer right with rounding.
+ *
+ * @param inp     The integer to shift.
+ * @param shamt   The number of bits to shift.
+ *
+ * @return The shifted integer rounded to nearest, with ties to even.
+ */
 static uint32_t rtne_shift32(uint32_t inp, uint32_t shamt)
 {
 	uint32_t vl1 = UINT32_C(1) << shamt;
@@ -55,6 +63,14 @@ static uint32_t rtne_shift32(uint32_t inp, uint32_t shamt)
 	return inp2;
 }
 
+/**
+ * @brief Shift an unsigned integer right with rounding.
+ *
+ * @param inp     The integer to shift.
+ * @param shamt   The number of bits to shift.
+ *
+ * @return The shifted integer rounded to nearest, with ties away from zero.
+ */
 static uint32_t rtna_shift32(uint32_t inp, uint32_t shamt)
 {
 	uint32_t vl1 = (UINT32_C(1) << shamt) >> 1;
@@ -63,6 +79,14 @@ static uint32_t rtna_shift32(uint32_t inp, uint32_t shamt)
 	return inp;
 }
 
+/**
+ * @brief Shift an unsigned integer right with rounding.
+ *
+ * @param inp     The integer to shift.
+ * @param shamt   The number of bits to shift.
+ *
+ * @return The shifted integer rounded toward positive infinity.
+ */
 static uint32_t rtup_shift32(uint32_t inp, uint32_t shamt)
 {
 	uint32_t vl1 = UINT32_C(1) << shamt;
@@ -72,7 +96,13 @@ static uint32_t rtup_shift32(uint32_t inp, uint32_t shamt)
 	return inp;
 }
 
-/* convert from FP16 to FP32. */
+/**
+ * @brief Convert a half-precision bit pattern to single precision.
+ *
+ * @param inp   The half-precision bit pattern.
+ *
+ * @return The converted single-precision bit pattern.
+ */
 static sf32 sf16_to_sf32(sf16 inp)
 {
 	uint32_t inpx = inp;
@@ -128,7 +158,16 @@ static sf32 sf16_to_sf32(sf16 inp)
 	return (mskval >> 8) + ((0x85 - leadingzeroes) << 23) + sign;
 }
 
-/* Conversion routine that converts from FP32 to FP16. It supports denormals and all rounding modes. If a NaN is given as input, it is quietened. */
+/**
+ * @brief Convert a single-precision bit pattern to half precision.
+ *
+ * Denormals are supported, and NaNs are quieted.
+ *
+ * @param inp     The single-precision bit pattern.
+ * @param rmode   The rounding mode.
+ *
+ * @return The converted half-precision bit pattern.
+ */
 static sf16 sf32_to_sf16(sf32 inp, roundmode rmode)
 {
 	/* for each possible sign/exponent combination, store a case index. This gives a 512-byte table */

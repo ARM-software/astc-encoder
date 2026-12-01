@@ -54,12 +54,22 @@
  * @param x_idx   The pixel X coordinate.
  * @param chans   The number of components per pixel.
  * @param p_idx   The component index within the pixel.
+ *
+ * @return The linear array index of the specified pixel channel.
  */
 int pix(int x_pix, int y_idx, int x_idx, int chans, int p_idx)
 {
 	return ((y_idx * x_pix) + x_idx) * chans + p_idx;
 }
 
+/**
+ * @brief Extract test regions from an HDR image.
+ *
+ * @param argc   The number of arguments.
+ * @param argv   The vector of arguments.
+ *
+ * @return Zero on success, or one on error.
+ */
 int main(int argc, char **argv)
 {
 

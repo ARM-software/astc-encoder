@@ -32,6 +32,14 @@
 #define MODE_ENCODE 0
 #define MODE_DECODE 1
 
+/**
+ * @brief Encode or decode an RGBM image.
+ *
+ * @param argc   The number of arguments.
+ * @param argv   The vector of arguments.
+ *
+ * @return Zero on success, or one on error.
+ */
 int main(int argc, char **argv)
 {
 	// Parse command line

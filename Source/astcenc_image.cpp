@@ -44,6 +44,8 @@ using pixel_converter = vfloat4(*)(vfloat4, vmask4);
  *
  * @param data          The data pointer.
  * @param base_offset   The index offset to the start of the pixel.
+ *
+ * @return The RGBA texel with channels normalized to [0, 1].
  */
 static vfloat4 load_texel_u8(
 	const void* data,
@@ -58,6 +60,8 @@ static vfloat4 load_texel_u8(
  *
  * @param data          The data pointer.
  * @param base_offset   The index offset to the start of the pixel.
+ *
+ * @return The RGBA texel converted to 32-bit floating point.
  */
 static vfloat4 load_texel_f16(
 	const void* data,
@@ -76,6 +80,8 @@ static vfloat4 load_texel_f16(
  *
  * @param data          The data pointer.
  * @param base_offset   The index offset to the start of the pixel.
+ *
+ * @return The loaded RGBA texel.
  */
 static vfloat4 load_texel_f32(
 	const void* data,
@@ -90,6 +96,8 @@ static vfloat4 load_texel_f32(
  *
  * @param data   The source RGBA vector to swizzle.
  * @param swz    The swizzle to use.
+ *
+ * @return The original RGBA texel.
  */
 static vfloat4 swz_texel_skip(
 	vfloat4 data,
@@ -104,6 +112,8 @@ static vfloat4 swz_texel_skip(
  *
  * @param data   The source RGBA vector to swizzle.
  * @param swz    The swizzle to use.
+ *
+ * @return The swizzled RGBA texel.
  */
 static vfloat4 swz_texel(
 	vfloat4 data,
@@ -125,6 +135,8 @@ static vfloat4 swz_texel(
  *
  * @param data       The RGBA data to encode.
  * @param lns_mask   The mask for the HDR channels that need LNS encoding.
+ *
+ * @return The RGBA channels scaled and clamped to [0, 65535].
  */
 static vfloat4 encode_texel_unorm(
 	vfloat4 data,
@@ -146,6 +158,8 @@ static vfloat4 encode_texel_unorm(
  *
  * @param data       The RGBA data to encode.
  * @param lns_mask   The mask for the HDR channels that need LNS encoding.
+ *
+ * @return The RGBA channels encoded as LNS or scaled UNORM according to @c lns_mask.
  */
 static vfloat4 encode_texel_lns(
 	vfloat4 data,

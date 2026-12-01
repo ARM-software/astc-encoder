@@ -49,6 +49,8 @@ static constexpr uint16_t max_u16 = std::numeric_limits<uint16_t>::max();
  * @brief Reverse the bytes in a uint32_t value.
  *
  * @param val   The value whose bytes are to be reversed.
+ *
+ * @return The input value with its four bytes in reverse order.
  */
 static uint32_t reverse_bytes_u32(
 	uint32_t val
@@ -888,6 +890,13 @@ static const std::array<format_entry, 48> ASTC_FORMATS =
 	{ 6,  6,  6,  true, GL_COMPRESSED_SRGB8_ALPHA8_ASTC_6x6x6_OES}
 }};
 
+/**
+ * @brief Look up an ASTC format by its OpenGL enum.
+ *
+ * @param format   The OpenGL enum value.
+ *
+ * @return The matching format entry, or @c nullptr if no entry matches.
+ */
 static const format_entry* get_format(
 	unsigned int format
 ) {
@@ -901,6 +910,16 @@ static const format_entry* get_format(
 	return nullptr;
 }
 
+/**
+ * @brief Look up the OpenGL enum for an ASTC format.
+ *
+ * @param x         The block width.
+ * @param y         The block height.
+ * @param z         The block depth.
+ * @param is_srgb   @c true for an sRGB format.
+ *
+ * @return The matching OpenGL enum, or zero if no entry matches.
+ */
 static unsigned int get_format(
 	unsigned int x,
 	unsigned int y,
@@ -2635,6 +2654,16 @@ struct astc_header
 
 static const uint32_t ASTC_MAGIC_ID = 0x5CA1AB13;
 
+/**
+ * @brief Decode a 32-bit little-endian value.
+ *
+ * @param a   The byte at offset 0.
+ * @param b   The byte at offset 1.
+ * @param c   The byte at offset 2.
+ * @param d   The byte at offset 3.
+ *
+ * @return The unsigned integer represented by the four bytes.
+ */
 static unsigned int unpack_bytes(
 	uint8_t a,
 	uint8_t b,

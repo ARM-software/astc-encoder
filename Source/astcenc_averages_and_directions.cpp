@@ -1365,7 +1365,7 @@ void compute_partition_errors_luminance_batch(
  *
  * Instantiated for weighted and unweighted entry points to resolve channel-weight branches.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param      candidates           The ASTCENC_SIMD_BATCH_WIDTH partition candidates.
  * @param      blk                  The source image block.
@@ -1605,7 +1605,7 @@ void compute_partition_errors_luminance_alpha_batch_unweighted(
  *
  * Instantiated for weighted and unweighted entry points to resolve channel-weight branches.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param      candidates           The ASTCENC_SIMD_BATCH_WIDTH partition candidates.
  * @param      blk                  The source image block.
@@ -1893,7 +1893,7 @@ void compute_partition_errors_rgb_batch_unweighted(
  *
  * Instantiated for weighted and unweighted entry points to resolve channel-weight branches.
  *
- * @tparam is_weighted   True to apply channel weights; false requires unit weights.
+ * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
  *
  * @param      candidates           The ASTCENC_SIMD_BATCH_WIDTH partition candidates.
  * @param      blk                  The source image block.

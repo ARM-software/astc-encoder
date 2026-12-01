@@ -61,7 +61,7 @@ static void merge_endpoints(
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block with initialized SIMD weight padding.
  *
- * @return True if any weight was adjusted.
+ * @return @c true if any weight was adjusted.
  */
 static bool realign_weights_undecimated_1partition(
 	astcenc_profile decode_mode,
@@ -186,7 +186,7 @@ static bool realign_weights_undecimated_1partition(
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block whose weights are refined.
  *
- * @return True if any weight was adjusted.
+ * @return @c true if any weight was adjusted.
  */
 static bool realign_weights_undecimated_multipartition(
 	astcenc_profile decode_mode,
@@ -331,7 +331,7 @@ static void infill_weights_decimated(
  * @param         blk           The image block color data to compress.
  * @param[in,out] scb           The symbolic block whose weights are refined.
  *
- * @return True if any weight was adjusted.
+ * @return @c true if any weight was adjusted.
  */
 static bool realign_weights_decimated(
 	astcenc_profile decode_mode,
@@ -535,13 +535,15 @@ static bool realign_weights_decimated(
  * @param      config                    The compressor configuration.
  * @param      bsd                       The block size information.
  * @param      blk                       The image block color data to compress.
- * @param      only_always               True if we only use "always" percentile block modes.
+ * @param      only_always               @c true if we only use "always" percentile block modes.
  * @param      tune_errorval_threshold   The error value threshold.
  * @param      partition_count           The partition count.
  * @param      partition_index           The partition index if @c partition_count is 2-4.
  * @param[out] scb                       The symbolic compressed block output.
  * @param[out] tmpbuf                    Preallocated scratch buffers for the compressor.
  * @param      quant_limit               The maximum allowed weight quantization method.
+ *
+ * @return The lowest error found for the selected partitioning and weight plane count.
  */
 static float compress_symbolic_block_for_partition_1plane(
 	const astcenc_config& config,
@@ -936,6 +938,8 @@ static float compress_symbolic_block_for_partition_1plane(
  * @param[out] scb                       The symbolic compressed block output.
  * @param[out] tmpbuf                    Preallocated scratch buffers for the compressor.
  * @param      quant_limit               The maximum allowed weight quantization method.
+ *
+ * @return The lowest error found for the selected partitioning and weight plane count.
  */
 static float compress_symbolic_block_for_partition_2planes(
 	const astcenc_config& config,

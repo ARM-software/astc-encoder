@@ -496,6 +496,8 @@ void rand_init(uint64_t state[2]);
  * http://vigna.di.unimi.it/xorshift/xoroshiro128plus.c
  *
  * @param[in,out] state   The state structure to use/update.
+ *
+ * @return The next pseudo-random 64-bit unsigned value.
  */
 uint64_t rand(uint64_t state[2]);
 
@@ -505,8 +507,22 @@ uint64_t rand(uint64_t state[2]);
   Softfloat library with fp32 and fp16 conversion functionality.
 ============================================================================ */
 #if (ASTCENC_F16C == 0) && (ASTCENC_NEON == 0)
-	/* narrowing float->float conversions */
+	/**
+	 * @brief Convert a float to a half-precision bit pattern.
+	 *
+	 * @param val   The value to convert.
+	 *
+	 * @return The half-precision bit pattern rounded to nearest, with ties to even.
+	 */
 	uint16_t float_to_sf16(float val);
+
+	/**
+	 * @brief Convert a half-precision bit pattern to a float.
+	 *
+	 * @param val   The half-precision bit pattern.
+	 *
+	 * @return The converted single-precision value.
+	 */
 	float sf16_to_float(uint16_t val);
 #endif
 

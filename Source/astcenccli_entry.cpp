@@ -366,7 +366,7 @@ static bool cpu_supports_avx512vnni()
 /**
  * @brief Run-time detection of the BMI1 and BMI2 extensions.
  *
- * @return True if both extensions are supported, false otherwise.
+ * @return @c true if both extensions are supported, @c false otherwise.
  */
 static bool cpu_supports_bmi()
 {
@@ -581,6 +581,14 @@ static bool validate_cpu_isa()
 
 #endif
 
+/**
+ * @brief Validate CPU support and run the command line tool.
+ *
+ * @param argc   The number of arguments.
+ * @param argv   The vector of arguments.
+ *
+ * @return 0 on success, 1 on error, or 2 if the output contains decode error colors.
+ */
 int main(
 	int argc,
 	char **argv

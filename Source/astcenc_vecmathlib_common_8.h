@@ -54,6 +54,8 @@ ASTCENC_SIMD_INLINE vint8& operator+=(vint8& a, const vint8& b)
  * @brief Generate a vint8 from a size_t.
  *
  * @param a   The scalar size to replicate across all lanes.
+ *
+ * @return The input value converted to an integer and replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vint8 vint8_from_size(size_t a)
 {
@@ -130,6 +132,8 @@ ASTCENC_SIMD_INLINE vfloat8 operator/(float a, vfloat8 b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The minimum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 min(vfloat8 a, float b)
 {
@@ -141,6 +145,8 @@ ASTCENC_SIMD_INLINE vfloat8 min(vfloat8 a, float b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The maximum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 max(vfloat8 a, float b)
 {
@@ -156,6 +162,8 @@ ASTCENC_SIMD_INLINE vfloat8 max(vfloat8 a, float b)
  * @param minv   The inclusive lower bound.
  * @param maxv   The inclusive upper bound.
  * @param a      The values to clamp.
+ *
+ * @return The vector with each lane clamped to the specified bounds.
  */
 ASTCENC_SIMD_INLINE vfloat8 clamp(float minv, float maxv, vfloat8 a)
 {
@@ -169,6 +177,8 @@ ASTCENC_SIMD_INLINE vfloat8 clamp(float minv, float maxv, vfloat8 a)
  * If @c a is NaN then zero will be returned for that lane.
  *
  * @param a   The values to clamp.
+ *
+ * @return The vector with each lane clamped to [0, 1].
  */
 ASTCENC_SIMD_INLINE vfloat8 clampzo(vfloat8 a)
 {
@@ -209,6 +219,8 @@ ASTCENC_SIMD_INLINE void haccumulate(vfloat4& accum, vfloat8 a, vmask8 m)
  * @brief Return integers rounded to nearest for nonnegative float values.
  *
  * @param a   The nonnegative floating-point values to convert.
+ *
+ * @return The integer values rounded to nearest for each nonnegative input lane.
  */
 ASTCENC_SIMD_INLINE vint8 float_to_int_rtn(vfloat8 a)
 {
@@ -231,6 +243,8 @@ ASTCENC_SIMD_INLINE vint8 float_to_int_rtn(vfloat8 a)
  * @param g   The green channel values.
  * @param b   The blue channel values.
  * @param a   The alpha channel values.
+ *
+ * @return One packed RGBA texel per lane.
  */
 ASTCENC_SIMD_INLINE vint8 interleave_rgba8(vint8 r, vint8 g, vint8 b, vint8 a)
 {

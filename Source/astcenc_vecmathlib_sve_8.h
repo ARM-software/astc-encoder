@@ -94,6 +94,8 @@ struct vfloat8
 
 	/**
 	 * @brief Factory that returns a vector of zeros.
+	 *
+	 * @return A vector with all lanes set to zero.
 	 */
 	static ASTCENC_SIMD_INLINE vfloat8 zero()
 	{
@@ -104,6 +106,8 @@ struct vfloat8
 	 * @brief Factory that returns a replicated scalar loaded from memory.
 	 *
 	 * @param p   The address of the scalar to replicate.
+	 *
+	 * @return The loaded scalar replicated across all lanes.
 	 */
 	static ASTCENC_SIMD_INLINE vfloat8 load1(const float* p)
 	{
@@ -114,6 +118,8 @@ struct vfloat8
 	 * @brief Factory that returns a vector loaded from 32B aligned memory.
 	 *
 	 * @param p   The aligned source address.
+	 *
+	 * @return The vector loaded from the aligned source address.
 	 */
 	static ASTCENC_SIMD_INLINE vfloat8 loada(const float* p)
 	{
@@ -188,6 +194,8 @@ struct vint8
 
 	/**
 	 * @brief Factory that returns a vector of zeros.
+	 *
+	 * @return A vector with all lanes set to zero.
 	 */
 	static ASTCENC_SIMD_INLINE vint8 zero()
 	{
@@ -198,6 +206,8 @@ struct vint8
 	 * @brief Factory that returns a replicated scalar loaded from memory.
 	 *
 	 * @param p   The address of the scalar to replicate.
+	 *
+	 * @return The loaded scalar replicated across all lanes.
 	 */
 	static ASTCENC_SIMD_INLINE vint8 load1(const int* p)
 	{
@@ -208,6 +218,8 @@ struct vint8
 	 * @brief Factory that returns a vector loaded from unaligned memory.
 	 *
 	 * @param p   The source bytes.
+	 *
+	 * @return The vector loaded from the unaligned source address.
 	 */
 	static ASTCENC_SIMD_INLINE vint8 load(const uint8_t* p)
 	{
@@ -219,6 +231,8 @@ struct vint8
 	 * @brief Factory that returns a vector loaded from 32B aligned memory.
 	 *
 	 * @param p   The aligned source address.
+	 *
+	 * @return The vector loaded from the aligned source address.
 	 */
 	static ASTCENC_SIMD_INLINE vint8 loada(const int* p)
 	{
@@ -227,6 +241,8 @@ struct vint8
 
 	/**
 	 * @brief Factory that returns a vector containing the lane IDs.
+	 *
+	 * @return A vector with each lane set to its index.
 	 */
 	static ASTCENC_SIMD_INLINE vint8 lane_id()
 	{
@@ -437,6 +453,8 @@ ASTCENC_SIMD_INLINE vmask8 operator~(vmask8 a)
  * bit0 = lane 0
  *
  * @param a   The input mask.
+ *
+ * @return A bit mask with bit i set if lane i is enabled.
  */
 ASTCENC_SIMD_INLINE unsigned int mask(vmask8 a)
 {
@@ -447,9 +465,11 @@ ASTCENC_SIMD_INLINE unsigned int mask(vmask8 a)
 }
 
 /**
- * @brief True if any lanes are enabled, false otherwise.
+ * @brief Check whether the mask enables at least one lane.
  *
  * @param a   The input mask.
+ *
+ * @return @c true if any lane is enabled, @c false otherwise.
  */
 ASTCENC_SIMD_INLINE bool any(vmask8 a)
 {
@@ -457,9 +477,11 @@ ASTCENC_SIMD_INLINE bool any(vmask8 a)
 }
 
 /**
- * @brief True if all lanes are enabled, false otherwise.
+ * @brief Check whether the mask enables every lane.
  *
  * @param a   The input mask.
+ *
+ * @return @c true if all lanes are enabled, @c false otherwise.
  */
 ASTCENC_SIMD_INLINE bool all(vmask8 a)
 {
@@ -595,6 +617,8 @@ ASTCENC_SIMD_INLINE vmask8 operator>(vint8 a, vint8 b)
  * @tparam s   The shift distance, in bits.
  *
  * @param  a   The values to shift.
+ *
+ * @return The vector with each lane shifted left by @c s bits.
  */
 template <int s> ASTCENC_SIMD_INLINE vint8 lsl(vint8 a)
 {
@@ -607,6 +631,8 @@ template <int s> ASTCENC_SIMD_INLINE vint8 lsl(vint8 a)
  * @tparam s   The shift distance, in bits.
  *
  * @param  a   The values to shift.
+ *
+ * @return The vector with each lane shifted right by @c s bits, filling with zeros.
  */
 template <int s> ASTCENC_SIMD_INLINE vint8 lsr(vint8 a)
 {
@@ -621,6 +647,8 @@ template <int s> ASTCENC_SIMD_INLINE vint8 lsr(vint8 a)
  * @tparam s   The shift distance, in bits.
  *
  * @param  a   The values to shift.
+ *
+ * @return The vector with each lane shifted right by @c s bits, preserving the sign.
  */
 template <int s> ASTCENC_SIMD_INLINE vint8 asr(vint8 a)
 {
@@ -632,6 +660,8 @@ template <int s> ASTCENC_SIMD_INLINE vint8 asr(vint8 a)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The minimum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vint8 min(vint8 a, vint8 b)
 {
@@ -643,6 +673,8 @@ ASTCENC_SIMD_INLINE vint8 min(vint8 a, vint8 b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The maximum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vint8 max(vint8 a, vint8 b)
 {
@@ -653,6 +685,8 @@ ASTCENC_SIMD_INLINE vint8 max(vint8 a, vint8 b)
  * @brief Return the horizontal minimum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum lane value replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vint8 hmin(vint8 a)
 {
@@ -663,6 +697,8 @@ ASTCENC_SIMD_INLINE vint8 hmin(vint8 a)
  * @brief Return the horizontal minimum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum lane value.
  */
 ASTCENC_SIMD_INLINE int hmin_s(vint8 a)
 {
@@ -673,6 +709,8 @@ ASTCENC_SIMD_INLINE int hmin_s(vint8 a)
  * @brief Return the horizontal maximum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The maximum lane value replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vint8 hmax(vint8 a)
 {
@@ -683,6 +721,8 @@ ASTCENC_SIMD_INLINE vint8 hmax(vint8 a)
  * @brief Return the horizontal maximum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The maximum lane value.
  */
 ASTCENC_SIMD_INLINE int hmax_s(vint8 a)
 {
@@ -738,9 +778,11 @@ ASTCENC_SIMD_INLINE void pack_and_store_low_bytes(vint8 v, uint8_t* p)
 /**
  * @brief Return lanes from @c b if @c cond is set, else @c a.
  *
- * @param a      The vector selected where @c cond is false.
- * @param b      The vector selected where @c cond is true.
+ * @param a      The vector selected where @c cond is @c false.
+ * @param b      The vector selected where @c cond is @c true.
  * @param cond   The selection mask.
+ *
+ * @return A vector with lanes selected from @c b where @c cond is set, and from @c a elsewhere.
  */
 ASTCENC_SIMD_INLINE vint8 select(vint8 a, vint8 b, vmask8 cond)
 {
@@ -845,7 +887,7 @@ ASTCENC_SIMD_INLINE vfloat8 operator/(float a, vfloat8 b)
 /**
  * @brief Overload: vector by vector equality.
  *
- * Returns vector of false mask values if a or b is NaN.
+ * Returns vector of @c false mask values if a or b is NaN.
  *
  * @param a   The left operand.
  * @param b   The right operand.
@@ -858,7 +900,7 @@ ASTCENC_SIMD_INLINE vmask8 operator==(vfloat8 a, vfloat8 b)
 /**
  * @brief Overload: vector by vector inequality.
  *
- * Returns vector of true mask values if a or b is NaN.
+ * Returns vector of @c true mask values if a or b is NaN.
  *
  * @param a   The left operand.
  * @param b   The right operand.
@@ -919,6 +961,8 @@ ASTCENC_SIMD_INLINE vmask8 operator>=(vfloat8 a, vfloat8 b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The minimum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 min(vfloat8 a, vfloat8 b)
 {
@@ -932,6 +976,8 @@ ASTCENC_SIMD_INLINE vfloat8 min(vfloat8 a, vfloat8 b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The maximum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 max(vfloat8 a, vfloat8 b)
 {
@@ -942,6 +988,8 @@ ASTCENC_SIMD_INLINE vfloat8 max(vfloat8 a, vfloat8 b)
  * @brief Return the absolute value of the float vector.
  *
  * @param a   The values whose absolute values are required.
+ *
+ * @return The absolute value of each lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 abs(vfloat8 a)
 {
@@ -952,6 +1000,8 @@ ASTCENC_SIMD_INLINE vfloat8 abs(vfloat8 a)
  * @brief Return a float rounded to the nearest integer value.
  *
  * @param a   The values to round.
+ *
+ * @return The vector with each lane rounded to the nearest integer.
  */
 ASTCENC_SIMD_INLINE vfloat8 round(vfloat8 a)
 {
@@ -962,6 +1012,8 @@ ASTCENC_SIMD_INLINE vfloat8 round(vfloat8 a)
  * @brief Return the horizontal minimum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum lane value replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vfloat8 hmin(vfloat8 a)
 {
@@ -972,6 +1024,8 @@ ASTCENC_SIMD_INLINE vfloat8 hmin(vfloat8 a)
  * @brief Return the horizontal minimum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum lane value.
  */
 ASTCENC_SIMD_INLINE float hmin_s(vfloat8 a)
 {
@@ -982,6 +1036,8 @@ ASTCENC_SIMD_INLINE float hmin_s(vfloat8 a)
  * @brief Return the horizontal maximum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The maximum lane value replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vfloat8 hmax(vfloat8 a)
 {
@@ -992,6 +1048,8 @@ ASTCENC_SIMD_INLINE vfloat8 hmax(vfloat8 a)
  * @brief Return the horizontal maximum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The maximum lane value.
  */
 ASTCENC_SIMD_INLINE float hmax_s(vfloat8 a)
 {
@@ -1002,6 +1060,8 @@ ASTCENC_SIMD_INLINE float hmax_s(vfloat8 a)
  * @brief Return the horizontal sum of a vector as a scalar.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The sum of all vector lanes.
  */
 ASTCENC_SIMD_INLINE float hadd_s(vfloat8 a)
 {
@@ -1015,6 +1075,8 @@ ASTCENC_SIMD_INLINE float hadd_s(vfloat8 a)
  * @brief Return the sqrt of the lanes in the vector.
  *
  * @param a   The values whose square roots are required.
+ *
+ * @return The square root of each lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 sqrt(vfloat8 a)
 {
@@ -1024,9 +1086,11 @@ ASTCENC_SIMD_INLINE vfloat8 sqrt(vfloat8 a)
 /**
  * @brief Return lanes from @c b if @c cond is set, else @c a.
  *
- * @param a      The vector selected where @c cond is false.
- * @param b      The vector selected where @c cond is true.
+ * @param a      The vector selected where @c cond is @c false.
+ * @param b      The vector selected where @c cond is @c true.
  * @param cond   The selection mask.
+ *
+ * @return A vector with lanes selected from @c b where @c cond is set, and from @c a elsewhere.
  */
 ASTCENC_SIMD_INLINE vfloat8 select(vfloat8 a, vfloat8 b, vmask8 cond)
 {
@@ -1082,6 +1146,8 @@ ASTCENC_SIMD_INLINE vint8 gatheri(const int32_t* base, vint8 indices)
  *
  * @param base      The source float table.
  * @param indices   The table index for each lane.
+ *
+ * @return The selected table entries.
  */
 ASTCENC_SIMD_INLINE vfloat8 gatherf(const float* base, vint8 indices)
 {
@@ -1093,6 +1159,8 @@ ASTCENC_SIMD_INLINE vfloat8 gatherf(const float* base, vint8 indices)
  *
  * @param base      The source float table.
  * @param indices   The byte-sized table indices, one per lane.
+ *
+ * @return The selected table entries.
  */
 template<>
 ASTCENC_SIMD_INLINE vfloat8 gatherf_byte_inds<vfloat8>(const float* base, const uint8_t* indices)
@@ -1127,6 +1195,8 @@ ASTCENC_SIMD_INLINE void storea(vfloat8 a, float* p)
  * @brief Return an integer value for a float vector, using truncation.
  *
  * @param a   The floating-point values to convert.
+ *
+ * @return The integer values obtained by truncating each lane toward zero.
  */
 ASTCENC_SIMD_INLINE vint8 float_to_int(vfloat8 a)
 {
@@ -1140,6 +1210,8 @@ ASTCENC_SIMD_INLINE vint8 float_to_int(vfloat8 a)
  * @brief Return integers rounded to nearest for nonnegative float values.
  *
  * @param a   The nonnegative floating-point values to convert.
+ *
+ * @return The integer values rounded to nearest for each nonnegative input lane.
  */
 ASTCENC_SIMD_INLINE vint8 float_to_int_rtn(vfloat8 a)
 {
@@ -1151,6 +1223,8 @@ ASTCENC_SIMD_INLINE vint8 float_to_int_rtn(vfloat8 a)
  * @brief Return a float value for an integer vector.
  *
  * @param a   The integer values to convert.
+ *
+ * @return The floating-point representation of each integer lane.
  */
 ASTCENC_SIMD_INLINE vfloat8 int_to_float(vint8 a)
 {
@@ -1165,6 +1239,8 @@ ASTCENC_SIMD_INLINE vfloat8 int_to_float(vint8 a)
  * convert them back again. This is the first half of that flip.
  *
  * @param a   The floating-point vector to reinterpret.
+ *
+ * @return The original lane bit patterns interpreted as integers.
  */
 ASTCENC_SIMD_INLINE vint8 float_as_int(vfloat8 a)
 {
@@ -1179,6 +1255,8 @@ ASTCENC_SIMD_INLINE vint8 float_as_int(vfloat8 a)
  * convert them back again. This is the second half of that flip.
  *
  * @param a   The integer vector to reinterpret.
+ *
+ * @return The original lane bit patterns interpreted as floats.
  */
 ASTCENC_SIMD_INLINE vfloat8 int_as_float(vint8 a)
 {
@@ -1253,6 +1331,8 @@ ASTCENC_SIMD_INLINE void vtable_prepare(
  *
  * @param tbl   The prepared lookup table.
  * @param idx   The table index for each lane.
+ *
+ * @return The zero-extended table byte for each lane.
  */
 ASTCENC_SIMD_INLINE vint8 vtable_lookup_32bit(
 	const vtable8_16x8& tbl,
@@ -1271,6 +1351,8 @@ ASTCENC_SIMD_INLINE vint8 vtable_lookup_32bit(
  *
  * @param tbl   The prepared lookup table.
  * @param idx   The table index for each lane.
+ *
+ * @return The zero-extended table byte for each lane.
  */
 ASTCENC_SIMD_INLINE vint8 vtable_lookup_32bit(
 	const vtable8_32x8& tbl,

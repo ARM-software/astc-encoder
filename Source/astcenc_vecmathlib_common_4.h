@@ -41,9 +41,11 @@
 #if !defined(ASTCENC_USE_NATIVE_VMASK_ANY_ALL)
 
 /**
- * @brief True if any lanes are enabled, false otherwise.
+ * @brief Check whether the mask enables at least one lane.
  *
  * @param a   The input mask.
+ *
+ * @return @c true if any lane is enabled, @c false otherwise.
  */
 ASTCENC_SIMD_INLINE bool any(vmask4 a)
 {
@@ -51,9 +53,11 @@ ASTCENC_SIMD_INLINE bool any(vmask4 a)
 }
 
 /**
- * @brief True if all lanes are enabled, false otherwise.
+ * @brief Check whether the mask enables every lane.
  *
  * @param a   The input mask.
+ *
+ * @return @c true if all lanes are enabled, @c false otherwise.
  */
 ASTCENC_SIMD_INLINE bool all(vmask4 a)
 {
@@ -162,7 +166,7 @@ ASTCENC_SIMD_INLINE vint4 prepare_unorm8_rounding(vmask4 is_unorm8)
 /**
  * @brief Prepare a control vector for optional UNORM8 rounding of every lane.
  *
- * @param is_unorm8   True to round to UNORM8; false to preserve UNORM16 values.
+ * @param is_unorm8   @c true to round to UNORM8; @c false to preserve UNORM16 values.
  *
  * @return The rounding control, to be replicated into every quad when using wider vectors.
  */
@@ -177,6 +181,8 @@ ASTCENC_SIMD_INLINE vint4 prepare_unorm8_rounding(bool is_unorm8)
  * @param minv   The inclusive lower bound.
  * @param maxv   The inclusive upper bound.
  * @param a      The values to clamp.
+ *
+ * @return The vector with each lane clamped to the specified bounds.
  */
 ASTCENC_SIMD_INLINE vint4 clamp(int minv, int maxv, vint4 a)
 {
@@ -187,6 +193,8 @@ ASTCENC_SIMD_INLINE vint4 clamp(int minv, int maxv, vint4 a)
  * @brief Return the horizontal sum of RGB vector lanes as a scalar.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The sum of the first three lanes.
  */
 ASTCENC_SIMD_INLINE int hadd_rgb_s(vint4 a)
 {
@@ -197,6 +205,8 @@ ASTCENC_SIMD_INLINE int hadd_rgb_s(vint4 a)
  * @brief Return the horizontal minimum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum lane value.
  */
 ASTCENC_SIMD_INLINE int hmin_s(vint4 a)
 {
@@ -207,6 +217,8 @@ ASTCENC_SIMD_INLINE int hmin_s(vint4 a)
  * @brief Generate a vint4 from a size_t.
  *
  * @param a   The scalar size to replicate across all lanes.
+ *
+ * @return The input value converted to an integer and replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vint4 vint4_from_size(size_t a)
 {
@@ -218,6 +230,8 @@ ASTCENC_SIMD_INLINE vint4 vint4_from_size(size_t a)
  * @brief Return the horizontal maximum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The maximum lane value.
  */
 ASTCENC_SIMD_INLINE int hmax_s(vint4 a)
 {
@@ -313,6 +327,8 @@ ASTCENC_SIMD_INLINE vfloat4 operator/(float a, vfloat4 b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The minimum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vfloat4 min(vfloat4 a, float b)
 {
@@ -326,6 +342,8 @@ ASTCENC_SIMD_INLINE vfloat4 min(vfloat4 a, float b)
  *
  * @param a   The first operand.
  * @param b   The second operand.
+ *
+ * @return The maximum of the two inputs in each lane.
  */
 ASTCENC_SIMD_INLINE vfloat4 max(vfloat4 a, float b)
 {
@@ -341,6 +359,8 @@ ASTCENC_SIMD_INLINE vfloat4 max(vfloat4 a, float b)
  * @param minv   The inclusive lower bound.
  * @param maxv   The inclusive upper bound.
  * @param a      The values to clamp.
+ *
+ * @return The vector with each lane clamped to the specified bounds.
  */
 ASTCENC_SIMD_INLINE vfloat4 clamp(float minv, float maxv, vfloat4 a)
 {
@@ -354,6 +374,8 @@ ASTCENC_SIMD_INLINE vfloat4 clamp(float minv, float maxv, vfloat4 a)
  * If @c a is NaN then zero will be returned for that lane.
  *
  * @param a   The values to clamp.
+ *
+ * @return The vector with each lane clamped to [0, 1].
  */
 ASTCENC_SIMD_INLINE vfloat4 clampzo(vfloat4 a)
 {
@@ -364,6 +386,8 @@ ASTCENC_SIMD_INLINE vfloat4 clampzo(vfloat4 a)
  * @brief Return the horizontal minimum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum lane value.
  */
 ASTCENC_SIMD_INLINE float hmin_s(vfloat4 a)
 {
@@ -374,6 +398,8 @@ ASTCENC_SIMD_INLINE float hmin_s(vfloat4 a)
  * @brief Return the horizontal min of RGB vector lanes as a scalar.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The minimum value in the first three lanes.
  */
 ASTCENC_SIMD_INLINE float hmin_rgb_s(vfloat4 a)
 {
@@ -385,6 +411,8 @@ ASTCENC_SIMD_INLINE float hmin_rgb_s(vfloat4 a)
  * @brief Return the horizontal maximum of a vector.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The maximum lane value.
  */
 ASTCENC_SIMD_INLINE float hmax_s(vfloat4 a)
 {
@@ -422,6 +450,8 @@ ASTCENC_SIMD_INLINE void haccumulate(vfloat4& accum, vfloat4 a, vmask4 m)
  *
  * @param base      The source float table.
  * @param indices   The byte-sized table indices, one per lane.
+ *
+ * @return The selected table entries.
  */
 template<>
 ASTCENC_SIMD_INLINE vfloat4 gatherf_byte_inds<vfloat4>(const float* base, const uint8_t* indices)
@@ -444,6 +474,8 @@ ASTCENC_SIMD_INLINE vfloat4 gatherf_byte_inds<vfloat4>(const float* base, const 
  * @brief Return integers rounded to nearest for nonnegative float values.
  *
  * @param a   The nonnegative floating-point values to convert.
+ *
+ * @return The integer values rounded to nearest for each nonnegative input lane.
  */
 ASTCENC_SIMD_INLINE vint4 float_to_int_rtn(vfloat4 a)
 {
@@ -456,6 +488,8 @@ ASTCENC_SIMD_INLINE vint4 float_to_int_rtn(vfloat4 a)
  * @brief Return the horizontal sum of RGB vector lanes as a scalar.
  *
  * @param a   The vector to reduce.
+ *
+ * @return The sum of the first three lanes.
  */
 ASTCENC_SIMD_INLINE float hadd_rgb_s(vfloat4 a)
 {
@@ -469,6 +503,8 @@ ASTCENC_SIMD_INLINE float hadd_rgb_s(vfloat4 a)
  *
  * @param a   The first vector.
  * @param b   The second vector.
+ *
+ * @return The four-lane dot product.
  */
 ASTCENC_SIMD_INLINE float dot_s(vfloat4 a, vfloat4 b)
 {
@@ -481,6 +517,8 @@ ASTCENC_SIMD_INLINE float dot_s(vfloat4 a, vfloat4 b)
  *
  * @param a   The first vector.
  * @param b   The second vector.
+ *
+ * @return The four-lane dot product replicated across all lanes.
  */
 ASTCENC_SIMD_INLINE vfloat4 dot(vfloat4 a, vfloat4 b)
 {
@@ -493,6 +531,8 @@ ASTCENC_SIMD_INLINE vfloat4 dot(vfloat4 a, vfloat4 b)
  *
  * @param a   The first vector.
  * @param b   The second vector.
+ *
+ * @return The dot product of the first three lanes.
  */
 ASTCENC_SIMD_INLINE float dot3_s(vfloat4 a, vfloat4 b)
 {
@@ -505,6 +545,8 @@ ASTCENC_SIMD_INLINE float dot3_s(vfloat4 a, vfloat4 b)
  *
  * @param a   The first vector.
  * @param b   The second vector.
+ *
+ * @return The dot product replicated in the first three lanes, with zero in lane 3.
  */
 ASTCENC_SIMD_INLINE vfloat4 dot3(vfloat4 a, vfloat4 b)
 {

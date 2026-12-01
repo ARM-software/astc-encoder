@@ -63,6 +63,8 @@ typedef int pthread_attr_t;
  * @param      attribs      Unused thread attributes.
  * @param      threadfunc   The thread entry point.
  * @param      thread_arg   The payload passed to the thread entry point.
+ *
+ * @return Zero on success or one if thread creation failed.
  */
 static int pthread_create(
 	pthread_t* thread,
@@ -143,6 +145,8 @@ static void set_group_affinity(
  *
  * @param thread   The native thread handle to wait for.
  * @param value    Unused pointer; the thread return value is not stored.
+ *
+ * @return Zero after waiting for the thread and closing its handle.
  */
 static int pthread_join(
 	pthread_t thread,
@@ -251,6 +255,8 @@ struct launch_desc
  * the thread count, thread ID, and user payload.
  *
  * @param p   The thread launch helper payload.
+ *
+ * @return @c nullptr after the user function completes.
  */
 static void* launch_threads_helper(
 	void *p

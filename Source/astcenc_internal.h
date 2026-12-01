@@ -491,6 +491,8 @@ struct decimation_mode
 	 * @brief Test if this mode is active below a given 1 plane weight quant (inclusive).
 	 *
 	 * @param max_weight_quant   The max quant method to test.
+	 *
+	 * @return @c true if the single-plane mode is active at or below @c max_weight_quant.
 	 */
 	bool is_ref_1plane(quant_method max_weight_quant) const
 	{
@@ -512,6 +514,8 @@ struct decimation_mode
 	 * @brief Test if this mode is active below a given 2 plane weight quant (inclusive).
 	 *
 	 * @param max_weight_quant   The max quant method to test.
+	 *
+	 * @return @c true if the dual-plane mode is active at or below @c max_weight_quant.
 	 */
 	bool is_ref_2plane(quant_method max_weight_quant) const
 	{
@@ -527,11 +531,11 @@ struct decimation_mode
  *
  * @tparam T       The buffer element type.
  *
- * @param  size    The desired buffer size, in bytes.
- * @param  align   The desired buffer alignment; must be 2^N, may be increased
+ * @param size    The desired buffer size, in bytes.
+ * @param align   The desired buffer alignment; must be 2^N, may be increased
  *                by the implementation to a minimum allowable alignment.
  *
- * @return The memory buffer pointer or nullptr on allocation failure.
+ * @return The memory buffer pointer or @c nullptr on allocation failure.
  */
 template<typename T>
 T* aligned_malloc(size_t size, size_t align)
@@ -618,7 +622,7 @@ public:
 	 *
 	 * @param size   The allocation size in bytes.
 	 *
-	 * @return The storage pointer, or nullptr on allocation failure.
+	 * @return The storage pointer, or @c nullptr on allocation failure.
 	 */
 	void* operator new(size_t size) noexcept;
 
@@ -892,7 +896,7 @@ struct image_block
 	/**
 	 * @brief Test if this block supports the L+A specialization.
 	 *
-	 * @return True for grayscale RGB data with only R and A requested active.
+	 * @return @c true for grayscale RGB data with only R and A requested active.
 	 */
 	bool is_la_block() const
 	{
@@ -1018,7 +1022,7 @@ struct endpoints
  */
 struct endpoints_and_weights
 {
-	/** @brief True if all active values in weight_error_scale are the same. */
+	/** @brief @c true if all active values in weight_error_scale are the same. */
 	bool is_constant_weight_error_scale;
 
 	/** @brief The color endpoints. */
@@ -1385,7 +1389,7 @@ struct astcenc_contexti
  * @param      mode_cutoff              The block mode percentile cutoff [0-1].
  * @param[out] bsd                      The descriptor to initialize.
  *
- * @return True on success, or false on allocation failure.
+ * @return @c true on success, or @c false on allocation failure.
  */
 bool init_block_size_descriptor(
 	unsigned int texels_x,
@@ -1403,10 +1407,10 @@ bool init_block_size_descriptor(
  * calling this function.
  *
  * @param[in,out] bsd                      The block size information structure to populate.
- * @param         can_omit_partitionings   True if we can drop partitionings that astcenc won't use.
+ * @param         can_omit_partitionings   @c true if unused partitionings can be omitted.
  * @param         partition_count_cutoff   The partition count cutoff to use, if we can omit partitionings.
  *
- * @return True on success, or false on allocation failure.
+ * @return @c true on success, or @c false on allocation failure.
  */
 bool init_partition_tables(
 	block_size_descriptor& bsd,
@@ -1436,7 +1440,7 @@ const float* get_2d_percentile_table(
  * @param dim_x   The block X dimension, in texels.
  * @param dim_y   The block Y dimension, in texels.
  *
- * @return True if legal, false otherwise.
+ * @return @c true if legal, @c false otherwise.
  */
 bool is_legal_2d_block_size(
 	unsigned int dim_x,
@@ -1449,7 +1453,7 @@ bool is_legal_2d_block_size(
  * @param dim_y   The block Y dimension, in texels.
  * @param dim_z   The block Z dimension, in texels.
  *
- * @return True if legal, false otherwise.
+ * @return @c true if legal, @c false otherwise.
  */
 bool is_legal_3d_block_size(
 	unsigned int dim_x,
@@ -2157,12 +2161,12 @@ uint8_t pack_color_endpoints(
  * @param      format        The color endpoint mode used.
  * @param      input         The raw array of encoded input integers. The length of this array
  *                           depends on @c format; it can be safely assumed to be large enough.
- * @param[out] rgb_hdr       Is the endpoint using HDR for the RGB channels? May be nullptr.
- * @param[out] alpha_hdr     Is the endpoint using HDR for the A channel? May be nullptr.
+ * @param[out] rgb_hdr       Is the endpoint using HDR for the RGB channels? May be @c nullptr.
+ * @param[out] alpha_hdr     Is the endpoint using HDR for the A channel? May be @c nullptr.
  * @param[out] output0       The output color for endpoint 0.
  * @param[out] output1       The output color for endpoint 1.
  *
- * @return True if the endpoint format is supported by the decode profile, false otherwise.
+ * @return @c true if the endpoint format is supported by the decode profile, @c false otherwise.
  */
 bool unpack_color_endpoints(
 	astcenc_profile decode_mode,
@@ -2381,7 +2385,7 @@ void compress_block(
  * @param      scb           The symbolic compressed encoding.
  * @param[out] blk           The decompressed image block color data.
  *
- * @return True if the block is valid for the decode profile, false if error colors were generated.
+ * @return @c true if valid for the decode profile, @c false if error colors were generated.
  */
 bool decompress_symbolic_block(
 	astcenc_profile decode_mode,
@@ -2405,7 +2409,7 @@ bool decompress_symbolic_block(
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
- * @return Returns the computed error, or a negative value if the encoding
+ * @return The computed error, or a negative value if the encoding
  *         should be rejected for any reason.
  */
 float compute_symbolic_block_difference_2plane(
@@ -2449,7 +2453,7 @@ float compute_symbolic_block_difference_2plane_unweighted(
  * @param scb      The symbolic compressed encoding.
  * @param blk      The original image block color data.
  *
- * @return Returns the computed error, or a negative value if the encoding
+ * @return The computed error, or a negative value if the encoding
  *         should be rejected for any reason.
  */
 float compute_symbolic_block_difference_1plane(
