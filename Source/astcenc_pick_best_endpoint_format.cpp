@@ -1389,24 +1389,16 @@ unsigned int compute_ideal_endpoint_formats(
 	}
 
 	float* errors_of_best_combination = tmpbuf.errors_of_best_combination;
-	uint8_t* best_quant_levels = tmpbuf.best_quant_levels;
-	uint8_t* best_quant_levels_mod = tmpbuf.best_quant_levels_mod;
-	uint8_t (&best_ep_formats)[WEIGHTS_MAX_BLOCK_MODES][BLOCK_MAX_PARTITIONS] = tmpbuf.best_ep_formats;
 
 	// Ensure that the first iteration understep contains data that will never be picked
 	vfloat clear_error(ERROR_CALC_DEFAULT);
-	vint clear_quant(0);
 
 	size_t packed_start_block_mode = round_down_to_simd_multiple_vla(start_block_mode);
 	storea(clear_error, errors_of_best_combination + packed_start_block_mode);
-	store_nbytes(clear_quant, best_quant_levels + packed_start_block_mode);
-	store_nbytes(clear_quant, best_quant_levels_mod + packed_start_block_mode);
 
 	// Ensure that last iteration overstep contains data that will never be picked
 	size_t packed_end_block_mode = round_down_to_simd_multiple_vla(end_block_mode - 1);
 	storea(clear_error, errors_of_best_combination + packed_end_block_mode);
-	store_nbytes(clear_quant, best_quant_levels + packed_end_block_mode);
-	store_nbytes(clear_quant, best_quant_levels_mod + packed_end_block_mode);
 
 	// Track a scalar best to avoid expensive search at least once ...
 	float error_of_best_combination = ERROR_CALC_DEFAULT;
@@ -1437,10 +1429,6 @@ unsigned int compute_ideal_endpoint_formats(
 				choice.quant_level_mod = choice.quant_level;
 				is_cached[bitcount] = true;
 			}
-
-			best_quant_levels[i] = choice.quant_level;
-			best_quant_levels_mod[i] = choice.quant_level_mod;
-			best_ep_formats[i][0] = choice.formats[0];
 
 			float total_error = choice.error + qwt_errors[i];
 			errors_of_best_combination[i] = total_error;
@@ -1478,13 +1466,6 @@ unsigned int compute_ideal_endpoint_formats(
 				    combined_best_error, formats_of_choice, bitcount,
 				    choice.quant_level, choice.quant_level_mod, choice.formats);
 				is_cached[bitcount] = true;
-			}
-
-			best_quant_levels[i] = choice.quant_level;
-			best_quant_levels_mod[i] = choice.quant_level_mod;
-			for (int j = 0; j < 2; j++)
-			{
-				best_ep_formats[i][j] = choice.formats[j];
 			}
 
 			float total_error = choice.error + qwt_errors[i];
@@ -1525,13 +1506,6 @@ unsigned int compute_ideal_endpoint_formats(
 				is_cached[bitcount] = true;
 			}
 
-			best_quant_levels[i] = choice.quant_level;
-			best_quant_levels_mod[i] = choice.quant_level_mod;
-			for (int j = 0; j < 3; j++)
-			{
-				best_ep_formats[i][j] = choice.formats[j];
-			}
-
 			float total_error = choice.error + qwt_errors[i];
 			errors_of_best_combination[i] = total_error;
 
@@ -1569,13 +1543,6 @@ unsigned int compute_ideal_endpoint_formats(
 				    combined_best_error, formats_of_choice, bitcount,
 				    choice.quant_level, choice.quant_level_mod, choice.formats);
 				is_cached[bitcount] = true;
-			}
-
-			best_quant_levels[i] = choice.quant_level;
-			best_quant_levels_mod[i] = choice.quant_level_mod;
-			for (int j = 0; j < 4; j++)
-			{
-				best_ep_formats[i][j] = choice.formats[j];
 			}
 
 			float total_error = choice.error + qwt_errors[i];
@@ -1635,24 +1602,29 @@ unsigned int compute_ideal_endpoint_formats(
 		}
 	}
 
+	// Materialize the cached endpoint choices only for modes selected for trial encoding
 	for (unsigned int i = 0; i < tune_candidate_limit; i++)
 	{
-		if (best_error_weights[i] < 0)
+		int mode = best_error_weights[i];
+		if (mode < 0)
 		{
 			return i;
 		}
 
-		block_mode[i] = best_error_weights[i];
+		int bitcount = qwt_bitcounts[mode];
+		assert(is_cached[bitcount]);
+		const endpoint_format_choice& choice = cached_formats[bitcount];
 
-		quant_level[i] = static_cast<quant_method>(best_quant_levels[best_error_weights[i]]);
-		quant_level_mod[i] = static_cast<quant_method>(best_quant_levels_mod[best_error_weights[i]]);
+		block_mode[i] = mode;
+		quant_level[i] = static_cast<quant_method>(choice.quant_level);
+		quant_level_mod[i] = static_cast<quant_method>(choice.quant_level_mod);
 
 		assert(quant_level[i] >= QUANT_6 && quant_level[i] <= QUANT_256);
 		assert(quant_level_mod[i] >= QUANT_6 && quant_level_mod[i] <= QUANT_256);
 
 		for (int j = 0; j < partition_count; j++)
 		{
-			partition_format_specifiers[i][j] = best_ep_formats[best_error_weights[i]][j];
+			partition_format_specifiers[i][j] = choice.formats[j];
 		}
 	}
 
