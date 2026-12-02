@@ -1947,6 +1947,19 @@ void compress_block(
 
 		unsigned int requested_indices = requested_partition_indices[partition_count - 2];
 
+		// Strongly correlated colors with a good one-partition fit need fewer partitionings
+		// This frees up performance for -thorough that we can spend on residual search instead
+		constexpr unsigned int simple_block_max_partition_indices = 48;
+		constexpr unsigned int simple_block_texel_threshold = 36;
+		float simple_block_error_threshold = error_threshold * 40.0f;
+
+		bool is_simple_block =  scb.errorval <= simple_block_error_threshold
+		                     && blk.texel_count <= simple_block_texel_threshold;
+		if (is_simple_block)
+		{
+			requested_indices = astc::min(requested_indices, simple_block_max_partition_indices);
+		}
+
 		unsigned int requested_trials = requested_partition_trials[partition_count - 2];
 		requested_trials = astc::min(requested_trials, requested_indices);
 
