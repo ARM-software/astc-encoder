@@ -1554,6 +1554,128 @@ static float prepare_block_statistics(
 	return lowest_correlation;
 }
 
+/**
+ * @brief Encode a luminance block if it can be reconstructed exactly in UNORM8.
+ *
+ * This is a fast-path specifically for high bitrate LDR luminance when using decode_mode=unorm8
+ * where we can often store exact block matches with QUANT_256 colors and undecimated weights if
+ * we do a good job of fitting the colors, bypassing the rest of the compressor. Helps most for
+ * 4x4, rolling off relatively quickly, but still helps 5x5 and 6x5 blocks.
+ *
+ * @param      bsd   The block size descriptor.
+ * @param      blk   The opaque LDR luminance block.
+ * @param[out] pcb   The physical block to write on success.
+ *
+ * @return @c true if an exact encoding was found, or @c false to continue searching.
+ */
+static bool try_encode_exact_luminance(
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	uint8_t pcb[16]
+) {
+	// Only try up for 2D and up to 6x5 - anything higher lacks bitrate to do this
+	if ((bsd.texel_count > 30) || (bsd.dim_z != 1))
+	{
+		return false;
+	}
+
+	// The full-resolution modes leave room for two 8-bit luminance endpoints
+	unsigned int block_mode;
+	if (bsd.dim_x == 4)
+	{
+		block_mode = 595;  // QUANT_32 (4x4)
+	}
+	else if (bsd.dim_y == 4)
+	{
+		block_mode = 707;  // QUANT_24 (5x4)
+	}
+	else if (bsd.dim_x == 5)
+	{
+		block_mode = 753;  // QUANT_12 (5x5)
+	}
+	else
+	{
+		block_mode = 371;  // QUANT_8 (6x5)
+	}
+
+	unsigned int packed_mode = bsd.block_mode_packed_index[block_mode];
+	if (packed_mode >= bsd.block_mode_count_1plane_selected)
+	{
+		return false;
+	}
+
+	static constexpr int unorm16_per_byte { 257 };
+	static constexpr int weight_scale { 64 };
+	static constexpr int decode_shift { 14 };
+	static constexpr int max_span { 32 };
+	static constexpr float byte_scale { 1.0f / unorm16_per_byte };
+
+	int low = astc::flt2int_rtn(blk.data_min.lane<0>() * byte_scale);
+	int high = astc::flt2int_rtn(blk.data_max.lane<0>() * byte_scale);
+	int span = high - low;
+	if ((span <= 0) || (span > max_span))
+	{
+		return false;
+	}
+
+	symbolic_compressed_block candidate {};
+
+	// The decoder interpolates 16-bit endpoints with six fractional bits, then drops eight bits
+	int intercept = low * unorm16_per_byte * weight_scale + weight_scale / 2;
+	int slope = span * unorm16_per_byte;
+
+	// Intialize the inverse palette with invalid weights (0xFF)
+	static constexpr uint8_t no_weight { 0xFF };
+	uint8_t weight_for_sample[max_span + 1];
+	std::fill_n(weight_for_sample, span + 1, no_weight);
+
+	// Sparsely populate the inverse palette with the exactly representable values
+	auto quant = bsd.block_modes[packed_mode].get_weight_quant_mode();
+	auto& weights = quant_and_xfer_tables[quant].quant_to_unquant;
+	unsigned int weight_count = get_quant_level(quant);
+	for (unsigned int i = 0; i < weight_count; i++)
+	{
+		uint8_t weight = weights[i];
+		int pixel = (intercept + slope * weight) >> decode_shift;
+		weight_for_sample[pixel - low] = weight;
+	}
+
+	// For each texel get its quantized weight from the palette
+	for (unsigned int i = 0; i < bsd.texel_count; i++)
+	{
+		float input = blk.data_r[i];
+		int pixel = astc::flt2int_rtn(input * byte_scale);
+
+		// Allow small floating-point errors to snap to unorm8 grid
+		if (std::abs(input - pixel * static_cast<float>(unorm16_per_byte)) > 0.05f)
+		{
+			return false;
+		}
+
+		// If the palette is 0xFF then exit, this value is not exactly representable
+		uint8_t weight = weight_for_sample[pixel - low];
+		if (weight == no_weight)
+		{
+			return false;
+		}
+
+		candidate.weights[i] = weight;
+	}
+
+	candidate.block_type = SYM_BTYPE_NONCONST;
+	candidate.block_mode = static_cast<uint16_t>(block_mode);
+	candidate.partition_count = 1;
+	candidate.plane2_component = -1;
+	candidate.quant_mode = QUANT_256;
+	candidate.color_formats[0] = FMT_LUMINANCE;
+	candidate.color_values[0][0] = static_cast<uint8_t>(low);
+	candidate.color_values[0][1] = static_cast<uint8_t>(high);
+
+	symbolic_to_physical(bsd, candidate, pcb);
+
+	return true;
+}
+
 /* See header for documentation. */
 void compress_block(
 	const astcenc_contexti& ctx,
@@ -1703,6 +1825,16 @@ void compress_block(
 		    error_threshold * errorval_mult[1] * errorval_overshoot,
 		    1, 0,  workscb, tmpbuf, QUANT_32);
 		symbolic_to_physical(bsd, workscb, restricted_pcb);
+	}
+
+	// For luminance first try an exact fit fast path - only triggers for high bitrate blocks
+	if (block_is_l && blk.decode_unorm8 && (decode_mode == ASTCENC_PRF_LDR))
+	{
+		if (try_encode_exact_luminance(bsd, blk, pcb))
+		{
+			trace_add_data("exit", "exact luminance");
+			return;
+		}
 	}
 
 	// Only enable MODE0 fast path if enabled
