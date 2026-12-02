@@ -83,7 +83,7 @@ jobs:
 
       - name: Run image tests
         run: |
-          python ./Test/astc_test_image.py --encoder sve_256 --test-set Small --pairwise
+          python ./Test/astc_test_image.py --hide-passing --encoder sve_256 --test-set Small --pairwise
 
   build-ubuntu-sve-gcc:
     name: Ubuntu SVE ${{ matrix.width }}-bit GCC
@@ -168,4 +168,4 @@ jobs:
 
       - name: Run image tests
         run: |
-          python ./Test/astc_test_image.py --encoder sve_${{ matrix.width }} --test-set Small ${{ matrix.image_args }}
+          python ./Test/astc_test_image.py --hide-passing --encoder sve_${{ matrix.width }} --test-set Small ${{ matrix.image_args }}

@@ -20,7 +20,7 @@ Execute image test plans and report progress independently of command-line parsi
 
 from .encoder import EncoderBase, RunOptions
 from .reporting import format_compare_result, format_solo_result
-from .resultset import Record, ResultSet
+from .resultset import Record, ResultSet, ResultStatus
 from .selection import ImageCase
 from .testset import TestSet
 
@@ -54,7 +54,8 @@ def run_test_image(encoder: EncoderBase, case: ImageCase, options: RunOptions,
 
 
 def run_test_set(encoder: EncoderBase, test_set: TestSet, quality: str, cases: list[ImageCase],
-                 options: RunOptions, reference: ResultSet | None = None) -> ResultSet:
+                 options: RunOptions, reference: ResultSet | None = None,
+                 hide_passing: bool = False) -> ResultSet:
     '''
     Run a test plan for one quality preset and print progress and result rows.
 
@@ -65,6 +66,7 @@ def run_test_set(encoder: EncoderBase, test_set: TestSet, quality: str, cases: l
         cases: The selected cases, all using the same quality preset.
         options: The run settings and timing thresholds.
         reference: The reference records, or None for an independent run.
+        hide_passing: Suppress per-image progress and passing comparison rows.
 
     Return:
         The measured records in test plan order.
@@ -76,12 +78,18 @@ def run_test_set(encoder: EncoderBase, test_set: TestSet, quality: str, cases: l
     print('=' * len(title))
 
     for index, case in enumerate(cases, start=1):
-        progress = f'{index}/{len(cases)}'
-        print(f'Running {progress} {case.block_size} {case.image.file_name} ... ',
-              end='', flush=True)
+        prefix = ''
+        if not hide_passing:
+            progress = f'{index}/{len(cases)}'
+            print(f'Running {progress} {case.block_size} {case.image.file_name} ... ',
+                  end='', flush=True)
+            prefix = '\r'
 
         record = run_test_image(encoder, case, options, reference)
         results.add_record(record)
+
+        if hide_passing and (record.status == ResultStatus.PASS):
+            continue
 
         # Rendering consumes the comparison already stored on the record
         if reference is None:
@@ -89,6 +97,6 @@ def run_test_set(encoder: EncoderBase, test_set: TestSet, quality: str, cases: l
         else:
             report = format_compare_result(record)
 
-        print(f'\r[{index:>3}] {report} | {encoder.last_run_count} runs')
+        print(f'{prefix}[{index:>3}] {report} | {encoder.last_run_count} runs', flush=True)
 
     return results
