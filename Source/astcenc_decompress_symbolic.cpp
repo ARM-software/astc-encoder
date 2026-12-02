@@ -176,7 +176,7 @@ bool decompress_symbolic_block(
 	blk.data_min = vfloat4::zero();
 	blk.data_mean = vfloat4::zero();
 	blk.data_max = vfloat4::zero();
-	blk.grayscale = false;
+	blk.is_grayscale_block = false;
 
 	// Reject error blocks
 	if (scb.block_type == SYM_BTYPE_ERROR)
@@ -376,7 +376,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_2plane_impl(
 		vfloat4 error;
 
 		// Compare error using a perceptual decode metric for RGBM textures
-		if (config.flags & ASTCENC_FLG_MAP_RGBM)
+		if (config.is_rgbm())
 		{
 			// Reject zero-M texels. Rejecting all useful encodings can force maximum-brightness
 			// artifacts. Biasing input M to at least 16 or 32 reduces this risk, but cannot
@@ -446,7 +446,7 @@ float compute_symbolic_block_difference_2plane_unweighted(
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
-	assert(all(blk.channel_weight == vfloat4(1.0f)));
+	assert(blk.is_unit_weight());
 
 	return compute_symbolic_block_difference_2plane_impl<false>(config, bsd, di, scb, blk);
 }
@@ -518,7 +518,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_impl(
 			vfloat4 error;
 
 			// Compare error using a perceptual decode metric for RGBM textures
-			if (config.flags & ASTCENC_FLG_MAP_RGBM)
+			if (config.is_rgbm())
 			{
 				// Reject zero-M texels. Rejecting all useful encodings can force maximum-brightness
 				// artifacts. Biasing input M to at least 16 or 32 reduces this risk, but cannot
@@ -591,7 +591,7 @@ float compute_symbolic_block_difference_1plane_unweighted(
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
-	assert(all(blk.channel_weight == vfloat4(1.0f)));
+	assert(blk.is_unit_weight());
 
 	return compute_symbolic_block_difference_1plane_impl<false>(config, bsd, pi, di, scb, blk);
 }
@@ -775,7 +775,7 @@ float compute_symbolic_block_difference_1plane_1partition_unweighted(
 	const symbolic_compressed_block& scb,
 	const image_block& blk
 ) {
-	assert(all(blk.channel_weight == vfloat4(1.0f)));
+	assert(blk.is_unit_weight());
 
 	return compute_symbolic_block_difference_1plane_1partition_impl<false>(config, bsd, di, scb, blk);
 }
@@ -809,7 +809,7 @@ static float compute_symbolic_block_difference_1plane_1partition_weighted_impl(
 	const float* weights,
 	float error_limit
 ) {
-	assert((config.profile == ASTCENC_PRF_LDR) || (config.profile == ASTCENC_PRF_LDR_SRGB));
+	assert(config.is_ldr());
 	assert(scb.block_type == SYM_BTYPE_NONCONST);
 	assert(scb.partition_count == 1);
 	assert(scb.plane2_component == -1);

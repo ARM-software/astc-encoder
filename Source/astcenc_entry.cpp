@@ -397,7 +397,7 @@ static astcenc_error validate_config(
 
 #if defined(ASTCENC_DECOMPRESS_ONLY)
 	// Decompress-only builds only support decompress-only contexts
-	if (!(config.flags & ASTCENC_FLG_DECOMPRESS_ONLY))
+	if (!config.is_decompress_only())
 	{
 		return ASTCENC_ERR_BAD_PARAM;
 	}
@@ -667,6 +667,7 @@ astcenc_error astcenc_config_init(
 			config.cw_b_weight = 0.11f * 2.25f;
 		}
 	}
+
 	config.flags = flags;
 
 	return ASTCENC_SUCCESS;
@@ -779,7 +780,7 @@ astcenc_error astcenc_context_alloc(
 			return ASTCENC_ERR_OUT_OF_MEM;
 		}
 
-		bool can_omit_modes = static_cast<bool>(config.flags & ASTCENC_FLG_SELF_DECOMPRESS_ONLY);
+		bool can_omit_modes = config.is_self_decompress_only();
 		bool is_initialized = init_block_size_descriptor(
 		    config.block_x, config.block_y, config.block_z,
 		    can_omit_modes, config.tune_partition_count_limit,
@@ -805,13 +806,13 @@ astcenc_error astcenc_context_alloc(
 	ctx->lz_rdo_per_texel_weights = nullptr;
 
 	// Do setup only needed by compression
-	if (!(ctx->config.flags & ASTCENC_FLG_DECOMPRESS_ONLY))
+	if (!ctx->config.is_decompress_only())
 	{
 		// Turn a dB limit into a per-texel error for faster use later, but not if copying from a
 		// parent context which has already done it
 		if (!parent_context)
 		{
-			if ((ctx->config.profile == ASTCENC_PRF_LDR) || (ctx->config.profile == ASTCENC_PRF_LDR_SRGB))
+			if (ctx->config.is_ldr())
 			{
 				ctx->config.tune_db_limit = astc::pow(0.1f, ctx->config.tune_db_limit * 0.1f)
 				                          * 65535.0f * 65535.0f;
@@ -925,11 +926,10 @@ static void compress_image(
 	size_t row_blocks = blocks_x;
 	size_t plane_blocks = blocks_x * blocks_y;
 
-	blk.decode_unorm8 = ctxo.context.config.flags & ASTCENC_FLG_USE_DECODE_UNORM8;
+	blk.decode_unorm8 = ctx.config.uses_decode_unorm8();
 
 	// The L+A refit skips the RGB+offset endpoint calculation needed for HDR mode 7
-	bool is_ldr = ctx.config.profile == ASTCENC_PRF_LDR || ctx.config.profile == ASTCENC_PRF_LDR_SRGB;
-	if (is_ldr)
+	if (ctx.config.is_ldr())
 	{
 		blk.active_channel_mask = ctx.active_channel_mask;
 	}
@@ -954,8 +954,7 @@ static void compress_image(
 	bool needs_swz = (swizzle.r != ASTCENC_SWZ_R) || (swizzle.g != ASTCENC_SWZ_G) ||
 	                 (swizzle.b != ASTCENC_SWZ_B) || (swizzle.a != ASTCENC_SWZ_A);
 
-	bool is_hdr = (decode_mode == ASTCENC_PRF_HDR) ||
-	              (decode_mode == ASTCENC_PRF_HDR_RGB_LDR_A);
+	bool is_hdr = ctx.config.is_hdr();
 
 	bool use_fast_load = !needs_swz && !is_hdr &&
 	                     block_z == 1 && image.data_type == ASTCENC_TYPE_U8;
@@ -1025,7 +1024,7 @@ static void compress_image(
 			{
 				load_func(decode_mode, image, blk, bsd, x * block_x, y * block_y, z * block_z, swizzle);
 
-				if (is_hdr && (ctx.config.flags & ASTCENC_FLG_USE_PERCEPTUAL))
+				if (is_hdr && ctx.config.is_perceptual())
 				{
 					// Approximate display-space error by weighting logarithmic channels by their
 					// geometric brightness
@@ -1042,7 +1041,7 @@ static void compress_image(
 
 				// Scale RGB error contribution by the maximum alpha in the block. This encourages
 				// alpha accuracy in regions with high transparency, and can gain up to 0.5 dB.
-				if (ctx.config.flags & ASTCENC_FLG_USE_ALPHA_WEIGHT)
+				if (ctx.config.uses_alpha_weighting())
 				{
 					float alpha_scale = blk.data_max.lane<3>() * (1.0f / 65535.0f);
 					if (decode_mode == ASTCENC_PRF_HDR)
@@ -1064,7 +1063,7 @@ static void compress_image(
 				blk.data_min = vfloat4::zero();
 				blk.data_mean = vfloat4::zero();
 				blk.data_max = vfloat4::zero();
-				blk.grayscale = true;
+				blk.is_grayscale_block = true;
 			}
 
 			size_t offset = ((z * blocks_y + y) * blocks_x + x) * 16;
@@ -1174,7 +1173,7 @@ astcenc_error astcenc_compress_image(
 	// Normalize a local descriptor so codec threads do not write to shared caller data
 	astcenc_image image = *imagep;
 
-	if (ctx->config.flags & ASTCENC_FLG_DECOMPRESS_ONLY)
+	if (ctx->config.is_decompress_only())
 	{
 		return ASTCENC_ERR_BAD_CONTEXT;
 	}
@@ -1190,7 +1189,7 @@ astcenc_error astcenc_compress_image(
 		return ASTCENC_ERR_BAD_PARAM;
 	}
 
-	bool enable_lz_rdo = (ctx->config.flags & ASTCENC_FLG_USE_LZ_RDO) && ctx->config.lz_rdo_lambda > 0.0f;
+	bool enable_lz_rdo = ctx->config.uses_lz_rdo() && (ctx->config.lz_rdo_lambda > 0.0f);
 
 	// When LZ-RDO is enabled, rescale progress reporting so the initial encode occupies 33%
 	float compression_pct = 100.0f;
@@ -1326,7 +1325,7 @@ astcenc_error astcenc_compress_reset(
 	return ASTCENC_ERR_BAD_CONTEXT;
 #else
 	astcenc_contexti* ctx = &ctxo->context;
-	if (ctx->config.flags & ASTCENC_FLG_DECOMPRESS_ONLY)
+	if (ctx->config.is_decompress_only())
 	{
 		return ASTCENC_ERR_BAD_CONTEXT;
 	}
@@ -1348,7 +1347,7 @@ astcenc_error astcenc_compress_cancel(
 	return ASTCENC_ERR_BAD_CONTEXT;
 #else
 	astcenc_contexti* ctx = &ctxo->context;
-	if (ctx->config.flags & ASTCENC_FLG_DECOMPRESS_ONLY)
+	if (ctx->config.is_decompress_only())
 	{
 		return ASTCENC_ERR_BAD_CONTEXT;
 	}

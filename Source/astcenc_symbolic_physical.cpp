@@ -319,7 +319,7 @@ void physical_to_symbolic(
 		}
 
 		// Additionally, check that the void-extent
-		if (bsd.dim_z == 1)
+		if (bsd.is_2d())
 		{
 			// 2D void-extent
 			int rsvbits = read_bits(2, 10, pcb);

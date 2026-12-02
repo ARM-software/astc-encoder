@@ -289,7 +289,7 @@ void load_image_block(
 	blk.data_min = data_min;
 	blk.data_mean = data_mean;
 	blk.data_max = data_max;
-	blk.grayscale = all(grayscalev);
+	blk.is_grayscale_block = all(grayscalev);
 }
 
 /* See header for documentation. */
@@ -359,7 +359,7 @@ void load_image_block_fast_ldr(
 	blk.data_min = data_min;
 	blk.data_mean = data_mean / static_cast<float>(bsd.texel_count);
 	blk.data_max = data_max;
-	blk.grayscale = all(grayscalev);
+	blk.is_grayscale_block = all(grayscalev);
 }
 
 /* See header for documentation. */
