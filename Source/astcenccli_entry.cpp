@@ -567,6 +567,68 @@ static bool validate_cpu_isa()
 	return false;
 }
 
+#elif defined(ASTCENC_REQUIRE_NEON_DOTPROD) && (defined(__linux__) || defined(_WIN32))
+
+#if defined(__linux__)
+	#include <sys/auxv.h>
+	#include <asm/hwcap.h>
+#else
+	#define WIN32_LEAN_AND_MEAN
+	#include <windows.h>
+#endif
+
+/** @brief Has CPU feature detection run? */
+static bool g_init { false };
+
+/** @brief Does this CPU support the Arm dot-product extension? */
+static bool g_cpu_has_dotprod { false };
+
+/**
+ * @brief Detect platform CPU ISA support and update the feature flag.
+ */
+static void detect_cpu_isa()
+{
+#if defined(__linux__)
+	g_cpu_has_dotprod = (getauxval(AT_HWCAP) & HWCAP_ASIMDDP) != 0;
+#else
+	// Use the documented feature number so this also builds with older SDK headers
+	constexpr DWORD dot_product_feature = 43;
+	g_cpu_has_dotprod = IsProcessorFeaturePresent(dot_product_feature) != 0;
+#endif
+	g_init = true;
+}
+
+/**
+ * @brief Run-time detection of the Arm dot-product extension.
+ *
+ * @return @c true if the extension is supported.
+ */
+static bool cpu_supports_dotprod()
+{
+	if (!g_init)
+	{
+		detect_cpu_isa();
+	}
+
+	return g_cpu_has_dotprod;
+}
+
+/**
+ * @brief Validate that the host supports the Arm dot-product extension.
+ *
+ * @return @c true on error, @c false on success.
+ */
+static bool validate_cpu_isa()
+{
+	if (!cpu_supports_dotprod())
+	{
+		fprintf(stderr, "ERROR: Host does not support the Arm NEON dot-product extension\n");
+		return true;
+	}
+
+	return false;
+}
+
 #else
 
 /**

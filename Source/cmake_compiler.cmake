@@ -209,6 +209,19 @@ function(astcenc_set_compiler_options ASTCENC_TARGET_NAME ASTCENC_ISA_SIMD ASTCE
                 ASTCENC_POPCNT=0
                 ASTCENC_F16C=0)
 
+        if(ASTCENC_NEON_DOTPROD)
+            target_compile_definitions(${ASTCENC_TARGET_NAME}
+                PRIVATE
+                    $<$<OR:${is_gnu_fe},${is_clangcl}>:ASTCENC_REQUIRE_NEON_DOTPROD>)
+
+            # Enable dot product without raising the baseline for other Arm extensions
+            if(NOT ${ASTCENC_VENEER_TYPE})
+                target_compile_options(${ASTCENC_TARGET_NAME}
+                    PRIVATE
+                        $<$<OR:${is_gnu_fe},${is_clangcl}>:-march=armv8-a+dotprod>)
+            endif()
+        endif()
+
         # Workaround MSVC codegen bug for NEON builds on VS 2022 17.2 or older
         # https://developercommunity.visualstudio.com/t/inlining-turns-constant-into-register-operand-for/1394798
         if((CMAKE_CXX_COMPILER_ID MATCHES "MSVC") AND (MSVC_VERSION LESS 1933))

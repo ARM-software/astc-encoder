@@ -733,7 +733,14 @@ ASTCENC_SIMD_INLINE vmask4 operator>(vint4 a, vint4 b)
  */
 template <int s> ASTCENC_SIMD_INLINE vint4 lsl(vint4 a)
 {
-	return vint4(vshlq_s32(a.m, vdupq_n_s32(s)));
+	if constexpr (s == 0)
+	{
+		return a;
+	}
+	else
+	{
+		return vint4(vshlq_n_s32(a.m, s));
+	}
 }
 
 /**
@@ -747,9 +754,16 @@ template <int s> ASTCENC_SIMD_INLINE vint4 lsl(vint4 a)
  */
 template <int s> ASTCENC_SIMD_INLINE vint4 lsr(vint4 a)
 {
-	uint32x4_t ua = vreinterpretq_u32_s32(a.m);
-	ua = vshlq_u32(ua, vdupq_n_s32(-s));
-	return vint4(vreinterpretq_s32_u32(ua));
+	if constexpr (s == 0)
+	{
+		return a;
+	}
+	else
+	{
+		uint32x4_t ua = vreinterpretq_u32_s32(a.m);
+		ua = vshrq_n_u32(ua, s);
+		return vint4(vreinterpretq_s32_u32(ua));
+	}
 }
 
 /**
@@ -763,7 +777,14 @@ template <int s> ASTCENC_SIMD_INLINE vint4 lsr(vint4 a)
  */
 template <int s> ASTCENC_SIMD_INLINE vint4 asr(vint4 a)
 {
-	return vint4(vshlq_s32(a.m, vdupq_n_s32(-s)));
+	if constexpr (s == 0)
+	{
+		return a;
+	}
+	else
+	{
+		return vint4(vshrq_n_s32(a.m, s));
+	}
 }
 
 /**
@@ -1099,9 +1120,7 @@ ASTCENC_SIMD_INLINE vfloat4 max(vfloat4 a, vfloat4 b)
  */
 ASTCENC_SIMD_INLINE vfloat4 abs(vfloat4 a)
 {
-	float32x4_t zero = vdupq_n_f32(0.0f);
-	float32x4_t inv = vsubq_f32(zero, a.m);
-	return vfloat4(vmaxq_f32(a.m, inv));
+	return vfloat4(vabsq_f32(a.m));
 }
 
 /**
