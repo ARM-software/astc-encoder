@@ -117,7 +117,7 @@ static void compute_error_squared_rgb_single_partition(
 	float& a_drop_err
 ) {
 	vfloat4 ews = blk.channel_weight;
-	bool encode_hdr_rgb = static_cast<bool>(blk.rgb_lns[0]);
+	bool encode_hdr_rgb = blk.is_hdr_rgb();
 
 	unsigned int texel_count = pi.partition_texel_count[partition_index];
 	const uint8_t* texel_indexes = pi.texels_of_partition[partition_index];
@@ -387,13 +387,103 @@ static void compute_encoding_choice_errors(
 		bool can_offset_encode = (mask(endpt_can_offset) & 0x7) == 0x7;
 
 		// Store out the settings
-		eci[i].rgb_scale_error = (samechroma_rgb_error - uncorr_rgb_error) * 0.7f;  // Empirical
-		eci[i].rgb_luma_error  = (rgb_luma_error - uncorr_rgb_error) * 1.5f;        // Wild guess
+		eci[i].rgb_scale_error = (samechroma_rgb_error - uncorr_rgb_error);
+		eci[i].rgb_luma_error  = (rgb_luma_error - uncorr_rgb_error) * 1.5f;        // Empirical
 		eci[i].luminance_error = (luminance_rgb_error - uncorr_rgb_error) * 3.0f;   // Empirical
 		eci[i].alpha_drop_error = alpha_drop_error * 3.0f;
 		eci[i].can_offset_encode = can_offset_encode;
 		eci[i].can_blue_contract = !blk.is_luminance();
 	}
+}
+
+/** @brief Baseline error for each endpoint quantization level. */
+static const float baseline_quant_error[21 - QUANT_6] {
+	(65536.0f * 65536.0f / 18.0f) / (5 * 5),
+	(65536.0f * 65536.0f / 18.0f) / (7 * 7),
+	(65536.0f * 65536.0f / 18.0f) / (9 * 9),
+	(65536.0f * 65536.0f / 18.0f) / (11 * 11),
+	(65536.0f * 65536.0f / 18.0f) / (15 * 15),
+	(65536.0f * 65536.0f / 18.0f) / (19 * 19),
+	(65536.0f * 65536.0f / 18.0f) / (23 * 23),
+	(65536.0f * 65536.0f / 18.0f) / (31 * 31),
+	(65536.0f * 65536.0f / 18.0f) / (39 * 39),
+	(65536.0f * 65536.0f / 18.0f) / (47 * 47),
+	(65536.0f * 65536.0f / 18.0f) / (63 * 63),
+	(65536.0f * 65536.0f / 18.0f) / (79 * 79),
+	(65536.0f * 65536.0f / 18.0f) / (95 * 95),
+	(65536.0f * 65536.0f / 18.0f) / (127 * 127),
+	(65536.0f * 65536.0f / 18.0f) / (159 * 159),
+	(65536.0f * 65536.0f / 18.0f) / (191 * 191),
+	(65536.0f * 65536.0f / 18.0f) / (255 * 255)
+};
+
+/**
+ * @brief Compute the squared endpoint distance outside the encodable range.
+ *
+ * @param ep0                The first endpoint.
+ * @param ep1                The second endpoint.
+ * @param encode_hdr_rgb     Whether RGB uses HDR endpoints.
+ * @param encode_hdr_alpha   Whether alpha uses HDR endpoints.
+ *
+ * @return The per-channel squared range error.
+ */
+static vfloat4 compute_endpoint_range_error(
+	vfloat4 ep0,
+	vfloat4 ep1,
+	bool encode_hdr_rgb,
+	bool encode_hdr_alpha
+) {
+	float range_upper_limit_rgb = 65535.0f;
+	float range_upper_limit_alpha = 65535.0f;
+	if (encode_hdr_rgb)
+	{
+		range_upper_limit_rgb = 61440.0f;
+	}
+
+	if (encode_hdr_alpha)
+	{
+		range_upper_limit_alpha = 61440.0f;
+	}
+
+	// Penalize endpoints outside [0,upper-limit], even when input colors are in range
+	vfloat4 offset(range_upper_limit_rgb, range_upper_limit_rgb, range_upper_limit_rgb, range_upper_limit_alpha);
+	vfloat4 ep0_range_error_high = max(ep0 - offset, 0.0f);
+	vfloat4 ep1_range_error_high = max(ep1 - offset, 0.0f);
+
+	vfloat4 ep0_range_error_low = min(ep0, 0.0f);
+	vfloat4 ep1_range_error_low = min(ep1, 0.0f);
+
+	return
+		(ep0_range_error_low * ep0_range_error_low) +
+		(ep1_range_error_low * ep1_range_error_low) +
+		(ep0_range_error_high * ep0_range_error_high) +
+		(ep1_range_error_high * ep1_range_error_high);
+}
+
+/**
+ * @brief Estimate the HDR luminance quantization penalty from the endpoint span.
+ *
+ * @param ep0   The first endpoint.
+ * @param ep1   The second endpoint.
+ *
+ * @return The quantization error scale.
+ */
+static float compute_hdr_luminance_quant_scale(vfloat4 ep0, vfloat4 ep1)
+{
+	float lum_high = hadd_rgb_s(ep1) * (1.0f / 3.0f);
+	float lum_low = hadd_rgb_s(ep0) * (1.0f / 3.0f);
+	float lumdif = lum_high - lum_low;
+	float mode23mult = 128.0f;
+	if (lumdif < 960.0f)
+	{
+		mode23mult = 4.0f;
+	}
+	else if (lumdif < 3968.0f)
+	{
+		mode23mult = 16.0f;
+	}
+
+	return mode23mult * 0.0005f;  // Empirically determined
 }
 
 /**
@@ -422,26 +512,6 @@ static void compute_color_error_for_every_integer_count_and_quant_level(
 ) {
 	int partition_size = pi.partition_texel_count[partition_index];
 
-	static const float baseline_quant_error[21 - QUANT_6] {
-		(65536.0f * 65536.0f / 18.0f) / (5 * 5),
-		(65536.0f * 65536.0f / 18.0f) / (7 * 7),
-		(65536.0f * 65536.0f / 18.0f) / (9 * 9),
-		(65536.0f * 65536.0f / 18.0f) / (11 * 11),
-		(65536.0f * 65536.0f / 18.0f) / (15 * 15),
-		(65536.0f * 65536.0f / 18.0f) / (19 * 19),
-		(65536.0f * 65536.0f / 18.0f) / (23 * 23),
-		(65536.0f * 65536.0f / 18.0f) / (31 * 31),
-		(65536.0f * 65536.0f / 18.0f) / (39 * 39),
-		(65536.0f * 65536.0f / 18.0f) / (47 * 47),
-		(65536.0f * 65536.0f / 18.0f) / (63 * 63),
-		(65536.0f * 65536.0f / 18.0f) / (79 * 79),
-		(65536.0f * 65536.0f / 18.0f) / (95 * 95),
-		(65536.0f * 65536.0f / 18.0f) / (127 * 127),
-		(65536.0f * 65536.0f / 18.0f) / (159 * 159),
-		(65536.0f * 65536.0f / 18.0f) / (191 * 191),
-		(65536.0f * 65536.0f / 18.0f) / (255 * 255)
-	};
-
 	vfloat4 ep0 = ep.endpt0[partition_index];
 	vfloat4 ep1 = ep.endpt1[partition_index];
 
@@ -450,22 +520,7 @@ static void compute_color_error_for_every_integer_count_and_quant_level(
 
 	float error_weight_rgbsum = hadd_rgb_s(error_weight);
 
-	float range_upper_limit_rgb = encode_hdr_rgb ? 61440.0f : 65535.0f;
-	float range_upper_limit_alpha = encode_hdr_alpha ? 61440.0f : 65535.0f;
-
-	// Penalize endpoints outside [0,upper-limit], even when input colors are in range
-	vfloat4 offset(range_upper_limit_rgb, range_upper_limit_rgb, range_upper_limit_rgb, range_upper_limit_alpha);
-	vfloat4 ep0_range_error_high = max(ep0 - offset, 0.0f);
-	vfloat4 ep1_range_error_high = max(ep1 - offset, 0.0f);
-
-	vfloat4 ep0_range_error_low = min(ep0, 0.0f);
-	vfloat4 ep1_range_error_low = min(ep1, 0.0f);
-
-	vfloat4 sum_range_error =
-		(ep0_range_error_low * ep0_range_error_low) +
-		(ep1_range_error_low * ep1_range_error_low) +
-		(ep0_range_error_high * ep0_range_error_high) +
-		(ep1_range_error_high * ep1_range_error_high);
+	vfloat4 sum_range_error = compute_endpoint_range_error(ep0, ep1, encode_hdr_rgb, encode_hdr_alpha);
 
 	float rgb_range_error = dot3_s(sum_range_error, error_weight)
 	                      * 0.5f * static_cast<float>(partition_size);
@@ -599,12 +654,7 @@ static void compute_color_error_for_every_integer_count_and_quant_level(
 		float mode11mult = rgb_error_scales[rgb_mode] * 0.010f;    // Empirically determined
 
 
-		float lum_high = hadd_rgb_s(ep1) * (1.0f / 3.0f);
-		float lum_low = hadd_rgb_s(ep0) * (1.0f / 3.0f);
-		float lumdif = lum_high - lum_low;
-		float mode23mult = lumdif < 960 ? 4.0f : lumdif < 3968 ? 16.0f : 128.0f;
-
-		mode23mult *= 0.0005f;  // Empirically determined
+		float mode23mult = compute_hdr_luminance_quant_scale(ep0, ep1);
 
 		// Pick among the available HDR endpoint modes
 		for (int i = QUANT_2; i < QUANT_16; i++)
@@ -1347,6 +1397,101 @@ static float four_partitions_find_best_combination_for_bitcount(
 	return best_integer_count_error;
 }
 
+/**
+ * @brief Compute endpoint costs for a block restricted to a luminance format family.
+ *
+ * @param      pi                The partition info.
+ * @param      blk               The grayscale image block.
+ * @param      ep                The idealized endpoints.
+ * @param      luminance_format  The base format for opaque luminance.
+ * @param[out] errors            The combined costs starting at @c QUANT_6.
+ */
+static void compute_luminance_endpoint_errors(
+	const partition_info& pi,
+	const image_block& blk,
+	const endpoints& ep,
+	int luminance_format,
+	float errors[21 - QUANT_6]
+) {
+	bool encode_hdr = luminance_format == FMT_HDR_LUMINANCE_LARGE_RANGE;
+	float rgb_weight = hadd_rgb_s(blk.channel_weight);
+	float quant_scale = 0.0f;
+	float range_error = 0.0f;
+
+	for (unsigned int i = 0; i < pi.partition_count; i++)
+	{
+		vfloat4 ep0 = ep.endpt0[i];
+		vfloat4 ep1 = ep.endpt1[i];
+		float texels = static_cast<float>(pi.partition_texel_count[i]);
+		float partition_quant_scale = rgb_weight * texels;
+		if (encode_hdr)
+		{
+			partition_quant_scale *= 2.0f * compute_hdr_luminance_quant_scale(ep0, ep1);
+		}
+
+		vfloat4 range = compute_endpoint_range_error(ep0, ep1, encode_hdr, false);
+		float partition_range_error = dot3_s(range, blk.channel_weight);
+		quant_scale += partition_quant_scale;
+		range_error += partition_range_error * 0.5f * texels;
+	}
+
+	for (int q = QUANT_6; q <= QUANT_256; q++)
+	{
+		errors[q - QUANT_6] = quant_scale * baseline_quant_error[q - QUANT_6] + range_error;
+	}
+}
+
+/**
+ * @brief Score keeping or dropping alpha in one LDR grayscale partition.
+ *
+ * @param      pi              The partition info.
+ * @param      blk             The image block.
+ * @param      ep              The idealized endpoints.
+ * @param      partition       The partition index.
+ * @param[out] errors          Endpoint costs by quantization and integer pair count.
+ * @param[out] formats         Endpoint formats corresponding to those costs.
+ */
+static void compute_luminance_alpha_endpoint_errors(
+	const partition_info& pi,
+	const image_block& blk,
+	const endpoints& ep,
+	int partition,
+	float errors[21][4],
+	uint8_t formats[21][4]
+) {
+	unsigned int count = pi.partition_texel_count[partition];
+	const uint8_t* texels = pi.texels_of_partition[partition];
+	float alpha_drop_error = 0.0f;
+	for (unsigned int i = 0; i < count; i++)
+	{
+		float error = blk.data_a[texels[i]] - 65535.0f;
+		alpha_drop_error += error * error;
+	}
+
+	float alpha_weight = blk.channel_weight.lane<3>();
+	alpha_drop_error *= alpha_weight * 3.0f;
+
+	float texel_count = static_cast<float>(count);
+	float rgb_quant_scale = hadd_rgb_s(blk.channel_weight) * texel_count;
+	float rgba_quant_scale = rgb_quant_scale + alpha_weight * texel_count;
+	vfloat4 range = compute_endpoint_range_error(ep.endpt0[partition], ep.endpt1[partition], false, false);
+	float rgb_range_error = dot3_s(range, blk.channel_weight) * 0.5f * texel_count;
+	float alpha_range_error = range.lane<3>() * alpha_weight * 0.5f * texel_count;
+
+	for (int q = QUANT_6; q <= QUANT_256; q++)
+	{
+		float quant_error = baseline_quant_error[q - QUANT_6];
+		errors[q][0] = rgb_quant_scale * quant_error + rgb_range_error + alpha_drop_error;
+		errors[q][1] = rgba_quant_scale * quant_error + rgb_range_error + alpha_range_error;
+		errors[q][2] = ERROR_CALC_DEFAULT;
+		errors[q][3] = ERROR_CALC_DEFAULT;
+		formats[q][0] = FMT_LUMINANCE;
+		formats[q][1] = FMT_LUMINANCE_ALPHA;
+		formats[q][2] = FMT_LUMINANCE;
+		formats[q][3] = FMT_LUMINANCE;
+	}
+}
+
 /* See header for documentation. */
 unsigned int compute_ideal_endpoint_formats(
 	const partition_info& pi,
@@ -1370,22 +1515,36 @@ unsigned int compute_ideal_endpoint_formats(
 
 	promise(partition_count > 0);
 
-	bool encode_hdr_rgb = static_cast<bool>(blk.rgb_lns[0]);
-	bool encode_hdr_alpha = static_cast<bool>(blk.alpha_lns[0]);
+	bool encode_hdr_rgb = blk.is_hdr_rgb();
+	bool encode_hdr_alpha = blk.is_hdr_a();
 
-	// Compute the errors that result from various encoding choices (such as using luminance instead
-	// of RGB, discarding Alpha, using RGB-scale in place of two separate RGB endpoints and so on)
-	encoding_choice_errors eci[BLOCK_MAX_PARTITIONS];
-	compute_encoding_choice_errors(blk, pi, ep, rgb_metrics, eci);
-
+	int luminance_format = blk.get_luminance_endpoint_format();
+	bool is_opaque_luminance = (luminance_format == FMT_LUMINANCE) ||
+	                           (luminance_format == FMT_HDR_LUMINANCE_LARGE_RANGE);
 	float best_error[BLOCK_MAX_PARTITIONS][21][4];
 	uint8_t format_of_choice[BLOCK_MAX_PARTITIONS][21][4];
-	for (int i = 0; i < partition_count; i++)
+
+	if (luminance_format < 0)
 	{
-		compute_color_error_for_every_integer_count_and_quant_level(
-		    encode_hdr_rgb, encode_hdr_alpha, i,
-		    pi, eci[i], ep, blk.channel_weight, best_error[i],
-		    format_of_choice[i]);
+		// Compute the errors that result from various encoding choices (such as using luminance instead
+		// of RGB, discarding Alpha, using RGB-scale in place of two separate RGB endpoints and so on)
+		encoding_choice_errors eci[BLOCK_MAX_PARTITIONS];
+		compute_encoding_choice_errors(blk, pi, ep, rgb_metrics, eci);
+
+		for (int i = 0; i < partition_count; i++)
+		{
+			compute_color_error_for_every_integer_count_and_quant_level(
+			    encode_hdr_rgb, encode_hdr_alpha, i,
+			    pi, eci[i], ep, blk.channel_weight, best_error[i],
+			    format_of_choice[i]);
+		}
+	}
+	else if (luminance_format == FMT_LUMINANCE_ALPHA)
+	{
+		for (int i = 0; i < partition_count; i++)
+		{
+			compute_luminance_alpha_endpoint_errors(pi, blk, ep, i, best_error[i], format_of_choice[i]);
+		}
 	}
 
 	float* errors_of_best_combination = tmpbuf.errors_of_best_combination;
@@ -1408,8 +1567,63 @@ unsigned int compute_ideal_endpoint_formats(
 	endpoint_format_choice cached_formats[128];
 	bool is_cached[128] { false };
 
+	if (is_opaque_luminance)
+	{
+		float errors[21 - QUANT_6];
+		compute_luminance_endpoint_errors(pi, blk, ep, luminance_format, errors);
+
+		int pairs = partition_count * ((luminance_format >> 2) + 1);
+		int min_quant = QUANT_6;
+		if (encode_hdr_rgb)
+		{
+			min_quant = QUANT_16;
+		}
+
+		int shared_bits = astc::max(3 * partition_count - 4, 0);
+		for (unsigned int i = start_block_mode; i < end_block_mode; i++)
+		{
+			if (qwt_errors[i] >= ERROR_CALC_DEFAULT)
+			{
+				errors_of_best_combination[i] = ERROR_CALC_DEFAULT;
+				continue;
+			}
+
+			int bitcount = qwt_bitcounts[i];
+			endpoint_format_choice& choice = cached_formats[bitcount];
+			if (!is_cached[bitcount])
+			{
+				int quant = quant_mode_table[pairs][bitcount];
+				choice.error = ERROR_CALC_DEFAULT;
+				if (quant >= min_quant)
+				{
+					int shared_quant = quant_mode_table[pairs][bitcount + shared_bits];
+					int score_quant = quant;
+					if (luminance_format == FMT_LUMINANCE)
+					{
+						// Direct L always packs to a common CEM, even at the higher precision
+						score_quant = shared_quant;
+					}
+
+					choice.quant_level = static_cast<uint8_t>(quant);
+					choice.quant_level_mod = static_cast<uint8_t>(shared_quant);
+					std::fill_n(choice.formats, partition_count, static_cast<uint8_t>(luminance_format));
+					choice.error = errors[score_quant - QUANT_6];
+				}
+
+				is_cached[bitcount] = true;
+			}
+
+			float total_error = choice.error + qwt_errors[i];
+			errors_of_best_combination[i] = total_error;
+			if (total_error < error_of_best_combination)
+			{
+				error_of_best_combination = total_error;
+				index_of_best_combination = i;
+			}
+		}
+	}
 	// The block contains 1 partition
-	if (partition_count == 1)
+	else if (partition_count == 1)
 	{
 		for (unsigned int i = start_block_mode; i < end_block_mode; i++)
 		{

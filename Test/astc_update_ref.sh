@@ -24,12 +24,15 @@ echo ""
 # ==================================================================================================
 # Modes used for profiling
 
+# Arm modes
+
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 6 --reference rebuild --encoder ref-$1-sve2_256 -j12
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 6 --reference rebuild --encoder ref-$1-sve2_128 -j12
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 6 --reference rebuild --encoder ref-$1-sve_256 -j12
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 6 --reference rebuild --encoder ref-$1-sve_128 -j12
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 6 --reference rebuild --encoder ref-$1-neon -j12
 
+# x86-64 modes
 
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 8 --reference rebuild --encoder "ref-${1}-avx512" -j12
 #python3 ./Test/astc_test_image.py --test-set all --block-size all --test-quality all --repeats 8 --reference rebuild --encoder "ref-${1}-avx2" -j12
@@ -38,7 +41,7 @@ echo ""
 # ==================================================================================================
 # Modes used for updating reference scores in GitHub
 
-# This only updates records if PSNR is different, to reduce the size of the diff for mid-release
-# development updates, because GitHub doesn't validate profile data.
+# This only updates records if PSNR is different, to reduce diff size for GitHub PRs, because GitHub
+# doesn't validate performance
 
 python3 ./Test/astc_test_image.py --test-set Small --block-size all --test-quality all --repeats 1 --reference rebuild --encoder "ref-${1}-avx2" -j12 --quality-update

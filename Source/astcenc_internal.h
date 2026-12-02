@@ -946,15 +946,21 @@ struct image_block
 	}
 
 	/**
-	 * @brief Get the default alpha value for endpoints that don't store it.
+	 * @brief Get opaque alpha in the compressor's source sample domain.
 	 *
-	 * The default depends on whether the alpha endpoint is LDR or HDR.
+	 * HDR uses the input conversion's biased LNS encoding of 1.0.
 	 *
 	 * @return The alpha value in the scaled range used by the compressor.
 	 */
 	inline float get_default_alpha() const
 	{
-		return this->alpha_lns[0] ? static_cast<float>(0x7800) : static_cast<float>(0xFFFF);
+		// LDR
+		if (!alpha_lns[0])
+		{
+			return static_cast<float>(0xFFFF);
+		}
+		// HDR - use 0x7801 to match the rounding in float_to_lns()
+		return static_cast<float>(0x7801);
 	}
 
 	/**
@@ -976,29 +982,86 @@ struct image_block
 	}
 
 	/**
-	 * @brief Test if this block is a luminance block with constant 1.0 alpha.
+	 * @brief Is this block using HDR RGB values?
+	 *
+	 * @return @c true if HDR RGB.
+	 */
+	inline bool is_hdr_rgb() const
+	{
+		return static_cast<bool>(rgb_lns[0]);
+	}
+
+	/**
+	 * @brief Is this block using HDR alpha values?
+	 *
+	 * @return @c true if HDR alpha.
+	 */
+	inline bool is_hdr_a() const
+	{
+		return static_cast<bool>(alpha_lns[0]);
+	}
+
+	/**
+	 * @brief Test if this block is opaque with constant 1.0 alpha.
+	 *
+	 * @return @c true if the block is an opaque block , @c false otherwise.
+	 */
+	inline bool is_opaque() const
+	{
+		float default_alpha = this->get_default_alpha();
+		return (this->data_min.lane<3>() == default_alpha) &&
+		       (this->data_max.lane<3>() == default_alpha);
+	}
+
+	/**
+	 * @brief Test if this block is a luminance block with opaque alpha.
 	 *
 	 * @return @c true if the block is a luminance block , @c false otherwise.
 	 */
 	inline bool is_luminance() const
 	{
-		float default_alpha = this->get_default_alpha();
-		bool alpha1 = (this->data_min.lane<3>() == default_alpha) &&
-		              (this->data_max.lane<3>() == default_alpha);
-		return this->grayscale && alpha1;
+		return this->grayscale && is_opaque();
 	}
 
 	/**
-	 * @brief Test if this block is a luminance block with variable alpha.
+	 * @brief Test if this block is a luminance block with translucent alpha.
 	 *
 	 * @return @c true if the block is a luminance + alpha block , @c false otherwise.
 	 */
 	inline bool is_luminancealpha() const
 	{
-		float default_alpha = this->get_default_alpha();
-		bool alpha1 = (this->data_min.lane<3>() == default_alpha) &&
-		              (this->data_max.lane<3>() == default_alpha);
-		return this->grayscale && !alpha1;
+		return this->grayscale && !is_opaque();
+	}
+
+	/**
+	 * @brief Select the luminance endpoint family for a grayscale block.
+	 *
+	 * @return The base luminance format, or -1 if a color format search is required.
+	 */
+	inline int get_luminance_endpoint_format() const
+	{
+		if (!grayscale)
+		{
+			return -1;
+		}
+
+		if (is_opaque())
+		{
+			if (is_hdr_rgb())
+			{
+				return FMT_HDR_LUMINANCE_LARGE_RANGE;
+			}
+
+			return FMT_LUMINANCE;
+		}
+
+		// ASTC has no HDR luminance format with alpha
+		if (!is_hdr_rgb() && !is_hdr_a())
+		{
+			return FMT_LUMINANCE_ALPHA;
+		}
+
+		return -1;
 	}
 };
 
