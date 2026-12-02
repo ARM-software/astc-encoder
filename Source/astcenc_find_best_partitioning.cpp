@@ -670,12 +670,12 @@ unsigned int find_best_partition_candidates(
 #if defined(ASTCENC_HAS_NATIVE_QUAD_OPS)
 
 	// Select channel weighting once for all candidates in this block
-	bool is_unweighted = all(blk.channel_weight == vfloat4(1.0f));
+	bool is_unweighted = blk.is_unit_weight();
 
 	if (uses_alpha)
 	{
 		auto compute_errors = compute_partition_errors_rgba_batch;
-		if (blk.grayscale)
+		if (blk.is_grayscale())
 		{
 			if (is_unweighted)
 			{
@@ -768,7 +768,7 @@ unsigned int find_best_partition_candidates(
 			float samec_error = 0.0f;
 
 			// Grayscale partition metrics preserve identical RGB line coefficients
-			if (blk.grayscale)
+			if (blk.is_grayscale())
 			{
 				compute_error_squared_rgba_grayscale(pi,
 				                                     blk,
@@ -818,12 +818,12 @@ unsigned int find_best_partition_candidates(
 	else
 	{
 #if !defined(ASTCENC_HAS_NATIVE_QUAD_OPS)
-		if (blk.grayscale)
+		if (blk.is_grayscale())
 #endif
 		{
 #if defined(ASTCENC_HAS_NATIVE_QUAD_OPS)
 			auto compute_errors = compute_partition_errors_rgb_batch;
-			if (blk.grayscale)
+			if (blk.is_grayscale())
 			{
 				compute_errors = compute_partition_errors_luminance_batch;
 			}

@@ -1365,7 +1365,7 @@ static bool edit_astcenc_config(
 				return true;
 			}
 
-			if ((config.profile == ASTCENC_PRF_LDR) || (config.profile == ASTCENC_PRF_LDR_SRGB))
+			if (config.is_ldr())
 			{
 				float value;
 				bool parse_error = parse_float(argv[argidx - 2], argv[argidx - 1], value);
@@ -1729,7 +1729,7 @@ static void print_astcenc_config(
 
 		printf("    Bitrate:                    %3.2f bpp\n", 128.0 / (config.block_x * config.block_y * config.block_z));
 		printf("    RGB alpha scale weight:     %u\n", (config.flags & ASTCENC_FLG_USE_ALPHA_WEIGHT));
-		if ((config.flags & ASTCENC_FLG_USE_ALPHA_WEIGHT))
+		if (config.uses_alpha_weighting())
 		{
 			printf("    Radius RGB alpha scale:     %u texels\n", config.a_scale_radius);
 		}
@@ -1752,7 +1752,7 @@ static void print_astcenc_config(
 		printf("    Refinement cutoff:          %u iterations\n", config.tune_refinement_limit);
 		printf("    Compressor thread count:    %u\n", cli_config.thread_count);
 
-		if ((config.flags & ASTCENC_FLG_USE_LZ_RDO))
+		if (config.uses_lz_rdo())
 		{
 			printf("    LZ-RDO endpoint history:    %u elements\n", config.tune_lz_rdo_endpoint_history_size);
 			printf("    LZ-RDO weight history:      %u elements\n", config.tune_lz_rdo_weight_history_size);
@@ -2834,9 +2834,7 @@ int astcenc_main(
 		out_bitness = get_output_filename_enforced_bitness(output_filename.c_str());
 		if (out_bitness == 0)
 		{
-			bool is_hdr = (config.profile == ASTCENC_PRF_HDR) ||
-			              (config.profile == ASTCENC_PRF_HDR_RGB_LDR_A);
-			if (is_hdr)
+			if (config.is_hdr())
 			{
 				out_bitness = 16;
 			}
@@ -3021,7 +3019,7 @@ int astcenc_main(
 	// Print metrics in comparison mode
 	if (operation & ASTCENC_STAGE_COMPARE)
 	{
-		bool is_normal_map = config.flags & ASTCENC_FLG_MAP_NORMAL;
+		bool is_normal_map = config.is_normal_map();
 
 		// Use the original image's exposure range for both metrics and preview files
 		if (image_uncomp_in_is_hdr && cli_config.is_hdr_fstop_auto)

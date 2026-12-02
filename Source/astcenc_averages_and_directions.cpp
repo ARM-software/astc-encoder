@@ -682,7 +682,7 @@ void compute_avgs_and_dirs_4_comp(
 	partition_metrics pm[BLOCK_MAX_PARTITIONS],
 	partition_metrics* rgb_metrics
 ) {
-	if (blk.grayscale)
+	if (blk.is_grayscale())
 	{
 		compute_avgs_and_dirs_4_comp_grayscale(pi, blk, pm, rgb_metrics);
 	}
@@ -1089,7 +1089,7 @@ void compute_error_squared_rgba_grayscale(
 	float& uncor_error,
 	float& samec_error
 ) {
-	assert(blk.grayscale);
+	assert(blk.is_grayscale());
 	size_t partition_count = pi.partition_count;
 	promise(partition_count > 0);
 
@@ -1301,7 +1301,7 @@ void compute_partition_errors_luminance_batch(
 	// fit this line exactly, so only the range-dependent weight quantization error remains.
 	// Compute it directly from luminance ranges, avoiding averages, directions, and projections
 
-	assert(blk.grayscale);
+	assert(blk.is_grayscale());
 	assert(blk.is_constant_channel(3));
 
 	unsigned int partition_count = candidates[0]->partition_count;
@@ -1387,7 +1387,7 @@ static ASTCENC_SIMD_INLINE void compute_partition_errors_luminance_alpha_batch_i
 	// Identical RGB residuals use the sum of their channel weights. Accumulation and reduction
 	// follow the RGB batch strategy to preserve SIMD invariance.
 
-	assert(blk.grayscale);
+	assert(blk.is_grayscale());
 
 	unsigned int partition_count = candidates[0]->partition_count;
 
@@ -1594,7 +1594,7 @@ void compute_partition_errors_luminance_alpha_batch_unweighted(
 	float* uncor_errors,
 	float* samec_errors
 ) {
-	assert(all(blk.channel_weight == vfloat4(1.0f)));
+	assert(blk.is_unit_weight());
 
 	compute_partition_errors_luminance_alpha_batch_impl<false>(candidates, blk, weight_imprecision,
 	                                                           uncor_errors, samec_errors);
@@ -1882,7 +1882,7 @@ void compute_partition_errors_rgb_batch_unweighted(
 	float* uncor_errors,
 	float* samec_errors
 ) {
-	assert(all(blk.channel_weight == vfloat4(1.0f)));
+	assert(blk.is_unit_weight());
 
 	compute_partition_errors_rgb_batch_impl<false>(candidates, blk, weight_imprecision,
 	                                               uncor_errors, samec_errors);
@@ -2168,7 +2168,7 @@ void compute_partition_errors_rgba_batch_unweighted(
 	float* uncor_errors,
 	float* samec_errors
 ) {
-	assert(all(blk.channel_weight == vfloat4(1.0f)));
+	assert(blk.is_unit_weight());
 
 	compute_partition_errors_rgba_batch_impl<false>(candidates, blk, weight_imprecision,
 	                                                uncor_errors, samec_errors);

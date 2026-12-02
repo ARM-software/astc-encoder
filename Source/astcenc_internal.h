@@ -749,6 +749,16 @@ public:
 #endif
 
 	/**
+	 * @brief Test whether the block has a single Z slice.
+	 *
+	 * @return @c true if the block is two-dimensional.
+	 */
+	bool is_2d() const
+	{
+		return dim_z == 1;
+	}
+
+	/**
 	 * @brief Get the block mode structure for index @c block_mode.
 	 *
 	 * This function can only return block modes that are enabled by the current compressor config.
@@ -890,8 +900,28 @@ struct image_block
 	 */
 	unsigned int active_channel_mask { 0xF };
 
-	/** @brief Is this grayscale block where R == G == B for all texels? */
-	bool grayscale;
+	/** @brief Do R, G, and B match in every texel? */
+	bool is_grayscale_block;
+
+	/**
+	 * @brief Test whether the block's RGB channels match in every texel.
+	 *
+	 * @return @c true if the block is grayscale.
+	 */
+	bool is_grayscale() const
+	{
+		return is_grayscale_block;
+	}
+
+	/**
+	 * @brief Test whether every channel uses unit error weight.
+	 *
+	 * @return @c true if all four channel weights are 1.0.
+	 */
+	bool is_unit_weight() const
+	{
+		return all(channel_weight == vfloat4(1.0f));
+	}
 
 	/**
 	 * @brief Test if this block supports the L+A specialization.
@@ -900,7 +930,7 @@ struct image_block
 	 */
 	bool is_la_block() const
 	{
-		return active_channel_mask == 0x9 && grayscale;
+		return active_channel_mask == 0x9 && is_grayscale();
 	}
 
 	/** @brief Is the eventual decode using decode_unorm8 rounding? */
@@ -982,6 +1012,16 @@ struct image_block
 	}
 
 	/**
+	 * @brief Test whether the block is grayscale with constant alpha.
+	 *
+	 * @return @c true if the RGB channels match and every texel has the same alpha.
+	 */
+	inline bool is_grayscale_with_const_alpha() const
+	{
+		return is_grayscale() && is_constant_channel(3);
+	}
+
+	/**
 	 * @brief Is this block using HDR RGB values?
 	 *
 	 * @return @c true if HDR RGB.
@@ -1020,7 +1060,7 @@ struct image_block
 	 */
 	inline bool is_luminance() const
 	{
-		return this->grayscale && is_opaque();
+		return is_grayscale() && is_opaque();
 	}
 
 	/**
@@ -1030,7 +1070,7 @@ struct image_block
 	 */
 	inline bool is_luminancealpha() const
 	{
-		return this->grayscale && !is_opaque();
+		return is_grayscale() && !is_opaque();
 	}
 
 	/**
@@ -1040,7 +1080,7 @@ struct image_block
 	 */
 	inline int get_luminance_endpoint_format() const
 	{
-		if (!grayscale)
+		if (!is_grayscale())
 		{
 			return -1;
 		}

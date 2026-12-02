@@ -731,7 +731,7 @@ static void decompress_symbolic_block_raw(
 ) {
 	// The unorm8 rounding for the decode.
 	vmask4 u8_mask(false);
-	if (config.flags & ASTCENC_FLG_USE_DECODE_UNORM8)
+	if (config.uses_decode_unorm8())
 	{
 		u8_mask = vmask4(true);
 	}
@@ -1587,7 +1587,7 @@ static void lz_rdo_optimization_passes(
 
 	// Set up block re-encoding parameters
 	blk.texel_count = bsd->texel_count;
-	blk.decode_unorm8 = config.flags & ASTCENC_FLG_USE_DECODE_UNORM8;
+	blk.decode_unorm8 = config.uses_decode_unorm8();
 
 	// Allocate thread-local resources
 	uint8_t* original_blocks = new uint8_t[MAX_BLOCKS_PER_ITEM * ASTC_BLOCK_BYTES];
@@ -2227,7 +2227,7 @@ void lz_rdo_setup(
 
 	// Choose tile size to be an integer multiple of block size
 	size_t tile_texels_x, tile_texels_y, tile_texels_z;
-	if (bsd->dim_z == 1)
+	if (bsd->is_2d())
 	{
 		// 2D blocks - use approximately 256x256 tiles
 		tile_texels_x = (256 / bsd->dim_x) * bsd->dim_x;
@@ -2276,7 +2276,7 @@ void lz_rdo_setup(
 	// Set up image block
 	image_block blk;
 	blk.texel_count = bsd->texel_count;
-	blk.decode_unorm8 = config.flags & ASTCENC_FLG_USE_DECODE_UNORM8;
+	blk.decode_unorm8 = config.uses_decode_unorm8();
 
 	auto load_func = load_image_block;
 

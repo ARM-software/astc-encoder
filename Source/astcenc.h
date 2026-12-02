@@ -668,6 +668,108 @@ struct astcenc_config
 	 */
 	const char* trace_file_path;
 #endif
+
+#if defined(__cplusplus)
+	/**
+	 * @brief Test if the profile uses LDR color.
+	 *
+	 * @return @c true for either LDR profile.
+	 */
+	bool is_ldr() const
+	{
+		return (profile == ASTCENC_PRF_LDR) || (profile == ASTCENC_PRF_LDR_SRGB);
+	}
+
+	/**
+	 * @brief Test if the profile uses HDR color.
+	 *
+	 * @return @c true for either HDR profile.
+	 */
+	bool is_hdr() const
+	{
+		return (profile == ASTCENC_PRF_HDR) || (profile == ASTCENC_PRF_HDR_RGB_LDR_A);
+	}
+
+	/**
+	 * @brief Test if normal map compression is enabled.
+	 *
+	 * @return @c true if normal map compression is enabled.
+	 */
+	bool is_normal_map() const
+	{
+		return (flags & ASTCENC_FLG_MAP_NORMAL) != 0;
+	}
+
+	/**
+	 * @brief Test if RGBM map compression is enabled.
+	 *
+	 * @return @c true if RGBM map compression is enabled.
+	 */
+	bool is_rgbm() const
+	{
+		return (flags & ASTCENC_FLG_MAP_RGBM) != 0;
+	}
+
+	/**
+	 * @brief Test if the configuration requests decode_unorm8 rounding.
+	 *
+	 * @return @c true if the decode_unorm8 flag is set.
+	 */
+	bool uses_decode_unorm8() const
+	{
+		return (flags & ASTCENC_FLG_USE_DECODE_UNORM8) != 0;
+	}
+
+	/**
+	 * @brief Test if RGB errors are weighted by alpha.
+	 *
+	 * @return @c true if alpha weighting is enabled.
+	 */
+	bool uses_alpha_weighting() const
+	{
+		return (flags & ASTCENC_FLG_USE_ALPHA_WEIGHT) != 0;
+	}
+
+	/**
+	 * @brief Test if the configuration requests perceptual error metrics.
+	 *
+	 * @return @c true if the perceptual flag is set.
+	 */
+	bool is_perceptual() const
+	{
+		return (flags & ASTCENC_FLG_USE_PERCEPTUAL) != 0;
+	}
+
+	/**
+	 * @brief Test if the configuration is for a decompress-only context.
+	 *
+	 * @return @c true if compression is disabled.
+	 */
+	bool is_decompress_only() const
+	{
+		return (flags & ASTCENC_FLG_DECOMPRESS_ONLY) != 0;
+	}
+
+	/**
+	 * @brief Test if decompression is limited to images compressed by the same context.
+	 *
+	 * @return @c true if the self-decompression flag is set.
+	 */
+	bool is_self_decompress_only() const
+	{
+		return (flags & ASTCENC_FLG_SELF_DECOMPRESS_ONLY) != 0;
+	}
+
+	/**
+	 * @brief Test if the configuration requests LZ-RDO encoding.
+	 *
+	 * @return @c true if the LZ-RDO flag is set.
+	 */
+	bool uses_lz_rdo() const
+	{
+		return (flags & ASTCENC_FLG_USE_LZ_RDO) != 0;
+	}
+#endif
 };
 
 /**

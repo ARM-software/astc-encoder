@@ -587,7 +587,7 @@ bool compute_ideal_colors_and_weights_1plane(
 	if (uses_alpha)
 	{
 		compute_ideal_colors_and_weights_4_comp(blk, pi, ei, rgb_metrics);
-		return blk.grayscale;
+		return blk.is_grayscale();
 	}
 
 	compute_ideal_colors_and_weights_3_comp(blk, pi, ei, 3, rgb_metrics);

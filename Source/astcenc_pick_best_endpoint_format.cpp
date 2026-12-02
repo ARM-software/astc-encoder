@@ -323,7 +323,7 @@ static void compute_encoding_choice_errors(
 
 	// Select channel weighting once for all partitions
 	auto compute_errors = compute_error_squared_rgb_single_partition<true>;
-	bool is_unweighted = all(blk.channel_weight == vfloat4(1.0f));
+	bool is_unweighted = blk.is_unit_weight();
 	if (is_unweighted)
 	{
 		compute_errors = compute_error_squared_rgb_single_partition<false>;

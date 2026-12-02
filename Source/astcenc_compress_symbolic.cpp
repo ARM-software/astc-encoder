@@ -564,9 +564,9 @@ static float compress_symbolic_block_for_partition_1plane(
 	int max_weight_quant = astc::min(static_cast<int>(QUANT_32), quant_limit);
 
 	// Select channel weighting once for all candidate scores
-	bool is_unweighted = all(blk.channel_weight == vfloat4(1.0f));
+	bool is_unweighted = blk.is_unit_weight();
 	auto compute_difference = &compute_symbolic_block_difference_1plane;
-	if ((partition_count == 1) && !(config.flags & ASTCENC_FLG_MAP_RGBM))
+	if ((partition_count == 1) && !config.is_rgbm())
 	{
 		compute_difference = &compute_symbolic_block_difference_1plane_1partition;
 		if (is_unweighted)
@@ -959,7 +959,7 @@ static float compress_symbolic_block_for_partition_2planes(
 
 	// Select channel weighting once for all candidate scores
 	auto compute_difference = &compute_symbolic_block_difference_2plane;
-	bool is_unweighted = all(blk.channel_weight == vfloat4(1.0f));
+	bool is_unweighted = blk.is_unit_weight();
 	if (is_unweighted)
 	{
 		compute_difference = &compute_symbolic_block_difference_2plane_unweighted;
@@ -1574,7 +1574,7 @@ static bool try_encode_exact_luminance(
 	uint8_t pcb[16]
 ) {
 	// Only try up for 2D and up to 6x5 - anything higher lacks bitrate to do this
-	if ((bsd.texel_count > 30) || (bsd.dim_z != 1))
+	if ((bsd.texel_count > 30) || !bsd.is_2d())
 	{
 		return false;
 	}
@@ -1706,7 +1706,7 @@ void compress_block(
 	float block_is_la_scale = block_is_la ? 1.0f / 1.05f : 1.0f;
 
 	// Grayscale blocks can only separate alpha, so constant alpha needs no dual-plane search
-	bool block_skip_two_plane = blk.grayscale && blk.is_constant_channel(3);
+	bool block_skip_two_plane = blk.is_grayscale_with_const_alpha();
 	int max_partitions = ctx.config.tune_partition_count_limit;
 
 	unsigned int requested_partition_indices[3] {
@@ -1744,8 +1744,7 @@ void compress_block(
 		scb.partition_count = 0;
 
 		// Encode as FP16 if using HDR
-		if ((decode_mode == ASTCENC_PRF_HDR) ||
-		    (decode_mode == ASTCENC_PRF_HDR_RGB_LDR_A))
+		if (ctx.config.is_hdr())
 		{
 			scb.block_type = SYM_BTYPE_CONST_F16;
 			vint4 color_f16 = float_to_float16(blk.origin_texel);
@@ -1821,7 +1820,7 @@ void compress_block(
 
 		// Can't enable "only_always" for 3D blocks since no "always" block modes are available
 		(void)compress_symbolic_block_for_partition_1plane(
-		    ctx.config, bsd, blk, bsd.dim_z == 1,
+		    ctx.config, bsd, blk, bsd.is_2d(),
 		    error_threshold * errorval_mult[1] * errorval_overshoot,
 		    1, 0,  workscb, tmpbuf, QUANT_32);
 		symbolic_to_physical(bsd, workscb, restricted_pcb);
@@ -1840,7 +1839,7 @@ void compress_block(
 	// Only enable MODE0 fast path if enabled
 	// Never enable for 3D blocks as no "always" block modes are available
 	int start_trial = 1;
-	if ((ctx.config.tune_search_mode0_enable >= TUNE_MIN_SEARCH_MODE0) && (bsd.dim_z == 1))
+	if ((ctx.config.tune_search_mode0_enable >= TUNE_MIN_SEARCH_MODE0) && bsd.is_2d())
 	{
 		start_trial = 0;
 	}
@@ -1884,7 +1883,7 @@ void compress_block(
 
 	if (!block_skip_two_plane)
 	{
-		if (blk.grayscale)
+		if (blk.is_grayscale())
 		{
 			plane_component_count = 1;
 		}
@@ -1911,7 +1910,7 @@ void compress_block(
 			continue;
 		}
 
-		if (blk.grayscale && i != 3)
+		if (blk.is_grayscale() && i != 3)
 		{
 			trace_add_data("skip", "grayscale block");
 			continue;
@@ -2020,8 +2019,7 @@ END_OF_TESTS:
 #endif
 
 		vfloat4 color = clamp(0.0f, 65535.0f, blk.data_mean);
-		if ((decode_mode == ASTCENC_PRF_HDR) ||
-		    (decode_mode == ASTCENC_PRF_HDR_RGB_LDR_A))
+		if (ctx.config.is_hdr())
 		{
 			// Convert the LNS mean back to FP16, keeping LDR alpha in linear space
 			vint4 color_f16 = lns_to_sf16(float_to_int(color));
