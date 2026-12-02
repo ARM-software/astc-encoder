@@ -733,6 +733,46 @@ static ASTCENC_SIMD_INLINE uint64_t read_ise_group_packed(
 }
 
 /**
+ * @brief Store the lowest bytes of a 64-bit word to an unaligned address.
+ *
+ * @param[in]  value   The packed little-endian bytes to store.
+ * @param[out] p       The destination address.
+ * @param[in]  count   The number of bytes to store, in [0, 8].
+ */
+static ASTCENC_SIMD_INLINE void store_nbytes_u64(
+	uint64_t value,
+	uint8_t* p,
+	unsigned int count
+) {
+	if (count == 8)
+	{
+		std::memcpy(p, &value, 8);
+		return;
+	}
+
+	if (count & 4)
+	{
+		uint32_t lo = static_cast<uint32_t>(value);
+		std::memcpy(p, &lo, 4);
+		value >>= 32;
+		p += 4;
+	}
+
+	if (count & 2)
+	{
+		uint16_t lo = static_cast<uint16_t>(value);
+		std::memcpy(p, &lo, 2);
+		value >>= 16;
+		p += 2;
+	}
+
+	if (count & 1)
+	{
+		*p = static_cast<uint8_t>(value);
+	}
+}
+
+/**
  * @brief Decode binary-only ISE values using packed byte-lane expansion.
  *
  * @tparam Bits   The number of bits per value, in the range 1..8.
@@ -750,54 +790,61 @@ static ASTCENC_SIMD_INLINE void decode_ise_bits_packed(
 	unsigned int bit_offset
 ) {
 	// Seven eight-bit values still fit a word when the sequence starts between bytes
-	unsigned int group_size = 8;
-	if constexpr (Bits == 8)
-	{
-		group_size = 7;
-	}
+	constexpr unsigned int group_size = (Bits == 8) ? 7 : 8;
+	constexpr unsigned int group_bits = group_size * Bits;
+	constexpr uint64_t group_mask = (group_bits == 64) ? ~0ull : ((1ull << group_bits) - 1);
 
 	// Select Bits low positions per byte so deposited values occupy separate byte lanes
-	uint64_t lane_mask = 0x0101010101010101ull * ((1ull << Bits) - 1);
+	constexpr uint64_t lane_mask = 0x0101010101010101ull * ((1ull << Bits) - 1);
 
 	// Include the initial offset when finding the end of the readable input
 	unsigned int input_bytes = (bit_offset + count * Bits + 7) / 8;
 
-	for (unsigned int i = 0; i < count; i += group_size)
+	unsigned int i = 0;
+	if (input_bytes >= 8)
 	{
-		// Limit the last group to the encoded values that remain
-		unsigned int value_count = astc::min(group_size, count - i);
-		promise(value_count <= group_size);
-
-		unsigned int bit_count = value_count * Bits;
-		uint64_t packed;
-
-		if (input_bytes >= 8)
+		unsigned int max_byte_offset = input_bytes - 8;
+		for (; i + group_size <= count; i += group_size)
 		{
 			// Move the final word load backward when needed to stay inside the input
-			unsigned int byte_offset = astc::min(bit_offset >> 3, input_bytes - 8);
+			unsigned int byte_offset = astc::min(bit_offset >> 3, max_byte_offset);
+			uint64_t packed;
+			std::memcpy(&packed, input_data + byte_offset, 8);
+			packed = (packed >> (bit_offset - 8 * byte_offset)) & group_mask;
+
+			// Spread consecutive input fields into the low bits of separate output bytes
+			uint64_t decoded = deposit_bits(packed, lane_mask);
+			store_nbytes_u64(decoded, output_data + i, group_size);
+			bit_offset += group_bits;
+		}
+
+		if (i < count)
+		{
+			unsigned int value_count = count - i;
+			unsigned int bit_count = value_count * Bits;
+			unsigned int byte_offset = astc::min(bit_offset >> 3, max_byte_offset);
+			uint64_t packed;
 			std::memcpy(&packed, input_data + byte_offset, 8);
 			packed = extract_bit_range(packed, bit_offset - 8 * byte_offset, bit_count);
-		}
-		else
-		{
-			// Read only the available bytes when the input is smaller than a word
-			packed = read_ise_group_packed(input_data, bit_offset, bit_count);
-		}
 
-		// Spread consecutive input fields into the low bits of separate output bytes
-		uint64_t decoded = deposit_bits(packed, lane_mask);
-		if (value_count == 8)
-		{
-			std::memcpy(output_data + i, &decoded, 8);
+			uint64_t decoded = deposit_bits(packed, lane_mask);
+			store_nbytes_u64(decoded, output_data + i, value_count);
 		}
-		else
+	}
+	else
+	{
+		for (; i < count; i += group_size)
 		{
-			// Preserve caller bytes beyond the decoded values when storing a partial word
-			vint4 tail(static_cast<int>(decoded), static_cast<int>(decoded >> 32), 0, 0);
-			store_nbytes(tail, output_data + i, value_count);
-		}
+			unsigned int value_count = astc::min(group_size, count - i);
+			promise(value_count <= group_size);
 
-		bit_offset += bit_count;
+			unsigned int bit_count = value_count * Bits;
+			uint64_t packed = read_ise_group_packed(input_data, bit_offset, bit_count);
+
+			uint64_t decoded = deposit_bits(packed, lane_mask);
+			store_nbytes_u64(decoded, output_data + i, value_count);
+			bit_offset += bit_count;
+		}
 	}
 }
 
@@ -834,31 +881,71 @@ static ASTCENC_SIMD_INLINE void decode_ise_radix_packed(
 	constexpr uint64_t byte_mask = 0xFFFFFFFFFFFFFFFFull >> (64 - GroupSize * 8);
 	constexpr uint64_t lane_mask = byte_mask / 255 * value_mask;
 
-	for (unsigned int i = 0; i < count; i += GroupSize)
-	{
-		unsigned int value_count = astc::min(GroupSize, count - i);
-		promise(value_count <= GroupSize);
+	unsigned int total_bits = count * Bits + (count * RadixBits + GroupSize - 1) / GroupSize;
+	unsigned int input_bytes = (bit_offset + total_bits + 7) / 8;
 
-		// Bound partial-group reads so omitted high radix-code bits decode as zero
-		unsigned int radix_bit_count = value_count * RadixBits;
-		radix_bit_count = (radix_bit_count + GroupSize - 1) / GroupSize;
-		unsigned int bit_count = value_count * Bits + radix_bit_count;
-		uint64_t packed = read_ise_group_packed(input_data, bit_offset, bit_count);
-
-		// Expand the radix digits into high bits and merge the low binary fields
+	auto decode_group = [&](uint64_t packed) -> uint64_t {
 		uint64_t radix_code = compress_bits(packed, code_mask);
 		unsigned int code = static_cast<unsigned int>(radix_code);
 		uint64_t decoded = radix_table[code] << Bits;
-		uint64_t low_bits = compress_bits(packed, low_mask);
-		decoded |= deposit_bits(low_bits, lane_mask);
+		if constexpr (Bits > 0)
+		{
+			uint64_t low_bits = compress_bits(packed, low_mask);
+			decoded |= deposit_bits(low_bits, lane_mask);
+		}
+		return decoded;
+	};
 
-		// Preserve caller bytes beyond the end of the decoded sequence
-		int low_word = static_cast<int>(decoded);
-		int high_word = static_cast<int>(decoded >> 32);
-		vint4 values(low_word, high_word, 0, 0);
-		store_nbytes(values, output_data + i, value_count);
+	unsigned int i = 0;
+	if (input_bytes >= 8)
+	{
+		unsigned int max_byte_offset = input_bytes - 8;
+		for (; i + GroupSize <= count; i += GroupSize)
+		{
+			unsigned int byte_offset = astc::min(bit_offset >> 3, max_byte_offset);
+			uint64_t packed;
+			std::memcpy(&packed, input_data + byte_offset, 8);
+			packed = (packed >> (bit_offset - 8 * byte_offset)) & group_mask;
 
-		bit_offset += bit_count;
+			uint64_t decoded = decode_group(packed);
+			store_nbytes_u64(decoded, output_data + i, GroupSize);
+			bit_offset += group_bits;
+		}
+
+		if (i < count)
+		{
+			unsigned int value_count = count - i;
+			unsigned int radix_bit_count = (value_count * RadixBits + GroupSize - 1) / GroupSize;
+			unsigned int bit_count = value_count * Bits + radix_bit_count;
+
+			unsigned int byte_offset = astc::min(bit_offset >> 3, max_byte_offset);
+			uint64_t packed;
+			std::memcpy(&packed, input_data + byte_offset, 8);
+			packed = extract_bit_range(packed, bit_offset - 8 * byte_offset, bit_count);
+
+			uint64_t decoded = decode_group(packed);
+			store_nbytes_u64(decoded, output_data + i, value_count);
+		}
+	}
+	else
+	{
+		for (; i + GroupSize <= count; i += GroupSize)
+		{
+			uint64_t packed = read_ise_group_packed(input_data, bit_offset, group_bits);
+			uint64_t decoded = decode_group(packed);
+			store_nbytes_u64(decoded, output_data + i, GroupSize);
+			bit_offset += group_bits;
+		}
+
+		if (i < count)
+		{
+			unsigned int value_count = count - i;
+			unsigned int radix_bit_count = (value_count * RadixBits + GroupSize - 1) / GroupSize;
+			unsigned int bit_count = value_count * Bits + radix_bit_count;
+			uint64_t packed = read_ise_group_packed(input_data, bit_offset, bit_count);
+			uint64_t decoded = decode_group(packed);
+			store_nbytes_u64(decoded, output_data + i, value_count);
+		}
 	}
 }
 
