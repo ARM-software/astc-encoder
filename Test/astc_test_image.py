@@ -213,7 +213,8 @@ def run_configuration(args: argparse.Namespace, quality: str, test_set_name: str
     cases = select_test_cases(test_set, args.block_sizes, args.test_qual, args.pairwise)
     cases = [case for case in cases if case.quality == quality]
 
-    results = run_test_set(target.encoder, test_set, quality, cases, args.run_options, reference)
+    results = run_test_set(target.encoder, test_set, quality, cases, args.run_options, reference,
+                           hide_passing=args.hide_passing)
 
     # Quality-only updates retain stored timing data even when scores change
     test_csv = target.out_dir / f'astc_{target.name}_{quality}_results.csv'
@@ -321,6 +322,10 @@ def add_run_arguments(parser: argparse.ArgumentParser) -> None:
         '--keep-output', dest='keep_output', default=False,
         action='store_true',
         help='keep image output')
+
+    parser.add_argument(
+        '--hide-passing', action='store_true',
+        help='hide per-image progress and passing comparison rows')
 
     parser.add_argument(
         '-j', dest='threads', default=None, type=int,
