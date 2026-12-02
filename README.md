@@ -83,7 +83,7 @@ than the AVX2 build on some hardware.
 For Arm we provide multiple SIMD builds. From the baseline ISA to the latest
 ISA, we ship:
 
-* `astcenc-neon` - uses NEON
+* `astcenc-neon` - uses NEON and DotProduct
 * `astcenc-sve_128` - uses 128-bit SVE
 * `astcenc-sve_256` - uses 256-bit SVE
 * `astcenc-sve2_128` - uses 128-bit SVE2 and BitPerm

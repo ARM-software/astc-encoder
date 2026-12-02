@@ -54,6 +54,9 @@ header from the same release to avoid compatibility issues.
   * **Feature:** Add an AVX-512 SIMD backend to the library, with a
     corresponding command line tool variant operating on 512-bit vectors.
   * **Build Change:** AVX2 builds now also require BMI and BMI2.
+  * **Build Change:** NEON builds with Clang, ClangCL, or GCC now target the
+    Arm dot-product extension introduced with Armv8.2-A by default. Set
+    `-DASTCENC_NEON_DOTPROD=OFF` to build for older Arm64 CPUs.
   * **Build Change:** Remove the SSE2 backend. The minimum x86-64 SIMD target
     is SSE4.1 and POPCNT; use the None backend for older CPUs.
   * **Feature:** Add 128-bit and 256-bit SVE2 backends requiring BitPerm,
@@ -101,6 +104,9 @@ header from the same release to avoid compatibility issues.
     specialization, saving one multiply.
   * **Optimization:** Directly copy non-decimated weight grids when unpacking
     symbolic blocks, avoiding redundant interpolation.
+  * **Optimization:** Use native dot products and simplify mask reduction in
+    NEON. Use immediate shifts and native absolute value in NEON and
+    four-lane SVE.
   * **Optimization:** Use SoA-style SIMD batches for k-means cluster assignment.
   * **Optimization:** Avoid constructing three- and four-partition
     endpoint-format combinations that exceed the allowed endpoint integer

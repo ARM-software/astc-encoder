@@ -34,15 +34,24 @@ cd build
 cmake -G "Visual Studio 17 2022" -T ClangCL -DCMAKE_INSTALL_PREFIX=..\ ^
     -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON ..
 
+# Arm64 using a Visual Studio solution
+cmake -G "Visual Studio 17 2022" -A ARM64 -T ClangCL -DCMAKE_INSTALL_PREFIX=..\ ^
+    -DASTCENC_ISA_NEON=ON ..
+
 # x86-64 using NMake
 cmake -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=..\ ^
     -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON ..
 ```
 
 A single CMake configure can build multiple binaries for a single target CPU
-architecture, for example building x64 for both SSE4.1 and AVX2. Each binary name
-will include the build variant as a postfix. It is possible to build any set of
-the supported SIMD variants by enabling only the ones you require.
+architecture, for example building x64 for both SSE4.1 and AVX2. Each binary
+name will include the build variant as a postfix. It is possible to build any
+set of the supported SIMD variants by enabling only the ones you require.
+
+On Windows Arm64, the ClangCL NEON build enables the Arm dot-product extension
+by default. The dot-product CLI requires Windows 11 or newer for CPU feature
+detection. Set `-DASTCENC_NEON_DOTPROD=OFF` to build for older Arm64 systems.
+The MSVC toolset uses baseline NEON by default.
 
 ### Building
 
@@ -93,6 +102,11 @@ A single CMake configure can build multiple binaries for a single target CPU
 architecture, for example building x64 for both SSE4.1 and AVX2. Each binary name
 will include the build variant as a postfix. It is possible to build any set of
 the supported SIMD variants by enabling only the ones you require.
+
+NEON builds with Clang or GCC target the Arm dot-product extension introduced
+with Armv8.2-A by default. Set `-DASTCENC_NEON_DOTPROD=OFF` to leave ISA
+selection to the toolchain when targeting older Arm64 CPUs. Library users must
+select a build that matches the host CPU.
 
 For macOS, we additionally support the ability to build a universal binary.
 This build includes SSE4.1 (`x86_64`), AVX2 (`x86_64h`), and NEON (`arm64`)
@@ -305,6 +319,9 @@ CMake command line when configuring.
 Builds of the command line utility for Android are not officially supported,
 but can be a useful development build for testing on e.g. different Arm CPU
 microarchitectures.
+
+The NEON example below targets Arm64 devices with dot-product support. Add
+`-DASTCENC_NEON_DOTPROD=OFF` when targeting older devices.
 
 The build script below shows one possible route to building the command line
 tool for Android. Once built the application can be pushed to, e.g.,
