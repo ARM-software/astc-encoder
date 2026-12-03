@@ -513,6 +513,13 @@ struct astcenc_config
 	unsigned int tune_4partition_index_limit;
 
 	/**
+	 * @brief The maximum number of partition indices searched for simple blocks.
+	 *
+	 * Valid values are between 1 and 1024.
+	 */
+	unsigned int tune_simple_block_partition_index_limit;
+
+	/**
 	 * @brief The maximum centile for block modes searched (-blockmodelimit).
 	 *
 	 * Valid values are between 1 and 100.
@@ -572,6 +579,13 @@ struct astcenc_config
 	 * reached.
 	 */
 	float tune_mse_overshoot;
+
+	/**
+	 * @brief The error multiplier for perpendicular split search.
+	 *
+	 * The best one-partition fit error must exceed this multiple of the block error target.
+	 */
+	float tune_perp_split_error_factor;
 
 	/**
 	 * @brief The threshold for skipping 3.1/4.1 trials (-2partitionlimitfactor).

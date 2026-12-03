@@ -1944,8 +1944,9 @@ void compute_error_squared_rgba_grayscale(
  * @param      partition_count          The number of partitions in the block.
  * @param      partition_search_limit   The number of candidate partition encodings to trial.
  * @param[out] best_partitions          The best partition candidates.
- * @param      requested_candidates     The number of requested partitionings. May return fewer if
- *                                      candidates are not available.
+ * @param      requested_candidates     The maximum number of partitionings to return.
+ * @param      perp_split_search        Whether to try a perpendicular split in a 2D two-partition
+ *                                      search using all texels.
  *
  * @return The actual number of candidates returned.
  */
@@ -1955,7 +1956,8 @@ unsigned int find_best_partition_candidates(
 	unsigned int partition_count,
 	unsigned int partition_search_limit,
 	unsigned int best_partitions[TUNE_MAX_PARTITIONING_CANDIDATES],
-	unsigned int requested_candidates);
+	unsigned int requested_candidates,
+	bool perp_split_search);
 
 /* ============================================================================
   Functionality for managing images and image related data.

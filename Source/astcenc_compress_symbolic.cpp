@@ -1944,12 +1944,31 @@ void compress_block(
 	for (int partition_count = 2; partition_count <= max_partitions; partition_count++)
 	{
 		unsigned int partition_indices[TUNE_MAX_PARTITIONING_CANDIDATES];
-
 		unsigned int requested_indices = requested_partition_indices[partition_count - 2];
+
+		// Try a perpendicular color split to select partitionings when one-partition fit is poor
+		// This tries to partition across the line of the PCA axis rather than along it
+		bool use_perp_split_search = false;
+		float perp_split_search_error = error_threshold * ctx.config.tune_perp_split_error_factor;
+		float perp_split_search_correl = 0.99f;
+
+		// Only supported for 2D two-partition searches that use every texel
+		if (bsd.is_2d() && (partition_count == 2) && (bsd.texel_count <= BLOCK_MAX_KMEANS_TEXELS))
+		{
+			bool is_perc_rgb =  ctx.config.is_ldr() && ctx.config.is_perceptual()
+			                 && !blk.is_grayscale();
+
+			bool is_blk_supported =  (blk.is_unit_weight() || blk.is_la_block() || is_perc_rgb)
+			                      && !blk.is_grayscale_with_const_alpha();
+
+			bool is_triggered =  (scb.errorval > perp_split_search_error)
+			                  && (lowest_correl < perp_split_search_correl);
+
+			use_perp_split_search = is_blk_supported && is_triggered;
+		}
 
 		// Strongly correlated colors with a good one-partition fit need fewer partitionings
 		// This frees up performance for -thorough that we can spend on residual search instead
-		constexpr unsigned int simple_block_max_partition_indices = 48;
 		constexpr unsigned int simple_block_texel_threshold = 36;
 		float simple_block_error_threshold = error_threshold * 40.0f;
 
@@ -1957,14 +1976,16 @@ void compress_block(
 		                     && blk.texel_count <= simple_block_texel_threshold;
 		if (is_simple_block)
 		{
-			requested_indices = astc::min(requested_indices, simple_block_max_partition_indices);
+			requested_indices = astc::min(requested_indices,
+			                              ctx.config.tune_simple_block_partition_index_limit);
 		}
 
 		unsigned int requested_trials = requested_partition_trials[partition_count - 2];
 		requested_trials = astc::min(requested_trials, requested_indices);
 
 		unsigned int actual_trials = find_best_partition_candidates(
-		    bsd, blk, partition_count, requested_indices, partition_indices, requested_trials);
+		    bsd, blk, partition_count, requested_indices, partition_indices, requested_trials,
+		    use_perp_split_search);
 
 		float best_error_in_prev = best_errorvals_for_pcount[partition_count - 2];
 
