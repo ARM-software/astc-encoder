@@ -17,6 +17,12 @@
 
 /**
  * @brief Compression quality preset configurations.
+ *
+ * The preset tables cover these ranges.
+ *
+ * - High bitrate (@c preset_configs_high) applies to blocks with fewer than 25 texels.
+ * - Medium bitrate (@c preset_configs_mid) applies to blocks with 25 through 63 texels.
+ * - Low bitrate (@c preset_configs_low) applies to blocks with 64 or more texels.
  */
 
 #if !defined(ASTCENC_PRESET_CONFIGS_INCLUDED)
@@ -60,6 +66,12 @@ struct astcenc_preset_config
 
 	/** @brief The maximum number of iterative refinements applied. */
 	unsigned int tune_refinement_limit;
+
+	/** @brief Extra relative error allowed before the first weight refinement. */
+	float tune_refinement_entry_margin;
+
+	/** @brief Relative error allowance per remaining refinement iteration. */
+	float tune_refinement_iteration_margin;
 
 	/** @brief The number of trial candidates per mode search. */
 	unsigned int tune_candidate_limit;
@@ -124,6 +136,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_high {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 43,
 		.tune_refinement_limit                   = 2,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 2,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -151,6 +165,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_high {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 61,
 		.tune_refinement_limit                   = 3,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 3,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -178,6 +194,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_high {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 77,
 		.tune_refinement_limit                   = 3,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.055f,
 		.tune_candidate_limit                    = 3,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -205,6 +223,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_high {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 94,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.085f,
+		.tune_refinement_iteration_margin        = 0.07f,
 		.tune_candidate_limit                    = 4,
 		.tune_2partitioning_candidate_limit      = 3,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -232,6 +252,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_high {{
 		.tune_simple_block_partition_index_limit = 96,
 		.tune_block_mode_limit                   = 98,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.09f,
+		.tune_refinement_iteration_margin        = 0.08f,
 		.tune_candidate_limit                    = 6,
 		.tune_2partitioning_candidate_limit      = 7,
 		.tune_3partitioning_candidate_limit      = 6,
@@ -259,6 +281,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_high {{
 		.tune_simple_block_partition_index_limit = 512,
 		.tune_block_mode_limit                   = 100,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.10f,
+		.tune_refinement_iteration_margin        = 0.10f,
 		.tune_candidate_limit                    = 8,
 		.tune_2partitioning_candidate_limit      = 8,
 		.tune_3partitioning_candidate_limit      = 8,
@@ -292,6 +316,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_mid {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 43,
 		.tune_refinement_limit                   = 2,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 2,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -319,6 +345,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_mid {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 61,
 		.tune_refinement_limit                   = 3,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 3,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -346,6 +374,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_mid {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 77,
 		.tune_refinement_limit                   = 3,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 3,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -373,6 +403,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_mid {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 94,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.06f,
 		.tune_candidate_limit                    = 4,
 		.tune_2partitioning_candidate_limit      = 3,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -400,6 +432,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_mid {{
 		.tune_simple_block_partition_index_limit = 96,
 		.tune_block_mode_limit                   = 98,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.09f,
+		.tune_refinement_iteration_margin        = 0.07f,
 		.tune_candidate_limit                    = 5,
 		.tune_2partitioning_candidate_limit      = 6,
 		.tune_3partitioning_candidate_limit      = 6,
@@ -427,6 +461,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_mid {{
 		.tune_simple_block_partition_index_limit = 512,
 		.tune_block_mode_limit                   = 100,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.10f,
+		.tune_refinement_iteration_margin        = 0.10f,
 		.tune_candidate_limit                    = 8,
 		.tune_2partitioning_candidate_limit      = 8,
 		.tune_3partitioning_candidate_limit      = 8,
@@ -460,6 +496,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 40,
 		.tune_refinement_limit                   = 2,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 2,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -487,6 +525,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 60,
 		.tune_refinement_limit                   = 3,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 3,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -514,6 +554,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 77,
 		.tune_refinement_limit                   = 3,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 3,
 		.tune_2partitioning_candidate_limit      = 2,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -541,6 +583,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_simple_block_partition_index_limit = 48,
 		.tune_block_mode_limit                   = 93,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 4,
 		.tune_2partitioning_candidate_limit      = 3,
 		.tune_3partitioning_candidate_limit      = 2,
@@ -568,6 +612,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_simple_block_partition_index_limit = 96,
 		.tune_block_mode_limit                   = 98,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 5,
 		.tune_2partitioning_candidate_limit      = 6,
 		.tune_3partitioning_candidate_limit      = 4,
@@ -595,6 +641,8 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_simple_block_partition_index_limit = 512,
 		.tune_block_mode_limit                   = 100,
 		.tune_refinement_limit                   = 4,
+		.tune_refinement_entry_margin            = 0.08f,
+		.tune_refinement_iteration_margin        = 0.045f,
 		.tune_candidate_limit                    = 8,
 		.tune_2partitioning_candidate_limit      = 8,
 		.tune_3partitioning_candidate_limit      = 8,

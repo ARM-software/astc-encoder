@@ -833,10 +833,11 @@ static float compress_symbolic_block_for_partition_1plane(
 				trace_add_data("error_prerealign", errorval);
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 
-				// Stop candidates unlikely to beat the best block. Refinement averages 3.5%
-				// improvement per iteration; allow 4.5% plus an extra 8% for the first iteration.
+				// Allow extra headroom before the first weight refinement
 				unsigned int iters_remaining = config.tune_refinement_limit - l;
-				float threshold = (0.045f * static_cast<float>(iters_remaining)) + 1.08f;
+				float entry_factor = 1.0f + config.tune_refinement_entry_margin;
+				float threshold = config.tune_refinement_iteration_margin *
+				                  static_cast<float>(iters_remaining) + entry_factor;
 				if (errorval > (threshold * best_errorval_in_scb))
 				{
 					break;
@@ -894,10 +895,10 @@ static float compress_symbolic_block_for_partition_1plane(
 			trace_add_data("error_postrealign", errorval);
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 
-			// Stop candidates unlikely to beat the best block. Allow 4.5% improvement per remaining
-			// iteration, above the observed 3.5% average.
+			// Allow for improvement only in the iterations that remain after this pass
 			unsigned int iters_remaining = config.tune_refinement_limit - 1 - l;
-			float threshold = (0.045f * static_cast<float>(iters_remaining)) + 1.0f;
+			float threshold = config.tune_refinement_iteration_margin *
+			                  static_cast<float>(iters_remaining) + 1.0f;
 			if (errorval > (threshold * best_errorval_in_scb))
 			{
 				break;
@@ -1213,10 +1214,11 @@ static float compress_symbolic_block_for_partition_2planes(
 				trace_add_data("error_prerealign", errorval);
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 
-				// Stop candidates unlikely to beat the best block. Refinement averages 3.5%
-				// improvement per iteration; allow 4.5% plus an extra 8% for the first iteration.
+				// Allow extra headroom before the first weight refinement
 				unsigned int iters_remaining = config.tune_refinement_limit - l;
-				float threshold = (0.045f * static_cast<float>(iters_remaining)) + 1.08f;
+				float entry_factor = 1.0f + config.tune_refinement_entry_margin;
+				float threshold = config.tune_refinement_iteration_margin *
+				                  static_cast<float>(iters_remaining) + entry_factor;
 				if (errorval > (threshold * best_errorval_in_scb))
 				{
 					break;
@@ -1267,10 +1269,10 @@ static float compress_symbolic_block_for_partition_2planes(
 			trace_add_data("error_postrealign", errorval);
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 
-			// Stop candidates unlikely to beat the best block. Allow 4.5% improvement per remaining
-			// iteration, above the observed 3.5% average.
+			// Allow for improvement only in the iterations that remain after this pass
 			unsigned int iters_remaining = config.tune_refinement_limit - 1 - l;
-			float threshold = (0.045f * static_cast<float>(iters_remaining)) + 1.0f;
+			float threshold = config.tune_refinement_iteration_margin *
+			                  static_cast<float>(iters_remaining) + 1.0f;
 			if (errorval > (threshold * best_errorval_in_scb))
 			{
 				break;
