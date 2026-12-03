@@ -1133,6 +1133,21 @@ static float compress_symbolic_block_for_partition_2planes(
 		       bm_packed_index < static_cast<int>(bsd.block_mode_count_1plane_2plane_selected));
 		const block_mode& qw_bm = bsd.block_modes[bm_packed_index];
 
+		// The RGB-scale penalty compares a line through the origin with a line through the mean.
+		// Both fits assume one RGB weight per texel, which can hide the benefit of direct RGB
+		// endpoints when one color channel is assigned to the second weight plane.
+		int endpoint_format = partition_format_specifiers[i][0];
+		quant_method color_quant = color_quant_level[i];
+		if ((i == 0) && (plane2_component < 3) && (endpoint_format == FMT_RGB_SCALE))
+		{
+			int direct_rgb_quant = quant_mode_table[3][qwt_bitcounts[bm_packed_index]];
+			if (direct_rgb_quant >= QUANT_12)
+			{
+				endpoint_format = FMT_RGB;
+				color_quant = static_cast<quant_method>(direct_rgb_quant);
+			}
+		}
+
 		int decimation_mode = qw_bm.decimation_mode;
 		const auto& di = bsd.get_decimation_info(decimation_mode);
 		promise(di.weight_count > 0);
@@ -1164,7 +1179,7 @@ static float compress_symbolic_block_for_partition_2planes(
 			recompute_ideal_colors_2planes(
 			    blk, pi, di,
 			    workscb.weights, workscb.weights + WEIGHTS_PLANE2_OFFSET,
-			    partition_format_specifiers[i][0],
+			    endpoint_format,
 			    workep, rgbs_color, rgbo_color, plane2_component);
 
 			// Quantize the chosen color
@@ -1172,14 +1187,14 @@ static float compress_symbolic_block_for_partition_2planes(
 			                               workep.endpt0[0],
 			                               workep.endpt1[0],
 			                               rgbs_color, rgbo_color,
-			                               partition_format_specifiers[i][0],
+			                               endpoint_format,
 			                               workscb.color_values[0],
-			                               color_quant_level[i]);
+			                               color_quant);
 
 			// Store header fields
 			workscb.partition_count = 1;
 			workscb.partition_index = 0;
-			workscb.quant_mode = color_quant_level[i];
+			workscb.quant_mode = color_quant;
 			workscb.color_formats_matched = 0;
 			workscb.block_mode = qw_bm.mode_index;
 			workscb.plane2_component = static_cast<int8_t>(plane2_component);
