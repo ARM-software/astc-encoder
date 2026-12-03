@@ -584,15 +584,13 @@ void compute_error_metrics(
 	int fstop_lo,
 	int fstop_hi
 ) {
-	static const int componentmasks[5] { 0x00, 0x07, 0x0C, 0x07, 0x0F };
-	int component_mask = componentmasks[input_components];
-
 	error_accum4 errorsum;
 	error_accum4 alpha_scaled_errorsum;
 	error_accum4 log_errorsum;
 	error_accum4 mpsnr_errorsum;
 	double mean_angular_errorsum = 0.0;
 	double worst_angular_errorsum = 0.0;
+	bool has_nonopaque_alpha = false;
 
 	size_t dim_x = astc::min(img1->dim_x, img2->dim_x);
 	size_t dim_y = astc::min(img1->dim_y, img2->dim_y);
@@ -721,6 +719,7 @@ void compute_error_metrics(
 				                     static_cast<double>(color1.lane<1>()),
 				                     static_cast<double>(color1.lane<2>()),
 				                     rgb_peak);
+				has_nonopaque_alpha = has_nonopaque_alpha || (color2.lane<3>() != 1.0f);
 
 				vfloat4 diffcolor = color1 - color2;
 				vfloat4 diffcolor_sq = diffcolor * diffcolor;
@@ -771,6 +770,18 @@ void compute_error_metrics(
 					worst_angular_errorsum = astc::max(worst_angular_errorsum, error_degrees);
 				}
 			}
+		}
+	}
+
+	// Score alpha only when the image contains non-opaque texels
+	int component_mask = 0x07;
+	if (has_nonopaque_alpha)
+	{
+		component_mask = 0x0F;
+		if (input_components == 2)
+		{
+			// Use one copy of the replicated luminance for luminance-alpha inputs
+			component_mask = 0x0C;
 		}
 	}
 
@@ -831,7 +842,18 @@ void compute_error_metrics(
 	}
 
 	double rgb_psnr = psnr;
+	double rgb_num = num;
+	double rgb_denom = denom;
 	ssim_stats ssim = compute_ssim_stats(img1, img2, component_mask, is_hdr, fstop_lo, fstop_hi);
+
+	// Report LDR error in 8-bit code values and HDR error in linear input units
+	const char* rmse_range = "HDR";
+	double rmse_scale = 1.0;
+	if (!is_hdr)
+	{
+		rmse_range = "LDR";
+		rmse_scale = 255.0;
+	}
 
 	printf("Quality metrics\n");
 	printf("===============\n\n");
@@ -839,6 +861,7 @@ void compute_error_metrics(
 	if (component_mask & 8)
 	{
 		printf("    PSNR (LDR-RGBA):          %9.4f dB\n", psnr);
+		printf("    RMSE (%s-RGBA):          %9.4f\n", rmse_range, rmse_scale * std::sqrt(num / denom));
 
 		double alpha_psnr;
 		if (alpha_num == 0.0)
@@ -851,21 +874,20 @@ void compute_error_metrics(
 		}
 		printf("    Alpha-weighted PSNR:      %9.4f dB\n", alpha_psnr);
 
-		double rgb_num = errorsum.sum_r + errorsum.sum_g + errorsum.sum_b;
+		rgb_num = errorsum.sum_r + errorsum.sum_g + errorsum.sum_b;
+		rgb_denom = pixels * 3.0;
 		if (rgb_num == 0.0)
 		{
 			rgb_psnr = 999.0;
 		}
 		else
 		{
-			rgb_psnr = 10.0 * log10(pixels * 3.0 / rgb_num);
+			rgb_psnr = 10.0 * log10(rgb_denom / rgb_num);
 		}
-		printf("    PSNR (LDR-RGB):           %9.4f dB\n", rgb_psnr);
 	}
-	else
-	{
-		printf("    PSNR (LDR-RGB):           %9.4f dB\n", psnr);
-	}
+
+	printf("    PSNR (LDR-RGB):           %9.4f dB\n", rgb_psnr);
+	printf("    RMSE (%s-RGB):           %9.4f\n", rmse_range, rmse_scale * std::sqrt(rgb_num / rgb_denom));
 
 	if (is_hdr)
 	{
