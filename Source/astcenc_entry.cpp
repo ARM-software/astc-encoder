@@ -417,6 +417,8 @@ static astcenc_error validate_config(
 	    astc::clamp(config.tune_simple_block_partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
 	config.tune_block_mode_limit = astc::clamp(config.tune_block_mode_limit, 1u, 100u);
 	config.tune_refinement_limit = astc::max(config.tune_refinement_limit, 1u);
+	config.tune_refinement_entry_margin = astc::max(config.tune_refinement_entry_margin, 0.0f);
+	config.tune_refinement_iteration_margin = astc::max(config.tune_refinement_iteration_margin, 0.0f);
 	config.tune_candidate_limit = astc::clamp(config.tune_candidate_limit, 1u, TUNE_MAX_TRIAL_CANDIDATES);
 	config.tune_2partitioning_candidate_limit = astc::clamp(config.tune_2partitioning_candidate_limit, 1u, TUNE_MAX_PARTITIONING_CANDIDATES);
 	config.tune_3partitioning_candidate_limit = astc::clamp(config.tune_3partitioning_candidate_limit, 1u, TUNE_MAX_PARTITIONING_CANDIDATES);
@@ -538,6 +540,9 @@ astcenc_error astcenc_config_init(
 		    (*preset_configs)[start].tune_simple_block_partition_index_limit;
 		config.tune_block_mode_limit = (*preset_configs)[start].tune_block_mode_limit;
 		config.tune_refinement_limit = (*preset_configs)[start].tune_refinement_limit;
+		config.tune_refinement_entry_margin = (*preset_configs)[start].tune_refinement_entry_margin;
+		config.tune_refinement_iteration_margin =
+		    (*preset_configs)[start].tune_refinement_iteration_margin;
 		config.tune_candidate_limit = (*preset_configs)[start].tune_candidate_limit;
 		config.tune_2partitioning_candidate_limit = (*preset_configs)[start].tune_2partitioning_candidate_limit;
 		config.tune_3partitioning_candidate_limit = (*preset_configs)[start].tune_3partitioning_candidate_limit;
@@ -584,6 +589,10 @@ astcenc_error astcenc_config_init(
 		config.tune_simple_block_partition_index_limit = LERPUI(tune_simple_block_partition_index_limit);
 		config.tune_block_mode_limit = LERPI(tune_block_mode_limit);
 		config.tune_refinement_limit = LERPI(tune_refinement_limit);
+		config.tune_refinement_entry_margin = std::lerp(
+		    node_a.tune_refinement_entry_margin, node_b.tune_refinement_entry_margin, wt_node_b);
+		config.tune_refinement_iteration_margin = std::lerp(
+		    node_a.tune_refinement_iteration_margin, node_b.tune_refinement_iteration_margin, wt_node_b);
 		config.tune_candidate_limit = LERPUI(tune_candidate_limit);
 		config.tune_2partitioning_candidate_limit = LERPUI(tune_2partitioning_candidate_limit);
 		config.tune_3partitioning_candidate_limit = LERPUI(tune_3partitioning_candidate_limit);

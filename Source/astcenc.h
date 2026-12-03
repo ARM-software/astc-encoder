@@ -683,6 +683,12 @@ struct astcenc_config
 	const char* trace_file_path;
 #endif
 
+	/** @brief Extra relative error allowed before the first weight refinement. */
+	float tune_refinement_entry_margin;
+
+	/** @brief Relative error allowance per remaining refinement iteration. */
+	float tune_refinement_iteration_margin;
+
 #if defined(__cplusplus)
 	/**
 	 * @brief Test if the profile uses LDR color.
