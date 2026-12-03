@@ -616,14 +616,28 @@ class CLIPTest(CLITestBase):
         Test SSIM channel labels, identity scores, and HDR exposure reporting.
         '''
         for profile, mode in (('LDR', '-tl'), ('LDRS', '-ts')):
-            with self.subTest(mode=mode):
-                image_in = self.get_ref_image_path(profile, 'input', 'A')
-                image_out = self.get_tmp_image_path('LDR', 'decomp')
-                cmd = [self.binary, mode, image_in, image_out, '6x6', '-exhaustive', '-j', '1']
-                stdout = self.exec(cmd)
-                self.assertRegex(stdout, r'SSIM \(LDR-RGB\):\s+1\.0000')
-                self.assertRegex(stdout, r'SSIM \(LDR-RGBA\):\s+1\.0000')
-                self.assertNotIn('mSSIM', stdout)
+            for swizzle, has_nonopaque_alpha in (('rgba', False), ('rgb0', True)):
+                with self.subTest(mode=mode, swizzle=swizzle):
+                    image_in = self.get_ref_image_path(profile, 'input', 'A')
+                    image_out = self.get_tmp_image_path('LDR', 'decomp')
+                    cmd = [self.binary, mode, image_in, image_out, '6x6', '-exhaustive',
+                           '-j', '1', '-dsw', swizzle]
+                    stdout = self.exec(cmd)
+
+                    self.assertIn('PSNR (LDR-RGB):', stdout)
+                    self.assertRegex(stdout, r'RMSE \(LDR-RGB\):\s+0\.0000')
+                    self.assertRegex(stdout, r'SSIM \(LDR-RGB\):\s+1\.0000')
+                    self.assertNotIn('mSSIM', stdout)
+
+                    labels = (
+                        'PSNR (LDR-RGBA):',
+                        'RMSE (LDR-RGBA):',
+                        'SSIM (LDR-RGBA):',
+                        'Alpha-weighted PSNR:'
+                    )
+
+                    for label in labels:
+                        self.assertEqual(label in stdout, has_nonopaque_alpha, label)
 
         for mode in ('-th', '-tH'):
             with self.subTest(mode=mode):
