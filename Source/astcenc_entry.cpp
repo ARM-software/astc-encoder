@@ -21,6 +21,7 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <new>
 
@@ -412,6 +413,8 @@ static astcenc_error validate_config(
 	config.tune_2partition_index_limit = astc::clamp(config.tune_2partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
 	config.tune_3partition_index_limit = astc::clamp(config.tune_3partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
 	config.tune_4partition_index_limit = astc::clamp(config.tune_4partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
+	config.tune_simple_block_partition_index_limit =
+	    astc::clamp(config.tune_simple_block_partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
 	config.tune_block_mode_limit = astc::clamp(config.tune_block_mode_limit, 1u, 100u);
 	config.tune_refinement_limit = astc::max(config.tune_refinement_limit, 1u);
 	config.tune_candidate_limit = astc::clamp(config.tune_candidate_limit, 1u, TUNE_MAX_TRIAL_CANDIDATES);
@@ -420,6 +423,7 @@ static astcenc_error validate_config(
 	config.tune_4partitioning_candidate_limit = astc::clamp(config.tune_4partitioning_candidate_limit, 1u, TUNE_MAX_PARTITIONING_CANDIDATES);
 	config.tune_db_limit = astc::max(config.tune_db_limit, 0.0f);
 	config.tune_mse_overshoot = astc::max(config.tune_mse_overshoot, 1.0f);
+	config.tune_perp_split_error_factor = astc::max(config.tune_perp_split_error_factor, 0.0f);
 	config.tune_2partition_early_out_limit_factor = astc::max(config.tune_2partition_early_out_limit_factor, 0.0f);
 	config.tune_3partition_early_out_limit_factor = astc::max(config.tune_3partition_early_out_limit_factor, 0.0f);
 	config.tune_2plane_early_out_limit_correlation = astc::max(config.tune_2plane_early_out_limit_correlation, 0.0f);
@@ -530,6 +534,8 @@ astcenc_error astcenc_config_init(
 		config.tune_2partition_index_limit = (*preset_configs)[start].tune_2partition_index_limit;
 		config.tune_3partition_index_limit = (*preset_configs)[start].tune_3partition_index_limit;
 		config.tune_4partition_index_limit = (*preset_configs)[start].tune_4partition_index_limit;
+		config.tune_simple_block_partition_index_limit =
+		    (*preset_configs)[start].tune_simple_block_partition_index_limit;
 		config.tune_block_mode_limit = (*preset_configs)[start].tune_block_mode_limit;
 		config.tune_refinement_limit = (*preset_configs)[start].tune_refinement_limit;
 		config.tune_candidate_limit = (*preset_configs)[start].tune_candidate_limit;
@@ -540,6 +546,7 @@ astcenc_error astcenc_config_init(
 		                                 (*preset_configs)[start].tune_db_limit_b_base - 19 * ltexels);
 
 		config.tune_mse_overshoot = (*preset_configs)[start].tune_mse_overshoot;
+		config.tune_perp_split_error_factor = (*preset_configs)[start].tune_perp_split_error_factor;
 
 		config.tune_2partition_early_out_limit_factor = (*preset_configs)[start].tune_2partition_early_out_limit_factor;
 		config.tune_3partition_early_out_limit_factor = (*preset_configs)[start].tune_3partition_early_out_limit_factor;
@@ -574,6 +581,7 @@ astcenc_error astcenc_config_init(
 		config.tune_2partition_index_limit = LERPI(tune_2partition_index_limit);
 		config.tune_3partition_index_limit = LERPI(tune_3partition_index_limit);
 		config.tune_4partition_index_limit = LERPI(tune_4partition_index_limit);
+		config.tune_simple_block_partition_index_limit = LERPUI(tune_simple_block_partition_index_limit);
 		config.tune_block_mode_limit = LERPI(tune_block_mode_limit);
 		config.tune_refinement_limit = LERPI(tune_refinement_limit);
 		config.tune_candidate_limit = LERPUI(tune_candidate_limit);
@@ -584,6 +592,7 @@ astcenc_error astcenc_config_init(
 		                                 LERP(tune_db_limit_b_base) - 19 * ltexels);
 
 		config.tune_mse_overshoot = LERP(tune_mse_overshoot);
+		config.tune_perp_split_error_factor = LERP(tune_perp_split_error_factor);
 
 		config.tune_2partition_early_out_limit_factor = LERP(tune_2partition_early_out_limit_factor);
 		config.tune_3partition_early_out_limit_factor = LERP(tune_3partition_early_out_limit_factor);

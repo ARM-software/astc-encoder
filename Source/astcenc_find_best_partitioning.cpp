@@ -47,6 +47,7 @@
  */
 
 #include <bit>
+#include <cmath>
 #include <limits>
 #include "astcenc_internal.h"
 
@@ -526,6 +527,355 @@ static unsigned int compute_kmeans_partition_ordering(
 }
 
 /**
+ * @brief Compute a perpendicular split in luminance-alpha space.
+ *
+ * @param      blk      The block color data.
+ * @param[out] bitmap   The texel assignments in partition table order.
+ *
+ * @return @c true if the perpendicular axis splits the block into two groups.
+ */
+static bool compute_perp_split_bitmap_2_comp(
+	const image_block& blk,
+	uint64_t& bitmap
+) {
+	// Combine the weights of the three copies of luminance in RGB
+	float luminance_weight = hadd_rgb_s(blk.channel_weight);
+	vfloat4 color_scale(std::sqrt(luminance_weight),
+	                    std::sqrt(blk.channel_weight.lane<3>()),
+	                    0.0f, 0.0f);
+
+	vfloat4 mean = blk.data_mean.swz<0, 3>() * color_scale;
+	vfloat4 centered[BLOCK_MAX_KMEANS_TEXELS];
+	vfloat4 covariance0 = vfloat4::zero();
+	vfloat4 covariance1 = vfloat4::zero();
+	for (unsigned int i = 0; i < blk.texel_count; i++)
+	{
+		vfloat4 color = blk.texel(i).swz<0, 3>() * color_scale - mean;
+		centered[i] = color;
+		covariance0 += color * color.lane<0>();
+		covariance1 += color * color.lane<1>();
+	}
+
+	// Use the smaller eigenvector of the 2x2 scatter matrix
+	float half_diff = 0.5f * (covariance0.lane<0>() - covariance1.lane<1>());
+	float cross = covariance0.lane<1>();
+	float major = std::abs(half_diff) + std::sqrt(half_diff * half_diff + cross * cross);
+
+	// Equal variance and zero covariance leave no preferred split axis
+	if (major == 0.0f)
+	{
+		bitmap = 0;
+		return false;
+	}
+
+	vfloat4 split_axis;
+	if (half_diff >= 0.0f)
+	{
+		split_axis = vfloat4(-cross, major, 0.0f, 0.0f);
+	}
+	else
+	{
+		split_axis = vfloat4(-major, cross, 0.0f, 0.0f);
+	}
+
+	bitmap = 0;
+	for (unsigned int i = 0; i < blk.texel_count; i++)
+	{
+		float projection = dot3_s(centered[i], split_axis);
+		bitmap |= static_cast<uint64_t>(projection < 0.0f) << i;
+	}
+
+	return (bitmap != 0) && (static_cast<unsigned int>(std::popcount(bitmap)) != blk.texel_count);
+}
+
+/**
+ * @brief Compute a perpendicular split in RGB space.
+ *
+ * @param      blk      The block color data.
+ * @param[out] bitmap   The texel assignments in partition table order.
+ *
+ * @return @c true if the perpendicular axis splits the block into two groups.
+ */
+static bool compute_perp_split_bitmap_3_comp(
+	const image_block& blk,
+	uint64_t& bitmap
+) {
+	vfloat4 mean = blk.data_mean.swz<0, 1, 2>();
+	vfloat4 centered[BLOCK_MAX_KMEANS_TEXELS];
+	vfloat4 zero = vfloat4::zero();
+	vfloat4 covariance[3] { zero, zero, zero };
+	for (unsigned int i = 0; i < blk.texel_count; i++)
+	{
+		vfloat4 color = blk.texel3(i) - mean;
+		centered[i] = color;
+		covariance[0] += color * color.lane<0>();
+		covariance[1] += color * color.lane<1>();
+		covariance[2] += color * color.lane<2>();
+	}
+
+	// Scale both axes of the scatter matrix to obtain weighted squared distances
+	vfloat4 color_scale = sqrt(blk.channel_weight);
+	covariance[0] = covariance[0] * (color_scale * color_scale.lane<0>());
+	covariance[1] = covariance[1] * (color_scale * color_scale.lane<1>());
+	covariance[2] = covariance[2] * (color_scale * color_scale.lane<2>());
+
+	// Seed power iteration with the covariance column for the highest-variance channel
+	float variance_r = covariance[0].lane<0>();
+	float variance_g = covariance[1].lane<1>();
+	float variance_b = covariance[2].lane<2>();
+
+	float max_variance = variance_r;
+	unsigned int seed_index = 0;
+
+	if (variance_g > max_variance)
+	{
+		max_variance = variance_g;
+		seed_index = 1;
+	}
+
+	if (variance_b > max_variance)
+	{
+		max_variance = variance_b;
+		seed_index = 2;
+	}
+
+	// Bound the covariance scale so power iteration only needs a final normalization
+	float covariance_scale = 1.0f / astc::max(max_variance, std::numeric_limits<float>::min());
+	for (vfloat4& row : covariance)
+	{
+		row = row * covariance_scale;
+	}
+
+	// The seed column already accounts for the first matrix multiply
+	vfloat4 dominant = covariance[seed_index];
+	for (unsigned int i = 1; i < 5; i++)
+	{
+		dominant = covariance[0] * dominant.lane<0>()
+		         + covariance[1] * dominant.lane<1>()
+		         + covariance[2] * dominant.lane<2>();
+	}
+
+	dominant = normalize_safe(dominant, unit3());
+
+	vfloat4 split_axis = vfloat4::zero();
+	float best_variance = 0.0f;
+	for (unsigned int i = 0; i < 3; i++)
+	{
+		vfloat4 axis(static_cast<float>(i == 0), static_cast<float>(i == 1),
+		             static_cast<float>(i == 2), 0.0f);
+		axis = axis - dominant * dot3_s(axis, dominant);
+		vfloat4 cov_axis = covariance[0] * axis.lane<0>()
+		                 + covariance[1] * axis.lane<1>()
+		                 + covariance[2] * axis.lane<2>();
+		float variance = dot3_s(axis, cov_axis);
+		if (variance > best_variance)
+		{
+			best_variance = variance;
+			split_axis = cov_axis - dominant * dot3_s(cov_axis, dominant);
+		}
+	}
+
+	vfloat4 cov_split_axis = covariance[0] * split_axis.lane<0>()
+	                       + covariance[1] * split_axis.lane<1>()
+	                       + covariance[2] * split_axis.lane<2>();
+	split_axis = cov_split_axis - dominant * dot3_s(cov_split_axis, dominant);
+
+	// Fold the texel scale into the axis used to project the original colors
+	split_axis = split_axis * color_scale;
+
+	bitmap = 0;
+	for (unsigned int i = 0; i < blk.texel_count; i++)
+	{
+		float projection = dot3_s(centered[i], split_axis);
+		bitmap |= static_cast<uint64_t>(projection < 0.0f) << i;
+	}
+
+	return (bitmap != 0) && (static_cast<unsigned int>(std::popcount(bitmap)) != blk.texel_count);
+}
+
+/**
+ * @brief Compute a perpendicular split in RGBA space.
+ *
+ * @param      blk      The block color data.
+ * @param[out] bitmap   The texel assignments in partition table order.
+ *
+ * @return @c true if the perpendicular axis splits the block into two groups.
+ */
+static bool compute_perp_split_bitmap_4_comp(
+	const image_block& blk,
+	uint64_t& bitmap
+) {
+	vfloat4 mean = blk.data_mean;
+	vfloat4 centered[BLOCK_MAX_KMEANS_TEXELS];
+	vfloat4 zero = vfloat4::zero();
+	vfloat4 covariance[4] { zero, zero, zero, zero };
+	for (unsigned int i = 0; i < blk.texel_count; i++)
+	{
+		vfloat4 color = blk.texel(i) - mean;
+		centered[i] = color;
+		covariance[0] += color * color.lane<0>();
+		covariance[1] += color * color.lane<1>();
+		covariance[2] += color * color.lane<2>();
+		covariance[3] += color * color.lane<3>();
+	}
+
+	// Scale both axes of the scatter matrix to obtain weighted squared distances
+	vfloat4 color_scale = sqrt(blk.channel_weight);
+	covariance[0] = covariance[0] * (color_scale * color_scale.lane<0>());
+	covariance[1] = covariance[1] * (color_scale * color_scale.lane<1>());
+	covariance[2] = covariance[2] * (color_scale * color_scale.lane<2>());
+	covariance[3] = covariance[3] * (color_scale * color_scale.lane<3>());
+
+	// Seed power iteration with the covariance column for the highest-variance channel
+	float variance_r = covariance[0].lane<0>();
+	float variance_g = covariance[1].lane<1>();
+	float variance_b = covariance[2].lane<2>();
+	float variance_a = covariance[3].lane<3>();
+
+	float max_variance = variance_r;
+	unsigned int seed_index = 0;
+
+	if (variance_g > max_variance)
+	{
+		max_variance = variance_g;
+		seed_index = 1;
+	}
+
+	if (variance_b > max_variance)
+	{
+		max_variance = variance_b;
+		seed_index = 2;
+	}
+
+	if (variance_a > max_variance)
+	{
+		max_variance = variance_a;
+		seed_index = 3;
+	}
+
+	// Bound the covariance scale so power iteration only needs a final normalization
+	float covariance_scale = 1.0f / astc::max(max_variance, std::numeric_limits<float>::min());
+	for (vfloat4& row : covariance)
+	{
+		row = row * covariance_scale;
+	}
+
+	// The seed column already accounts for the first matrix multiply
+	vfloat4 dominant = covariance[seed_index];
+	for (unsigned int i = 1; i < 5; i++)
+	{
+		dominant = covariance[0] * dominant.lane<0>()
+		         + covariance[1] * dominant.lane<1>()
+		         + covariance[2] * dominant.lane<2>()
+		         + covariance[3] * dominant.lane<3>();
+	}
+
+	dominant = normalize_safe(dominant, unit4());
+
+	vfloat4 split_axis = vfloat4::zero();
+	float best_variance = 0.0f;
+	for (unsigned int i = 0; i < 4; i++)
+	{
+		vfloat4 axis(static_cast<float>(i == 0), static_cast<float>(i == 1),
+		             static_cast<float>(i == 2), static_cast<float>(i == 3));
+		axis = axis - dominant * dot_s(axis, dominant);
+		vfloat4 cov_axis = covariance[0] * axis.lane<0>()
+		                 + covariance[1] * axis.lane<1>()
+		                 + covariance[2] * axis.lane<2>()
+		                 + covariance[3] * axis.lane<3>();
+		float variance = dot_s(axis, cov_axis);
+		if (variance > best_variance)
+		{
+			best_variance = variance;
+			split_axis = cov_axis - dominant * dot_s(cov_axis, dominant);
+		}
+	}
+
+	vfloat4 cov_split_axis = covariance[0] * split_axis.lane<0>()
+	                       + covariance[1] * split_axis.lane<1>()
+	                       + covariance[2] * split_axis.lane<2>()
+	                       + covariance[3] * split_axis.lane<3>();
+	split_axis = cov_split_axis - dominant * dot_s(cov_split_axis, dominant);
+
+	// Fold the texel scale into the axis used to project the original colors
+	split_axis = split_axis * color_scale;
+
+	bitmap = 0;
+	for (unsigned int i = 0; i < blk.texel_count; i++)
+	{
+		float projection = dot_s(centered[i], split_axis);
+		bitmap |= static_cast<uint64_t>(projection < 0.0f) << i;
+	}
+
+	return (bitmap != 0) && (static_cast<unsigned int>(std::popcount(bitmap)) != blk.texel_count);
+}
+
+/**
+ * @brief Replace low-ranked k-means candidates with patterns matching the perpendicular split.
+ *
+ * @param         bsd                  The block size descriptor.
+ * @param         bitmap               The perpendicular split.
+ * @param         sequence_len         The number of unique two-partition patterns.
+ * @param         candidate_count      The number of patterns already selected.
+ * @param[in,out] partition_ordering   The partition candidate pool.
+ */
+static void swap_in_perp_split_candidates(
+	const block_size_descriptor& bsd,
+	uint64_t bitmap,
+	unsigned int sequence_len,
+	unsigned int candidate_count,
+	uint16_t partition_ordering[BLOCK_MAX_PARTITIONINGS]
+) {
+	// Replace 8, but keep at least half of the k-means shortlist
+	constexpr unsigned int max_replacements = 8;
+	unsigned int replacement_count = astc::min(max_replacements, candidate_count / 2,
+	                                           sequence_len - candidate_count);
+
+	uint64_t selected[BLOCK_MAX_PARTITIONINGS / 64] {};
+	for (unsigned int i = 0; i < candidate_count; i++)
+	{
+		unsigned int partition = partition_ordering[i];
+		selected[partition / 64] |= 1ull << (partition % 64);
+	}
+
+	// Keep at most eight candidates per mismatch count, with ties resolved in seed order
+	constexpr unsigned int max_buckets = BLOCK_MAX_KMEANS_TEXELS / 2 + 1;
+	uint16_t buckets[max_buckets][max_replacements];
+	unsigned int counts[max_buckets] {};
+	unsigned int texel_count = bsd.texel_count;
+
+	for (unsigned int i = 0; i < sequence_len; i++)
+	{
+		unsigned int partition = bsd.partitioning_search_indices[0][i];
+
+		bool already_selected = selected[partition / 64] & (1ull << (partition % 64));
+		if (!already_selected)
+		{
+			uint64_t target_bitmap = bsd.coverage_bitmaps_2[partition];
+			unsigned int mismatch = partition_mismatch2(bitmap, target_bitmap, texel_count);
+
+			// Only store if we have replacement space left for this mismatch count
+			if (counts[mismatch] < replacement_count)
+			{
+				buckets[mismatch][counts[mismatch]++] = static_cast<uint16_t>(partition);
+			}
+		}
+	}
+
+	// Replace the N weakest of the kmeans candidates with the highest mismatch counts
+	unsigned int output = candidate_count - replacement_count;
+	for (unsigned int i = 0; (i <= texel_count / 2) && (output < candidate_count); i++)
+	{
+		for (unsigned int j = 0; (j < counts[i]) && (output < candidate_count); j++)
+		{
+			partition_ordering[output++] = buckets[i][j];
+		}
+	}
+
+	assert(output == candidate_count);
+}
+
+/**
  * @brief Insert a partitioning into an ordered list of results, sorted by error.
  *
  * @param         max_values        The max number of entries in the best result arrays.
@@ -618,7 +968,8 @@ unsigned int find_best_partition_candidates(
 	unsigned int partition_count,
 	unsigned int partition_search_limit,
 	unsigned int best_partitions[TUNE_MAX_PARTITIONING_CANDIDATES],
-	unsigned int requested_candidates
+	unsigned int requested_candidates,
+	bool perp_split_search
 ) {
 	// Constant used to estimate quantization error for a given partitioning; the optimal value for
 	// this depends on bitrate. These values have been determined empirically.
@@ -639,6 +990,9 @@ unsigned int find_best_partition_candidates(
 
 	promise(partition_count > 0);
 	promise(partition_search_limit > 0);
+	assert(!perp_split_search || ((partition_count == 2) && bsd.is_2d() &&
+	                              (bsd.texel_count <= BLOCK_MAX_KMEANS_TEXELS) &&
+	                              (blk.texel_count == bsd.texel_count)));
 
 	weight_imprecision_estim = weight_imprecision_estim * weight_imprecision_estim;
 
@@ -646,6 +1000,31 @@ unsigned int find_best_partition_candidates(
 	unsigned int sequence_len = compute_kmeans_partition_ordering(bsd, blk, partition_count, partition_ordering);
 	partition_search_limit = astc::min(partition_search_limit, sequence_len);
 	requested_candidates = astc::min(partition_search_limit, requested_candidates);
+
+	if (perp_split_search && (partition_search_limit >= 2) && (partition_search_limit < sequence_len))
+	{
+		uint64_t bitmap;
+		bool is_bitmap_valid;
+		// The eligibility check excludes grayscale blocks with constant alpha
+		if (blk.is_grayscale())
+		{
+			is_bitmap_valid = compute_perp_split_bitmap_2_comp(blk, bitmap);
+		}
+		else if (blk.is_constant_channel(3))
+		{
+			is_bitmap_valid = compute_perp_split_bitmap_3_comp(blk, bitmap);
+		}
+		else
+		{
+			is_bitmap_valid = compute_perp_split_bitmap_4_comp(blk, bitmap);
+		}
+
+		if (is_bitmap_valid)
+		{
+			swap_in_perp_split_candidates(bsd, bitmap, sequence_len,
+			                              partition_search_limit, partition_ordering);
+		}
+	}
 
 	uint16_t partition_sequence[BLOCK_MAX_PARTITIONINGS];
 	group_partition_candidates(partition_search_limit, partition_ordering, partition_sequence);
