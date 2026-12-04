@@ -656,8 +656,18 @@ static float compress_symbolic_block_for_partition_1plane(
 
 	// Select channel weighting once for all candidate scores
 	bool is_unweighted = blk.is_unit_weight();
+
+	// Select which scoring function to use
 	auto compute_difference = &compute_symbolic_block_difference_1plane;
-	if ((partition_count == 1) && !config.is_rgbm())
+	if (config.is_normal_map())
+	{
+		compute_difference = &compute_symbolic_block_difference_1plane_nml;
+		if (partition_count == 1)
+		{
+			compute_difference = &compute_symbolic_block_difference_1plane_1partition_nml;
+		}
+	}
+	else if ((partition_count == 1) && !config.is_rgbm())
 	{
 		compute_difference = &compute_symbolic_block_difference_1plane_1partition;
 		if (is_unweighted)
@@ -1043,7 +1053,11 @@ static float compress_symbolic_block_for_partition_2planes(
 	// Select channel weighting once for all candidate scores
 	auto compute_difference = &compute_symbolic_block_difference_2plane;
 	bool is_unweighted = blk.is_unit_weight();
-	if (is_unweighted)
+	if (config.is_normal_map())
+	{
+		compute_difference = &compute_symbolic_block_difference_2plane_nml;
+	}
+	else if (is_unweighted)
 	{
 		compute_difference = &compute_symbolic_block_difference_2plane_unweighted;
 	}
@@ -1777,7 +1791,11 @@ static float compute_final_symbolic_block_difference(
 	if (bm.is_dual_plane)
 	{
 		auto compute_difference = &compute_symbolic_block_difference_2plane;
-		if (is_unweighted)
+		if (config.is_normal_map())
+		{
+			compute_difference = &compute_symbolic_block_difference_2plane_nml;
+		}
+		else if (is_unweighted)
 		{
 			compute_difference = &compute_symbolic_block_difference_2plane_unweighted;
 		}
@@ -1788,7 +1806,11 @@ static float compute_final_symbolic_block_difference(
 	if (pi.partition_count == 1)
 	{
 		auto compute_difference = &compute_symbolic_block_difference_1plane_1partition;
-		if (is_unweighted)
+		if (config.is_normal_map())
+		{
+			compute_difference = &compute_symbolic_block_difference_1plane_1partition_nml;
+		}
+		else if (is_unweighted)
 		{
 			compute_difference = &compute_symbolic_block_difference_1plane_1partition_unweighted;
 		}
@@ -1797,7 +1819,11 @@ static float compute_final_symbolic_block_difference(
 	}
 
 	auto compute_difference = &compute_symbolic_block_difference_1plane;
-	if (is_unweighted)
+	if (config.is_normal_map())
+	{
+		compute_difference = &compute_symbolic_block_difference_1plane_nml;
+	}
+	else if (is_unweighted)
 	{
 		compute_difference = &compute_symbolic_block_difference_1plane_unweighted;
 	}

@@ -2631,6 +2631,24 @@ float compute_symbolic_block_difference_2plane(
 	const image_block& blk);
 
 /**
+ * @brief Score a normal-map candidate using XY error and squared Z lost to clipping.
+ *
+ * @param config   The compressor configuration.
+ * @param bsd      The block size information.
+ * @param di       The selected weight grid decimation.
+ * @param scb      The symbolic compressed encoding.
+ * @param blk      The original image block.
+ *
+ * @return The combined sample error.
+ */
+float compute_symbolic_block_difference_2plane_nml(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const decimation_info& di,
+	const symbolic_compressed_block& scb,
+	const image_block& blk);
+
+/**
  * @brief Compute unweighted error for a two-plane, single-partition symbolic block.
  *
  * All four channel weights must be one. RGBM encodings with a zero M value are rejected.
@@ -2676,6 +2694,26 @@ float compute_symbolic_block_difference_1plane(
 	const image_block& blk);
 
 /**
+ * @brief Score a normal-map candidate using XY error and squared Z lost to clipping.
+ *
+ * @param config   The compressor configuration.
+ * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
+ * @param scb      The symbolic compressed encoding.
+ * @param blk      The original image block.
+ *
+ * @return The combined sample error.
+ */
+float compute_symbolic_block_difference_1plane_nml(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
+	const symbolic_compressed_block& scb,
+	const image_block& blk);
+
+/**
  * @brief Compute unweighted error for a single-plane symbolic block.
  *
  * All four channel weights must be one. RGBM encodings with a zero M value are rejected.
@@ -2712,6 +2750,26 @@ float compute_symbolic_block_difference_1plane_unweighted(
  * @return The computed error, or ERROR_CALC_DEFAULT for an error block.
  */
 float compute_symbolic_block_difference_1plane_1partition(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
+	const symbolic_compressed_block& scb,
+	const image_block& blk);
+
+/**
+ * @brief Score a normal-map candidate using XY error and squared Z lost to clipping.
+ *
+ * @param config   The compressor configuration.
+ * @param bsd      The block size information.
+ * @param pi       The selected partitioning.
+ * @param di       The selected weight grid decimation.
+ * @param scb      The symbolic compressed encoding.
+ * @param blk      The original image block.
+ *
+ * @return The combined sample error.
+ */
+float compute_symbolic_block_difference_1plane_1partition_nml(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
 	const partition_info& pi,
