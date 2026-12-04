@@ -223,7 +223,7 @@ static void print_help()
 	    "  --pairwise                 cover all option pairs and images\n"
 	    "  --quality-update           only update image quality fields in existing records\n"
 	    "  --repeats N                minimum compression runs per image case (default: 1)\n"
-	    "                             at least 500 ms per case, or 0 for one quality-only run\n"
+	    "                             use 0 for one quality-only run\n"
 	    "  --randomize                shuffle cases in each sampling pass\n"
 	    "  --keep-output              retain decoded images\n"
 	    "  --hide-passing             hide progress and passing comparison rows\n"
@@ -1019,16 +1019,18 @@ static std::vector<image_result> run_set(
 
 	std::vector<image_result> results(selected.size());
 	std::vector<std::chrono::steady_clock::duration> coding_durations(selected.size());
-	auto repeats = static_cast<uint64_t>(std::max(1, args.repeats));
-	std::chrono::milliseconds min_coding_duration { 0 };
+	auto min_runs = static_cast<uint64_t>(std::max(1, args.repeats));
+	uint64_t max_runs = 1;
 	if (args.repeats != 0)
 	{
-		min_coding_duration = std::chrono::milliseconds(500);
+		max_runs = 5 * min_runs;
 	}
 
+	constexpr auto target_coding_duration = std::chrono::milliseconds(300);
 	auto is_case_complete = [&](size_t index) {
-		return (results[index].runs >= repeats) &&
-		       (coding_durations[index] >= min_coding_duration);
+		uint64_t runs = results[index].runs;
+		return (runs >= max_runs) ||
+		       ((runs >= min_runs) && (coding_durations[index] >= target_coding_duration));
 	};
 
 	auto run_case = [&](size_t index) {
