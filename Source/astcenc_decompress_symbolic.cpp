@@ -1029,6 +1029,26 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 	return hadd_s(error_sum);
 }
 
+/** @brief The decoded color endpoints for a single partition. */
+struct decoded_endpoint_pair
+{
+	/** @brief The first decoded endpoint. */
+	vint4 color0;
+
+	/** @brief The second decoded endpoint. */
+	vint4 color1;
+
+	/**
+	 * @brief Check whether both endpoints have alpha exactly 1.0 in UNORM16.
+	 *
+	 * @return @c true if both decoded alpha values are 65535.
+	 */
+	bool is_opaque() const
+	{
+		return (color0.lane<3>() == 65535) && (color1.lane<3>() == 65535);
+	}
+};
+
 /* See declaration for documentation. */
 template<bool is_weighted>
 static ASTCENC_SIMD_INLINE float compute_prepared_1plane_1partition_error(
@@ -1039,10 +1059,13 @@ static ASTCENC_SIMD_INLINE float compute_prepared_1plane_1partition_error(
 	const int* plane1_weights,
 	vint u8_control
 ) {
-	// Source opacity alone does not guarantee that candidate endpoints are opaque
-	bool is_rgb = (blk.data_min.lane<3>() == 65535.0f) && (blk.data_max.lane<3>() == 65535.0f) &&
-	              (ep0.lane<3>() == 65535) && (ep1.lane<3>() == 65535);
-	if (is_rgb)
+	decoded_endpoint_pair ep {
+		.color0 = ep0,
+		.color1 = ep1
+	};
+
+	// LNS source and endpoint encodings of 1.0 differ
+	if (!blk.is_hdr_a() && blk.is_opaque() && ep.is_opaque())
 	{
 		return compute_symbolic_block_difference_1plane_1partition_impl<is_weighted, true>(
 			bsd, blk, ep0, ep1, plane1_weights, u8_control);
@@ -1087,17 +1110,16 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 	unpack_weights(bsd, scb, di, false, plane1_weights, nullptr);
 
 	// Decode the color endpoints for this partition
-	vint4 ep0;
-	vint4 ep1;
+	decoded_endpoint_pair ep;
 
 	unpack_color_endpoints(config.profile, scb.color_formats[0], scb.color_values[0],
-	                       nullptr, nullptr, ep0, ep1);
+	                       nullptr, nullptr, ep.color0, ep.color1);
 
 	vmask4 u8_mask = get_u8_component_mask(config.profile, blk);
 	vint u8_control = broadcast_quad(prepare_unorm8_rounding(all(u8_mask)));
 
 	return compute_prepared_1plane_1partition_error<is_weighted>(
-		bsd, blk, ep0, ep1, plane1_weights, u8_control);
+		bsd, blk, ep.color0, ep.color1, plane1_weights, u8_control);
 }
 
 /* See header for documentation. */
@@ -1253,10 +1275,13 @@ float compute_symbolic_block_difference_1plane_1partition_weighted(
 	const float* weights,
 	float error_limit
 ) {
-	// Source opacity alone is insufficient when reusing endpoints from other blocks
-	bool is_rgb = (blk.data_min.lane<3>() == 65535.0f) && (blk.data_max.lane<3>() == 65535.0f) &&
-	              (ep0.lane<3>() == 65535) && (ep1.lane<3>() == 65535);
-	if (is_rgb)
+	decoded_endpoint_pair ep {
+		.color0 = ep0,
+		.color1 = ep1
+	};
+
+	// LNS source and endpoint encodings of 1.0 differ
+	if (!blk.is_hdr_a() && blk.is_opaque() && ep.is_opaque())
 	{
 		return compute_symbolic_block_difference_1plane_1partition_weighted_impl<true>(
 			config, bsd, di, scb, blk, ep0, ep1, weights, error_limit);
