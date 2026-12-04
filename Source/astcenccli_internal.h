@@ -397,6 +397,64 @@ float tone_map_hdr(
 	float val,
 	int fstop);
 
+/** @brief Error metrics computed for a pair of images. */
+struct image_error_metrics
+{
+	/** @brief RGB PSNR in dB. */
+	double psnr_rgb;
+
+	/** @brief RGBA PSNR in dB. */
+	double psnr_rgba;
+
+	/** @brief Alpha-weighted PSNR in dB. */
+	double psnr_alpha_weighted;
+
+	/** @brief RGB RMSE in 8-bit unorm units for LDR or linear units for HDR. */
+	double rmse_rgb;
+
+	/** @brief RGBA RMSE in the same units as @c rmse_rgb. */
+	double rmse_rgba;
+
+	/** @brief Peak RGB component in the source image. */
+	double rgb_peak;
+
+	/** @brief HDR RGB PSNR normalized to the source peak. */
+	double psnr_normalized;
+
+	/** @brief HDR multiexposure RGB PSNR in dB. */
+	double mpsnr;
+
+	/** @brief HDR log-space RGB RMSE. */
+	double log_rmse;
+
+	/** @brief RGB SSIM for LDR or multiexposure RGB SSIM for HDR. */
+	double ssim_rgb;
+
+	/** @brief RGBA SSIM, or RGB SSIM when alpha is opaque. */
+	double ssim_rgba;
+
+	/** @brief Mean normal map angular error in degrees. */
+	double mean_angular_error;
+
+	/** @brief Worst normal map angular error in degrees. */
+	double worst_angular_error;
+
+	/** @brief The low HDR exposure fstop. */
+	int fstop_lo;
+
+	/** @brief The high HDR exposure fstop. */
+	int fstop_hi;
+
+	/** @brief Whether HDR metrics were computed. */
+	bool is_hdr;
+
+	/** @brief Whether normal map metrics were computed. */
+	bool is_normal_map;
+
+	/** @brief Whether every decoded texel has alpha equal to 1. */
+	bool is_opaque;
+};
+
 /**
  * @brief Compute error metrics comparing two images.
  *
@@ -407,8 +465,9 @@ float tone_map_hdr(
  * @param img2               The compressed image.
  * @param fstop_lo           The low exposure fstop (HDR only).
  * @param fstop_hi           The high exposure fstop (HDR only).
+ * @return The computed metrics for the intersection of the images.
  */
-void compute_error_metrics(
+image_error_metrics compute_error_metrics(
 	bool is_hdr,
 	bool is_normal_map,
 	int input_components,
@@ -416,6 +475,18 @@ void compute_error_metrics(
 	const astcenc_image* img2,
 	int fstop_lo,
 	int fstop_hi);
+
+/**
+ * @brief Print the CLI image comparison report.
+ *
+ * @param metrics   The computed metrics.
+ * @param img1      The original image.
+ * @param img2      The compressed image.
+ */
+void print_error_metrics(
+	const image_error_metrics& metrics,
+	const astcenc_image& img1,
+	const astcenc_image& img2);
 
 /**
  * @brief Get the current time.
