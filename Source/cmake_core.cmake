@@ -194,6 +194,27 @@ set_source_files_properties(astcenccli_image_external.cpp
 
 astcenc_set_properties(${ASTCENC_TARGET}-static OFF)
 
+if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
+    set(ASTCENC_IMAGE_TEST_TARGET astc_test_image-${ASTCENC_ISA_SIMD})
+
+    add_executable(${ASTCENC_IMAGE_TEST_TARGET}
+        ImageTest/astc_test_image.cpp
+        ImageTest/results.cpp
+        astcenccli_error_metrics.cpp
+        astcenccli_image.cpp
+        astcenccli_image_external.cpp
+        astcenccli_image_load_store.cpp
+        astcenccli_platform_dependents.cpp)
+
+    target_compile_definitions(${ASTCENC_IMAGE_TEST_TARGET}
+        PRIVATE
+            ASTCENC_IMAGE_TEST_ISA="${ASTCENC_ISA_SIMD}")
+
+    target_link_libraries(${ASTCENC_IMAGE_TEST_TARGET} PRIVATE ${ASTCENC_TARGET}-static)
+
+    astcenc_set_properties(${ASTCENC_IMAGE_TEST_TARGET} 0)
+endif()
+
 # The monkey test requires compression support and excludes diagnostic tracing
 if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR AND NOT ASTCENC_DIAGNOSTICS)
     set(ASTCENC_MONKEY_TARGET test-monkey-${ASTCENC_ISA_SIMD})
