@@ -3029,11 +3029,13 @@ int astcenc_main(
 			cli_config.high_fstop = fstop + 2;
 		}
 
-		compute_error_metrics(
+		image_error_metrics metrics = compute_error_metrics(
 		    image_uncomp_in_is_hdr, is_normal_map,
 		    image_uncomp_in_component_count,
 		    image_uncomp_in, image_decomp_out.get(),
 		    cli_config.low_fstop, cli_config.high_fstop);
+
+		print_error_metrics(metrics, *image_uncomp_in, *image_decomp_out);
 	}
 
 	// Store compressed image

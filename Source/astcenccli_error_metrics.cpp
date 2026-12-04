@@ -568,14 +568,16 @@ static ssim_stats compute_ssim_stats(
 	}
 
 	// RGB always averages three channels, including replicated luminance for greyscale inputs
-	return ssim_stats {
+	ssim_stats stats {
 		.rgb = (channel_ssim[0] + channel_ssim[1] + channel_ssim[2]) / 3.0,
 		.rgba = rgba_ssim
 	};
+
+	return stats;
 }
 
 /* See header for documentation */
-void compute_error_metrics(
+image_error_metrics compute_error_metrics(
 	bool is_hdr,
 	bool is_normal_map,
 	int input_components,
@@ -590,22 +592,11 @@ void compute_error_metrics(
 	error_accum4 mpsnr_errorsum;
 	double mean_angular_errorsum = 0.0;
 	double worst_angular_errorsum = 0.0;
-	bool has_nonopaque_alpha = false;
+	bool is_opaque = true;
 
 	size_t dim_x = astc::min(img1->dim_x, img2->dim_x);
 	size_t dim_y = astc::min(img1->dim_y, img2->dim_y);
 	size_t dim_z = astc::min(img1->dim_z, img2->dim_z);
-
-	if (img1->dim_x != img2->dim_x ||
-	    img1->dim_y != img2->dim_y ||
-	    img1->dim_z != img2->dim_z)
-	{
-		printf("WARNING: Only intersection of images will be compared:\n"
-		       "  Image 1: %zux%zux%zu\n"
-		       "  Image 2: %zux%zux%zu\n",
-		       img1->dim_x, img1->dim_y, img1->dim_z,
-		       img2->dim_x, img2->dim_y, img2->dim_z);
-	}
 
 	double rgb_peak = 0.0;
 	size_t row_stride1 = img1->row_stride;
@@ -719,7 +710,8 @@ void compute_error_metrics(
 				                     static_cast<double>(color1.lane<1>()),
 				                     static_cast<double>(color1.lane<2>()),
 				                     rgb_peak);
-				has_nonopaque_alpha = has_nonopaque_alpha || (color2.lane<3>() != 1.0f);
+
+				is_opaque = is_opaque && (color2.lane<3>() == 1.0f);
 
 				vfloat4 diffcolor = color1 - color2;
 				vfloat4 diffcolor_sq = diffcolor * diffcolor;
@@ -775,7 +767,7 @@ void compute_error_metrics(
 
 	// Score alpha only when the image contains non-opaque texels
 	int component_mask = 0x07;
-	if (has_nonopaque_alpha)
+	if (!is_opaque)
 	{
 		component_mask = 0x0F;
 		if (input_components == 2)
@@ -831,12 +823,8 @@ void compute_error_metrics(
 	double stopcount = static_cast<double>(fstop_hi - fstop_lo + 1);
 	double mpsnr_denom = pixels * 3.0 * stopcount * 255.0 * 255.0;
 
-	double psnr;
-	if (num == 0.0)
-	{
-		psnr = 999.0;
-	}
-	else
+	double psnr = 999.0;
+	if (num > 0.0)
 	{
 		psnr = 10.0 * log10(denom / num);
 	}
@@ -844,92 +832,128 @@ void compute_error_metrics(
 	double rgb_psnr = psnr;
 	double rgb_num = num;
 	double rgb_denom = denom;
-	ssim_stats ssim = compute_ssim_stats(img1, img2, component_mask, is_hdr, fstop_lo, fstop_hi);
-
-	// Report LDR error in 8-bit code values and HDR error in linear input units
-	const char* rmse_range = "HDR";
-	double rmse_scale = 1.0;
-	if (!is_hdr)
-	{
-		rmse_range = "LDR";
-		rmse_scale = 255.0;
-	}
-
-	printf("Quality metrics\n");
-	printf("===============\n\n");
 
 	if (component_mask & 8)
 	{
-		printf("    PSNR (LDR-RGBA):          %9.4f dB\n", psnr);
-		printf("    RMSE (%s-RGBA):          %9.4f\n", rmse_range, rmse_scale * std::sqrt(num / denom));
-
-		double alpha_psnr;
-		if (alpha_num == 0.0)
-		{
-			alpha_psnr = 999.0;
-		}
-		else
-		{
-			alpha_psnr = 10.0 * log10(denom / alpha_num);
-		}
-		printf("    Alpha-weighted PSNR:      %9.4f dB\n", alpha_psnr);
-
 		rgb_num = errorsum.sum_r + errorsum.sum_g + errorsum.sum_b;
 		rgb_denom = pixels * 3.0;
-		if (rgb_num == 0.0)
-		{
-			rgb_psnr = 999.0;
-		}
-		else
+		rgb_psnr = 999.0;
+		if (rgb_num != 0.0)
 		{
 			rgb_psnr = 10.0 * log10(rgb_denom / rgb_num);
 		}
 	}
 
-	printf("    PSNR (LDR-RGB):           %9.4f dB\n", rgb_psnr);
-	printf("    RMSE (%s-RGB):           %9.4f\n", rmse_range, rmse_scale * std::sqrt(rgb_num / rgb_denom));
-
-	if (is_hdr)
+	double mpsnr = 999.0;
+	if (is_hdr && (mpsnr_num != 0.0))
 	{
-		printf("    PSNR (RGB norm to peak):  %9.4f dB (peak %f)\n",
-		       rgb_psnr + 20.0 * log10(rgb_peak), rgb_peak);
-
-		double mpsnr;
-		if (mpsnr_num == 0.0)
-		{
-			mpsnr = 999.0;
-		}
-		else
-		{
-			mpsnr = 10.0 * log10(mpsnr_denom / mpsnr_num);
-		}
-
-		printf("    mPSNR (RGB):              %9.4f dB (fstops %+d to %+d)\n",
-		       mpsnr, fstop_lo, fstop_hi);
-
-		double logrmse = sqrt(log_num / pixels);
-		printf("    LogRMSE (RGB):            %9.4f\n", logrmse);
+		mpsnr = 10.0 * log10(mpsnr_denom / mpsnr_num);
 	}
 
+	// Express LDR error in 8-bit code values and HDR error in linear input units
+	double rmse_scale = 1.0;
+	if (!is_hdr)
+	{
+		rmse_scale = 255.0;
+	}
+
+	ssim_stats ssim = compute_ssim_stats(img1, img2, component_mask, is_hdr, fstop_lo, fstop_hi);
+	image_error_metrics metrics {};
+	metrics.psnr_rgb = rgb_psnr;
+	metrics.psnr_rgba = psnr;
+	metrics.rmse_rgb = rmse_scale * std::sqrt(rgb_num / rgb_denom);
+	metrics.rmse_rgba = rmse_scale * std::sqrt(num / denom);
+	metrics.ssim_rgb = ssim.rgb;
+	metrics.ssim_rgba = ssim.rgb;
+	metrics.is_opaque = is_opaque;
+
+	if (!is_opaque)
+	{
+		metrics.ssim_rgba = ssim.rgba;
+		metrics.psnr_alpha_weighted = 999.0;
+		if (alpha_num != 0.0)
+		{
+			metrics.psnr_alpha_weighted = 10.0 * log10(denom / alpha_num);
+		}
+	}
+
+	metrics.is_hdr = is_hdr;
 	if (is_hdr)
 	{
+		metrics.rgb_peak = rgb_peak;
+		metrics.psnr_normalized = rgb_psnr + 20.0 * log10(rgb_peak);
+		metrics.mpsnr = mpsnr;
+		metrics.log_rmse = sqrt(log_num / pixels);
+		metrics.fstop_lo = fstop_lo;
+		metrics.fstop_hi = fstop_hi;
+	}
+
+	metrics.is_normal_map = is_normal_map;
+	metrics.mean_angular_error = mean_angular_errorsum;
+	metrics.worst_angular_error = worst_angular_errorsum;
+	return metrics;
+}
+
+/* See header for documentation. */
+void print_error_metrics(
+	const image_error_metrics& metrics,
+	const astcenc_image& img1,
+	const astcenc_image& img2
+) {
+	if ((img1.dim_x != img2.dim_x) ||
+	    (img1.dim_y != img2.dim_y) ||
+	    (img1.dim_z != img2.dim_z))
+	{
+		printf("WARNING: Only intersection of images will be compared:\n"
+		       "  Image 1: %zux%zux%zu\n"
+		       "  Image 2: %zux%zux%zu\n",
+		       img1.dim_x, img1.dim_y, img1.dim_z,
+		       img2.dim_x, img2.dim_y, img2.dim_z);
+	}
+
+	const char* rmse_range = "LDR";
+	if (metrics.is_hdr)
+	{
+		rmse_range = "HDR";
+	}
+
+	printf("Quality metrics\n");
+	printf("===============\n\n");
+
+	if (!metrics.is_opaque)
+	{
+		printf("    PSNR (LDR-RGBA):          %9.4f dB\n", metrics.psnr_rgba);
+		printf("    RMSE (%s-RGBA):          %9.4f\n", rmse_range, metrics.rmse_rgba);
+		printf("    Alpha-weighted PSNR:      %9.4f dB\n", metrics.psnr_alpha_weighted);
+	}
+
+	printf("    PSNR (LDR-RGB):           %9.4f dB\n", metrics.psnr_rgb);
+	printf("    RMSE (%s-RGB):           %9.4f\n", rmse_range, metrics.rmse_rgb);
+
+	if (metrics.is_hdr)
+	{
+		printf("    PSNR (RGB norm to peak):  %9.4f dB (peak %f)\n",
+		       metrics.psnr_normalized, metrics.rgb_peak);
+		printf("    mPSNR (RGB):              %9.4f dB (fstops %+d to %+d)\n",
+		       metrics.mpsnr, metrics.fstop_lo, metrics.fstop_hi);
+		printf("    LogRMSE (RGB):            %9.4f\n", metrics.log_rmse);
 		printf("    mSSIM (RGB):              %9.4f (fstops %+d to %+d)\n",
-		       ssim.rgb, fstop_lo, fstop_hi);
+		       metrics.ssim_rgb, metrics.fstop_lo, metrics.fstop_hi);
 	}
 	else
 	{
-		if (component_mask & 8)
+		if (!metrics.is_opaque)
 		{
-			printf("    SSIM (LDR-RGBA):          %9.4f\n", ssim.rgba);
+			printf("    SSIM (LDR-RGBA):          %9.4f\n", metrics.ssim_rgba);
 		}
 
-		printf("    SSIM (LDR-RGB):           %9.4f\n", ssim.rgb);
+		printf("    SSIM (LDR-RGB):           %9.4f\n", metrics.ssim_rgb);
 	}
 
-	if (is_normal_map)
+	if (metrics.is_normal_map)
 	{
-		printf("    Mean Angular Error:       %9.4f degrees\n", mean_angular_errorsum);
-		printf("    Worst Angular Error:      %9.4f degrees\n", worst_angular_errorsum);
+		printf("    Mean Angular Error:       %9.4f degrees\n", metrics.mean_angular_error);
+		printf("    Worst Angular Error:      %9.4f degrees\n", metrics.worst_angular_error);
 	}
 
 	printf("\n");
