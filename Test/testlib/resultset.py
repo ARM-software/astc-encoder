@@ -70,7 +70,6 @@ class Record:
         status: The test result status.
         psnr_rel: The relative image quality (diff PSNR dB, >= 0 good)
         ssim_rel: The SSIM difference from the reference (>= 0 good).
-        total_time_rel: The relative total time vs ref (scale, <1 fast).
         coding_time_rel: The relative coding time vs ref (scale, <1 fast).
     '''
 
@@ -100,7 +99,6 @@ class Record:
 
         self.psnr_rel: Optional[float] = None
         self.ssim_rel: Optional[float] = None
-        self.total_time_rel: Optional[float] = None
         self.coding_time_rel: Optional[float] = None
 
     def set_relative_to_reference(self, reference: Record) -> None:
@@ -112,11 +110,6 @@ class Record:
         '''
         self.psnr_rel = self.psnr - reference.psnr
         self.ssim_rel = self.ssim - reference.ssim
-
-        try:
-            self.total_time_rel = reference.total_time / self.total_time
-        except ZeroDivisionError:
-            self.total_time_rel = float('NaN')
 
         try:
             self.coding_time_rel = reference.coding_time / self.coding_time
@@ -357,12 +350,10 @@ class ResultSummary:
         fails: The number of tests that failed.
 
         psnr: The image quality (PSNR dB)
-        total_time: The total time.
         coding_time: The coding time.
 
         status: The test result status.
         psnr_rel: The relative image quality (diff PSNR dB, >= 0 good)
-        total_time_rel: The relative total time vs ref (scale, <1 fast).
         coding_time_rel: The relative coding time vs ref (scale, <1 fast)..
     '''
 
@@ -378,12 +369,10 @@ class ResultSummary:
 
         # Absolute results
         self.psnr: list[float] = []
-        self.total_time: list[float] = []
         self.coding_time: list[float] = []
 
         # Relative results
         self.psnr_rel: list[float] = []
-        self.total_time_rel: list[float] = []
         self.coding_time_rel: list[float] = []
 
     def add_record(self, record: Record) -> None:
@@ -407,16 +396,13 @@ class ResultSummary:
             self.not_runs += 1
 
         # Store absolute results
-        self.total_time.append(record.total_time)
         self.coding_time.append(record.coding_time)
         self.psnr.append(record.psnr)
 
         # Store relative results, if we have them
-        if record.total_time_rel is not None:
-            assert record.coding_time_rel is not None
+        if record.coding_time_rel is not None:
             assert record.psnr_rel is not None
 
-            self.total_time_rel.append(record.total_time_rel)
             self.coding_time_rel.append(record.coding_time_rel)
             self.psnr_rel.append(record.psnr_rel)
 
@@ -454,7 +440,7 @@ class ResultSummary:
         lines.append(''.join(line))
 
         # If no relative scores just return the summary
-        if not self.total_time_rel:
+        if not self.coding_time_rel:
             return '\n'.join(lines)
 
         lines.append('')
@@ -472,8 +458,6 @@ class ResultSummary:
             return ''.join(line)
 
         # Performance summaries
-        lines.append(format_line('Total speed:', self.total_time_rel, 'x'))
-
         lines.append(format_line('Coding speed:', self.coding_time_rel, 'x'))
 
         lines.append(format_line('Quality diff:', self.psnr_rel, 'dB'))
