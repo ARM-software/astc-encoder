@@ -37,7 +37,6 @@ def format_solo_result(result: Record) -> str:
     name = f'{result.block_size:>5} {result.name}'
     psnr = f'{result.psnr:2.3f} dB'
     ssim = f'{result.ssim:.3f}'
-    total_time = f'{result.total_time:.3f} s'
     coding_time = f'{result.coding_time:.3f} s'
     coding_rate = f'{result.coding_rate:.3f} MT/s'
 
@@ -45,7 +44,6 @@ def format_solo_result(result: Record) -> str:
         f'{name:<33}',
         f'{psnr:>11}',
         f'{ssim:>5}',
-        f'{total_time:>9}',
         f'{coding_time:>9}',
         f'{coding_rate:>12}',
     )
@@ -65,13 +63,11 @@ def format_compare_result(result: Record) -> str:
     '''
     assert result.psnr_rel is not None
     assert result.ssim_rel is not None
-    assert result.total_time_rel is not None
     assert result.coding_time_rel is not None
 
     name = f'{result.block_size:>5} {result.name}'
     psnr = f'{result.psnr:2.3f} dB ({result.psnr_rel: .3f} dB)'
     ssim = f'{result.ssim:.3f} ({result.ssim_rel:+.3f})'
-    total_time = f'{result.total_time:.3f} s ({result.total_time_rel:1.2f}x)'
     coding_time = f'{result.coding_time:.3f} s ({result.coding_time_rel:1.2f}x)'
     coding_rate = f'{result.coding_rate:.3f} MT/s'
 
@@ -79,7 +75,6 @@ def format_compare_result(result: Record) -> str:
         f'{name:<33}',
         f'{psnr:>22}',
         f'{ssim:>14}',
-        f'{total_time:>15}',
         f'{coding_time:>15}',
         f'{coding_rate:>12}',
         result.status.name

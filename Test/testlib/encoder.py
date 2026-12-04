@@ -25,7 +25,7 @@ and metric patterns for the supported versions.
 '''
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import os
 from pathlib import Path
@@ -91,23 +91,6 @@ class RunResult:
     coding_time: float
     coding_rate: float
 
-    def best_of(self, other: 'RunResult') -> 'RunResult':
-        '''
-        Keep the best value of each metric across two results.
-
-        Args:
-            other: The result to merge with this result.
-
-        Return:
-            The highest quality scores and rate, and the lowest elapsed times.
-        '''
-        return RunResult(
-            psnr=max(self.psnr, other.psnr),
-            ssim=max(self.ssim, other.ssim),
-            total_time=min(self.total_time, other.total_time),
-            coding_time=min(self.coding_time, other.coding_time),
-            coding_rate=max(self.coding_rate, other.coding_rate))
-
 
 class EncoderBase(ABC):
     '''
@@ -148,7 +131,7 @@ class EncoderBase(ABC):
     @abstractmethod
     def build_cli(self, image: TestImage, block_size: str = '6x6',
                   preset: str = '-thorough', keep_output: bool = True,
-                  threads: Optional[int] = None) -> list[str]:
+                  threads: Optional[int] = None, *, compress_only: bool = False) -> list[str]:
         '''
         Build the command line needed for the given test.
 
@@ -159,6 +142,7 @@ class EncoderBase(ABC):
             keep_output: Should the test preserve output images? This is a hint and may be ignored
                 if astcenc version used can't do it.
             threads: The thread count to use.
+            compress_only: Whether to skip decoding and quality measurement.
 
         Return:
             The command line arguments for this encoder version.
@@ -193,19 +177,13 @@ class EncoderBase(ABC):
         Return:
             The quality scores, elapsed times, and coding throughput.
         '''
-        # Regex patterns. provided by this particular subclass
         pattern_psnr = self.get_psnr_pattern(image)
         pattern_ssim = self.get_ssim_pattern(image)
         pattern_total_time = self.get_total_time_pattern()
-        pattern_coding_time = self.get_coding_time_pattern()
-        pattern_coding_rate = self.get_coding_rate_pattern()
 
-        # Extract results from the log
         psnr = None
         ssim = 0.0
         total_time = None
-        coding_time = None
-        coding_rate = None
 
         for line in output:
             if match := pattern_psnr.match(line):
@@ -218,24 +196,42 @@ class EncoderBase(ABC):
 
             if match := pattern_total_time.match(line):
                 total_time = float(match.group(1))
-                continue
 
+        stdout = '\n'.join(output)
+        assert psnr is not None, f'Missing PSNR {stdout}'
+        assert total_time is not None, f'Missing total time {stdout}'
+        coding_time, coding_rate = self.parse_coding_output(output)
+
+        return RunResult(psnr=psnr, ssim=ssim, total_time=total_time,
+                         coding_time=coding_time, coding_rate=coding_rate)
+
+    def parse_coding_output(self, output: list[str]) -> tuple[float, float]:
+        '''
+        Parse compression timing from either CLI mode.
+
+        Args:
+            output: The encoder output split into lines.
+
+        Return:
+            The coding time and coding rate.
+        '''
+        pattern_coding_time = self.get_coding_time_pattern()
+        pattern_coding_rate = self.get_coding_rate_pattern()
+        coding_time = None
+        coding_rate = None
+        for line in output:
             if match := pattern_coding_time.match(line):
                 coding_time = float(match.group(1))
                 continue
 
             if match := pattern_coding_rate.match(line):
                 coding_rate = float(match.group(1))
-                continue
 
         stdout = '\n'.join(output)
-        assert psnr is not None, f'Missing PSNR {stdout}'
-        assert total_time is not None, f'Missing total time {stdout}'
         assert coding_time is not None, f'Missing coding time {stdout}'
         assert coding_rate is not None, f'Missing coding rate {stdout}'
 
-        return RunResult(psnr=psnr, ssim=ssim, total_time=total_time,
-                         coding_time=coding_time, coding_rate=coding_rate)
+        return coding_time, coding_rate
 
     @abstractmethod
     def get_psnr_pattern(self, image: TestImage) -> re.Pattern:
@@ -296,7 +292,7 @@ class EncoderBase(ABC):
     def run_test(self, image: TestImage, block_size: str, preset: str,
                  options: RunOptions) -> RunResult:
         '''
-        Run until the timing precision target or repeat limit is reached.
+        Measure quality once and run compression until the timing precision or repeat limit.
 
         Args:
             image: The test image to compress.
@@ -305,32 +301,30 @@ class EncoderBase(ABC):
             options: The repeat limit, codec settings, and timing thresholds.
 
         Return:
-            The best value of each quality and performance metric across measured runs.
+            Quality and total time from the first run and the best compression timings.
         '''
-        # Keep codec arguments fixed across repeated measurements
-        command = self.build_cli(image, block_size, preset, options.keep_output, options.threads)
-
-        # Accumulate each metric independently; SSIM can be negative
-        best = RunResult(psnr=0.0, ssim=-1.0, total_time=sys.float_info.max,
-                         coding_time=sys.float_info.max, coding_rate=0.0)
-        times = []
         self.last_run_count = 0
+        test = self.build_cli(image, block_size, preset, options.keep_output, options.threads)
+        first = self.parse_output(image, self.execute(test))
+        times = [first.coding_time]
+        best_rate = max(0.0, first.coding_rate)
+        self.last_run_count = 1
         min_runs = minimum_timing_runs(options.repeats)
 
-        for _ in range(options.repeats):
-            output = self.execute(command)
-            result = self.parse_output(image, output)
-            best = best.best_of(result)
-
-            # Check this build's timing precision independently of the CSV
-            times.append(result.coding_time)
+        compress = self.build_cli(image, block_size, preset, False, options.threads,
+                                  compress_only=True)
+        for _ in range(1, options.repeats):
+            coding_time, coding_rate = self.parse_coding_output(self.execute(compress))
+            times.append(coding_time)
+            best_rate = max(best_rate, coding_rate)
             self.last_run_count = len(times)
 
             if ((len(times) >= min_runs) and
                     is_timing_stable(times, options.confidence, options.precision)):
                 break
 
-        return best
+        return replace(first, psnr=max(0.0, first.psnr), ssim=max(-1.0, first.ssim),
+                       coding_time=min(times), coding_rate=best_rate)
 
 
 class Encoder2x(EncoderBase):
@@ -339,6 +333,7 @@ class Encoder2x(EncoderBase):
     broke argument compatibility with the earlier 1.x series.
     '''
     version = 'main'
+    has_decode_unorm8 = True
 
     remap_color_switches = {
         'ldr': '-tl',
@@ -366,12 +361,14 @@ class Encoder2x(EncoderBase):
         super().__init__(name, binary_path)
 
     def build_cli(self, image, block_size='6x6', preset='-thorough',
-                  keep_output=True, threads=None):
+                  keep_output=True, threads=None, *, compress_only=False):
         operation = self.remap_color_switches[image.color_profile]
+        if compress_only:
+            operation = '-c' + operation[2:]
 
         src_path = image.file_path
 
-        if keep_output:
+        if keep_output and not compress_only:
             dst_path = str(self.get_output_path(image, block_size, preset))
 
         else:
@@ -382,8 +379,15 @@ class Encoder2x(EncoderBase):
 
         command = [
             str(self.binary_path), operation, str(src_path), str(dst_path),
-            block_size, preset, '-silent'
+            block_size, preset
         ]
+
+        if compress_only:
+            # Match the test mode's implicit UNORM8 behavior for LDR output.
+            if self.has_decode_unorm8 and image.color_profile in ('ldr', 'ldrs'):
+                command.append('-decode_unorm8')
+        else:
+            command.append('-silent')
 
         if image.color_format == 'xy':
             command.append('-normal')
@@ -466,6 +470,9 @@ class Encoder2xRel(Encoder2x):
     def __init__(self, version: str, variant: str):
 
         self.version = version
+        # The implicit LDR test-mode heuristic and its explicit switch arrived in 4.7.
+        release = re.match(r'(\d+)\.(\d+)', version)
+        self.has_decode_unorm8 = release is not None and tuple(map(int, release.groups())) >= (4, 7)
 
         binary = 'astcenc'
         post = f'-{variant}' if variant != 'universal' else ''
