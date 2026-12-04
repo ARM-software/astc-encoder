@@ -241,6 +241,12 @@ static astcenc_error validate_flags(
 		return ASTCENC_ERR_BAD_FLAGS;
 	}
 
+	// Normal-map scoring expects linear normal components on the LDR sample scale
+	if ((profile != ASTCENC_PRF_LDR) && (flags & ASTCENC_FLG_MAP_NORMAL))
+	{
+		return ASTCENC_ERR_BAD_FLAGS;
+	}
+
 	// Decode_unorm8 must only be used with an LDR profile
 	bool is_unorm8 = flags & ASTCENC_FLG_USE_DECODE_UNORM8;
 	bool is_hdr = (profile == ASTCENC_PRF_HDR) || (profile == ASTCENC_PRF_HDR_RGB_LDR_A);

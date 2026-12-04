@@ -321,12 +321,12 @@ enum astcenc_type
 ASTCENC_EXTERN_C typedef void (*astcenc_progress_callback)(float);
 
 /**
- * @brief Enable normal map compression.
+ * @brief Enable normal map compression for the linear LDR profile.
  *
- * Input data will be treated as a two component normal map, storing X and Y, and the codec will
- * optimize for angular error rather than simple linear PSNR. In this mode the input swizzle should
- * be e.g. rrrg (the default ordering for ASTC normals on the command line) or gggr (the ordering
- * used by BC5n).
+ * Input data will be treated as a two component normal map, storing X and Y. The input swizzle
+ * should be e.g. rrrg (the default ordering for ASTC normals on the command line) or gggr (the
+ * ordering used by BC5n). The scorer accounts for reconstructed Z and peak error.
+ * This mode requires @c ASTCENC_PRF_LDR.
  */
 static const unsigned int ASTCENC_FLG_MAP_NORMAL          = 1 << 0;
 

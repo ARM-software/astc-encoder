@@ -205,7 +205,8 @@ COMPRESSION
             nml.z = sqrt(1 - dot(nml.xy, nml.xy));   // Compute Z
 
         This improves image quality because the compressor only has to
-        store two color endpoints per block.
+        store two color endpoints per block. This option requires the
+        linear LDR profile.
 
         Alternative compressed component orders can be set by using the
         -esw and -dsw options after the -normal option on the command line.
