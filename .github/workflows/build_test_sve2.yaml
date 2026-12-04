@@ -84,7 +84,7 @@ jobs:
 
       - name: Run image tests
         run: |
-          python ./Test/astc_test_image.py --hide-passing --encoder sve2_256 --test-set Small --pairwise
+          qemu-aarch64-static ./build_rel/Source/astc_test_image-sve2_256 --hide-passing --test-set Small --repeats 0 --pairwise
 
   build-ubuntu-sve2-gcc:
     name: Ubuntu SVE2 ${{ matrix.width }}-bit GCC
@@ -170,4 +170,4 @@ jobs:
 
       - name: Run image tests
         run: |
-          python ./Test/astc_test_image.py --hide-passing --encoder sve2_${{ matrix.width }} --test-set Small ${{ matrix.image_args }}
+          ${{ matrix.emulator }} ./build_rel/Source/astc_test_image-sve2_${{ matrix.width }} --hide-passing --test-set Small --repeats 0 ${{ matrix.image_args }}

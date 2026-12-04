@@ -119,4 +119,4 @@ jobs:
         run: |
           export QEMU_CPU="max,vlen=${{ matrix.width }},rvv_ta_all_1s=on,rvv_ma_all_1s=on"
           export QEMU_LD_PREFIX="/usr/riscv64-linux-gnu"
-          python ./Test/astc_test_image.py --hide-passing --encoder none --test-set Small --pairwise
+          qemu-riscv64-static ./build_rel/Source/astc_test_image-none --hide-passing --test-set Small --repeats 0 --pairwise
