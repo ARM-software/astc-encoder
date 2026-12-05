@@ -85,6 +85,15 @@ if(${ASTCENC_SHAREDLIB})
             $<INSTALL_INTERFACE:.>)
 endif()
 
+if(ASTCENC_CLI OR (ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR))
+    string(TIMESTAMP astcencoder_YEAR "%Y")
+
+    configure_file(
+        astcenccli_version.h.in
+        astcenccli_version.h
+        ESCAPE_QUOTES @ONLY)
+endif()
+
 if(${ASTCENC_CLI})
     # Veneer is compiled without any extended ISA so we can safely do
     # ISA compatability checks without triggering a SIGILL
@@ -204,15 +213,22 @@ if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
         astcenccli_image.cpp
         astcenccli_image_external.cpp
         astcenccli_image_load_store.cpp
-        astcenccli_platform_dependents.cpp)
+        astcenccli_platform_dependents.cpp
+        astcenccli_toplevel_help.cpp)
 
     target_compile_definitions(${ASTCENC_IMAGE_TEST_TARGET}
         PRIVATE
             ASTCENC_IMAGE_TEST_ISA="${ASTCENC_ISA_SIMD}")
 
+    target_include_directories(${ASTCENC_IMAGE_TEST_TARGET}
+        PRIVATE
+            ${CMAKE_CURRENT_BINARY_DIR})
+
     target_link_libraries(${ASTCENC_IMAGE_TEST_TARGET} PRIVATE ${ASTCENC_TARGET}-static)
 
     astcenc_set_properties(${ASTCENC_IMAGE_TEST_TARGET} 0)
+
+    install(TARGETS ${ASTCENC_IMAGE_TEST_TARGET})
 endif()
 
 # The monkey test requires compression support and excludes diagnostic tracing
@@ -260,13 +276,6 @@ if(${ASTCENC_CLI})
     target_compile_options(${ASTCENC_TARGET}
         PRIVATE
             $<${is_msvc_fe}:/W3>)
-
-    string(TIMESTAMP astcencoder_YEAR "%Y")
-
-    configure_file(
-        astcenccli_version.h.in
-        astcenccli_version.h
-        ESCAPE_QUOTES @ONLY)
 
     target_include_directories(${ASTCENC_TARGET}
         PRIVATE
