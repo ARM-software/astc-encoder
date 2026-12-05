@@ -1281,6 +1281,60 @@ static void recompute_ideal_colors_ra(
 	}
 }
 
+/**
+ * @brief Refit the RGB-scale endpoint vector using the chosen endpoint ratio.
+ *
+ * An RGB-scale stores a bright RGB color and a scale, such as 60%, which defines the dark color.
+ * Earlier code uses the average hue to choose the scale, and this functions fits colors to that
+ * scale. Fitting colors separatly allows the bright color shift slightly in hue if that better
+ * matches the source texels at their existing weights.
+ *
+ * @param lmrs_sum      The normal-equation coefficients along the mean RGB direction.
+ * @param scale_vec     The color right-hand sides projected onto that direction.
+ * @param left_sum      The squared coefficient sums for endpoint 0.
+ * @param middle_sum    The cross coefficient sums.
+ * @param right_sum     The squared coefficient sums for endpoint 1.
+ * @param color_vec_x   The color right-hand side for endpoint 0.
+ * @param color_vec_y   The color right-hand side for endpoint 1.
+ * @param is_constant   Whether the RGB weights are constant.
+ *
+ * @return The fitted upper RGB endpoint and the lower-to-upper scale in alpha.
+ */
+static ASTCENC_SIMD_INLINE vfloat4 refit_rgb_scale(
+	vfloat4 lmrs_sum,
+	vfloat4 scale_vec,
+	vfloat4 left_sum,
+	vfloat4 middle_sum,
+	vfloat4 right_sum,
+	vfloat4 color_vec_x,
+	vfloat4 color_vec_y,
+	bool is_constant
+) {
+	// Find the ratio from the projected fit, then solve for each RGB lane with that ratio
+	float scale = 1.0f;
+	float l = lmrs_sum.lane<0>();
+	float m = lmrs_sum.lane<1>();
+	float r = lmrs_sum.lane<2>();
+	float det = l * r - m * m;
+	float trace = l + r;
+	float mss = trace * trace - 2.0f * det;
+
+	if (!is_constant && (det > (mss * 1e-4f)))
+	{
+		float low = r * scale_vec.lane<0>() - m * scale_vec.lane<1>();
+		float high = l * scale_vec.lane<1>() - m * scale_vec.lane<0>();
+		if ((high > 0.0f) && (low < high))
+		{
+			scale = astc::clamp1f(low / high);
+		}
+	}
+
+	vfloat4 curvature = scale * (left_sum * scale + middle_sum * 2.0f) + right_sum;
+	vfloat4 upper = (color_vec_x * scale + color_vec_y) / max(curvature, 1e-17f);
+	upper.set_lane<3>(scale);
+	return upper;
+}
+
 /* See header for documentation. */
 void recompute_ideal_colors_1plane(
 	const image_block& blk,
@@ -1363,9 +1417,6 @@ void recompute_ideal_colors_1plane(
 			scale_dir = normalize((rgba_sum / rgba_weight_sum).swz<0, 1, 2>());
 		}
 
-		float scale_max = 0.0f;
-		float scale_min = 1e10f;
-
 		float wmin1 = 1.0f;
 		float wmax1 = 0.0f;
 
@@ -1386,14 +1437,6 @@ void recompute_ideal_colors_1plane(
 
 			wmin1 = astc::min(idx0, wmin1);
 			wmax1 = astc::max(idx0, wmax1);
-
-			if (is_rgbs)
-			{
-				// Record the observed range only for RGB-scale encoding
-				float scale = dot3_s(scale_dir, rgba);
-				scale_min = astc::min(scale, scale_min);
-				scale_max = astc::max(scale, scale_max);
-			}
 
 			// Accumulate sum(w), sum(w*w), and sum(w*c) for the endpoint solve
 			weight_sum_s += idx0;
@@ -1460,43 +1503,9 @@ void recompute_ideal_colors_1plane(
 			// Fit shared RGB magnitudes using the channel-weighted color sums
 			vfloat4 scale_vec = vfloat2(dot3_s(scale_dir, color_vec_x), dot3_s(scale_dir, color_vec_y));
 
-			// Initialize RGB-scale endpoints from the observed projected RGB range
-			float scalediv = scale_min / astc::max(scale_max, 1e-10f);
-			scalediv = astc::clamp1f(scalediv);
-
-			vfloat4 sds = scale_dir * scale_max;
-
-			rgbs_vectors[i] = vfloat4(sds.lane<0>(), sds.lane<1>(), sds.lane<2>(), scalediv);
-
-			if (wmin1 >= wmax1 * 0.999f)
-			{
-				vfloat4 avg = (color_vec_x + color_vec_y) / rgba_weight_sum;
-				rgbs_vectors[i] = vfloat4(avg.lane<0>(), avg.lane<1>(), avg.lane<2>(), 1.0f);
-			}
-			else
-			{
-				float ls_det1 = (lmrs_sum.lane<0>() * lmrs_sum.lane<2>())
-				              - (lmrs_sum.lane<1>() * lmrs_sum.lane<1>());
-				float ls_rdet1 = 1.0f / ls_det1;
-
-				float ls_trace1 = lmrs_sum.lane<0>() + lmrs_sum.lane<2>();
-				float ls_mss1 = ls_trace1 * ls_trace1 - 2.0f * ls_det1;
-
-				// Solve the same system for endpoint magnitudes along the RGB-scale direction
-				float scale_ep0 = (lmrs_sum.lane<2>() * scale_vec.lane<0>()
-				                  - lmrs_sum.lane<1>() * scale_vec.lane<1>()) * ls_rdet1;
-				float scale_ep1 = (lmrs_sum.lane<0>() * scale_vec.lane<1>()
-				                  - lmrs_sum.lane<1>() * scale_vec.lane<0>()) * ls_rdet1;
-
-				// Keep the default scale endpoints unless the analytic fit is valid and increasing
-				if ((fabsf(ls_det1) > (ls_mss1 * 1e-4f)) && (scale_ep0 == scale_ep0) &&
-				    (scale_ep1 == scale_ep1) && (scale_ep0 < scale_ep1))
-				{
-					float scalediv2 = scale_ep0 / scale_ep1;
-					vfloat4 sdsm = scale_dir * scale_ep1;
-					rgbs_vectors[i] = vfloat4(sdsm.lane<0>(), sdsm.lane<1>(), sdsm.lane<2>(), scalediv2);
-				}
-			}
+			bool is_constant = wmin1 >= wmax1 * 0.999f;
+			rgbs_vectors[i] = refit_rgb_scale(lmrs_sum, scale_vec, left_sum, middle_sum, right_sum,
+			                                  color_vec_x, color_vec_y, is_constant);
 		}
 
 		// Fit RGB-offset endpoints only for the selected HDR RGB-offset format
@@ -1625,9 +1634,6 @@ void recompute_ideal_colors_2planes(
 		scale_dir = normalize(blk.data_mean.swz<0, 1, 2>());
 	}
 
-	float scale_max = 0.0f;
-	float scale_min = 1e10f;
-
 	float wmin1 = 1.0f;
 	float wmax1 = 0.0f;
 
@@ -1653,14 +1659,6 @@ void recompute_ideal_colors_2planes(
 
 		wmin1 = astc::min(idx0, wmin1);
 		wmax1 = astc::max(idx0, wmax1);
-
-		if (is_rgbs)
-		{
-			// Record the observed range only for RGB-scale encoding
-			float scale = dot3_s(scale_dir, rgba);
-			scale_min = astc::min(scale, scale_min);
-			scale_max = astc::max(scale, scale_max);
-		}
 
 		// Accumulate sum(w), sum(w*w), and sum(w*c) for the endpoint solve
 		weight1_sum_s += idx0;
@@ -1791,45 +1789,9 @@ void recompute_ideal_colors_2planes(
 		// Fit shared RGB magnitudes using the channel-weighted color sums
 		vfloat4 scale_vec = vfloat2(dot3_s(scale_dir, color_vec_x), dot3_s(scale_dir, color_vec_y));
 
-		// Initialize RGB-scale endpoints from the observed projected RGB range
-		float scalediv = scale_min / astc::max(scale_max, 1e-10f);
-		scalediv = astc::clamp1f(scalediv);
-
-		vfloat4 sds = scale_dir * scale_max;
-
-		rgbs_vector = vfloat4(sds.lane<0>(), sds.lane<1>(), sds.lane<2>(), scalediv);
-
-		if ((plane2_component == 3) && (wmin1 >= wmax1 * 0.999f))
-		{
-			vfloat4 avg = (color_vec_x + color_vec_y) / rgba_weight_sum;
-			rgbs_vector = vfloat4(avg.lane<0>(), avg.lane<1>(), avg.lane<2>(), 1.0f);
-		}
-
-		// A varying RGB plane can constrain the scale even when the other plane is constant
-		if ((plane2_component != 3) || (wmin1 < wmax1 * 0.999f))
-		{
-			float ls_det = lmrs_sum.lane<0>() * lmrs_sum.lane<2>()
-			             - lmrs_sum.lane<1>() * lmrs_sum.lane<1>();
-			float ls_rdet = 1.0f / ls_det;
-
-			float ls_trace = lmrs_sum.lane<0>() + lmrs_sum.lane<2>();
-			float ls_mss = ls_trace * ls_trace - 2.0f * ls_det;
-
-			// Solve the same system for endpoint magnitudes along the RGB-scale direction
-			float scale_ep0 = (lmrs_sum.lane<2>() * scale_vec.lane<0>()
-			                  - lmrs_sum.lane<1>() * scale_vec.lane<1>()) * ls_rdet;
-			float scale_ep1 = (lmrs_sum.lane<0>() * scale_vec.lane<1>()
-			                  - lmrs_sum.lane<1>() * scale_vec.lane<0>()) * ls_rdet;
-
-			// Keep the default scale endpoints unless the analytic fit is valid and increasing
-			if ((fabsf(ls_det) > ls_mss * 1e-4f) && (scale_ep0 == scale_ep0) &&
-			    (scale_ep1 == scale_ep1) && (scale_ep0 < scale_ep1))
-			{
-				float scalediv2 = scale_ep0 / scale_ep1;
-				vfloat4 sdsm = scale_dir * scale_ep1;
-				rgbs_vector = vfloat4(sdsm.lane<0>(), sdsm.lane<1>(), sdsm.lane<2>(), scalediv2);
-			}
-		}
+		bool is_constant = (plane2_component == 3) && (wmin1 >= wmax1 * 0.999f);
+		rgbs_vector = refit_rgb_scale(lmrs_sum, scale_vec, left_sum, middle_sum, right_sum,
+		                              color_vec_x, color_vec_y, is_constant);
 	}
 
 	// Fit RGB-offset endpoints only for the selected HDR RGB-offset format
