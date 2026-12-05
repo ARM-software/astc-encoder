@@ -339,7 +339,7 @@ static bool try_quantize_rgb_delta(
 	color1d = lsl<1>(color1d);
 
 	// Compute the endpoint delta
-	color1d = color1d - color0b;
+	color1d = color1d - (color0b & ~1);
 	color1d.set_lane<3>(0);
 
 	// Reject deltas outside the encodable range
@@ -435,7 +435,7 @@ static bool try_quantize_rgb_delta_blue_contract(
 	color1d = lsl<1>(color1d);
 
 	// Compute the endpoint delta
-	color1d = color1d - color0b;
+	color1d = color1d - (color0b & ~1);
 	color1d.set_lane<3>(0);
 
 	// Reject deltas outside the encodable range
@@ -514,7 +514,7 @@ static bool try_quantize_alpha_delta(
 	a0b |= a0a & 0x100;
 	int a1d = astc::flt2int_rtn(a1);
 	a1d <<= 1;
-	a1d -= a0b;
+	a1d -= a0b & ~1;
 
 	if (a1d > 63 || a1d < -64)
 	{
@@ -537,8 +537,8 @@ static bool try_quantize_alpha_delta(
 		a1du -= 0x80;
 	}
 
-	a1du += a0b;
-	if (a1du < 0 || a1du > 0x1FF)
+	a1du = (a1du >> 1) + (a0b >> 1);
+	if (a1du < 0 || a1du > 0xFF)
 	{
 		return false;
 	}
@@ -593,8 +593,8 @@ static bool try_quantize_luminance_alpha_delta(
 	int a1d = astc::flt2int_rtn(a1);
 	l1d <<= 1;
 	a1d <<= 1;
-	l1d -= l0b;
-	a1d -= a0b;
+	l1d -= l0b & ~1;
+	a1d -= a0b & ~1;
 
 	if (l1d > 63 || l1d < -64)
 	{
@@ -639,15 +639,15 @@ static bool try_quantize_luminance_alpha_delta(
 		a1du -= 0x80;
 	}
 
-	l1du += l0b;
-	a1du += a0b;
+	l1du = (l1du >> 1) + (l0b >> 1);
+	a1du = (a1du >> 1) + (a0b >> 1);
 
-	if (l1du < 0 || l1du > 0x1FF)
+	if (l1du < 0 || l1du > 0xFF)
 	{
 		return false;
 	}
 
-	if (a1du < 0 || a1du > 0x1FF)
+	if (a1du < 0 || a1du > 0xFF)
 	{
 		return false;
 	}
