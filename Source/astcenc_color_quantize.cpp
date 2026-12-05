@@ -688,7 +688,9 @@ static void quantize_rgbs(
 	float oldcolorsum = hadd_rgb_s(color) * scale;
 	float newcolorsum = static_cast<float>(ri + gi + bi);
 
-	float scalea = astc::clamp1f(color.lane<3>() * (oldcolorsum + 1e-10f) / (newcolorsum + 1e-10f));
+	// Allow half an output code per RGB channel for truncation in the decoded endpoint
+	float target_sum = color.lane<3>() * (oldcolorsum + 1e-10f) + 1.5f;
+	float scalea = astc::clamp1f(target_sum / (newcolorsum + 1e-10f));
 	int scale_idx = astc::flt2int_rtn(scalea * 256.0f);
 	scale_idx = astc::clamp(scale_idx, 0, 255);
 
