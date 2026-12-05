@@ -212,7 +212,7 @@ static void print_help()
 	std::cout <<
 	    "usage: astc_test_image [options]\n\n"
 	    "Run the image quality and performance suite using the static codec library.\n\n"
-	    "  --encoder VARIANT          linked variant or ref-main-<variant>\n"
+	    "  --encoder VARIANT          linked variant or ref-<version>-<variant> (main or x.y)\n"
 	    "  --reference VARIANT        reference encoder or rebuild (default: ref-main-avx2)\n"
 	    "  --color-profile PROFILE    ldr, ldrs, hdr, or all\n"
 	    "  --color-format FORMAT      l, xy, rgb, rgba, or all\n"
@@ -1148,6 +1148,48 @@ static std::vector<image_result> run_set(
 }
 
 /**
+ * @brief Get the version from a reference output label for the linked ISA.
+ *
+ * @param label   The requested encoder label.
+ * @param isa     The instruction set linked into this binary.
+ *
+ * @return The reference version, or an empty view if the label is invalid.
+ */
+static std::string_view get_reference_version(
+	std::string_view label,
+	std::string_view isa
+) {
+	if (!label.starts_with("ref-"))
+	{
+		return {};
+	}
+
+	label.remove_prefix(4);
+	size_t separator = label.find('-');
+	if ((separator == std::string_view::npos) || (label.substr(separator + 1) != isa))
+	{
+		return {};
+	}
+
+	auto version = label.substr(0, separator);
+	if (version == "main")
+	{
+		return version;
+	}
+
+	constexpr std::string_view digits = "0123456789";
+	size_t dot = version.find_first_not_of(digits);
+	if ((dot == std::string_view::npos) || (dot == 0) || (version[dot] != '.') ||
+	    ((dot + 1) == version.size()) ||
+	    (version.find_first_not_of(digits, dot + 1) != std::string_view::npos))
+	{
+		return {};
+	}
+
+	return version;
+}
+
+/**
  * @brief Discover available test sets and reference CSV labels.
  *
  * @param args   The validated command line options.
@@ -1164,11 +1206,12 @@ static int run(
 	}
 
 	std::string isa = ASTCENC_IMAGE_TEST_ISA;
-	bool is_reference_output = args.encoder.starts_with("ref-main-");
-	if ((args.encoder != isa) && (args.encoder != "ref-main-" + isa))
+	auto reference_version = get_reference_version(args.encoder, isa);
+	bool is_reference_output = !reference_version.empty();
+	if ((args.encoder != isa) && !is_reference_output)
 	{
 		throw std::invalid_argument("This executable links " + isa + ". Use its variant or "
-		                            "ref-main-" + isa + " as --encoder");
+		                            "ref-<version>-" + isa + " as --encoder");
 	}
 
 	bool is_compare = args.reference != "rebuild";
@@ -1262,7 +1305,8 @@ static int run(
 	std::string output_prefix = "develop-" + isa;
 	if (is_reference_output)
 	{
-		output_prefix = "reference-main-" + isa;
+		encoder_name = "astcenc-" + isa + '-' + std::string(reference_version);
+		output_prefix = "reference-" + args.encoder.substr(4);
 	}
 
 	size_t set_count = 0;
