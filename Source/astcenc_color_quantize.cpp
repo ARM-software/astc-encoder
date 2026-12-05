@@ -342,11 +342,13 @@ static bool try_quantize_rgb_delta(
 	color1d = color1d - (color0b & ~1);
 	color1d.set_lane<3>(0);
 
-	// Reject deltas outside the encodable range
-	if (any((color1d > vint4(63)) | (color1d < vint4(-64))))
+	// Accept deltas up to one decoded step outside the representable range
+	if (any((color1d > vint4(64)) | (color1d < vint4(-66))))
 	{
 		return false;
 	}
+
+	color1d = clamp(-64, 62, color1d);
 
 	// Insert top bit of the base into the offset
 	color1d = color1d & 0x7F;
@@ -434,11 +436,13 @@ static bool try_quantize_rgb_delta_blue_contract(
 	color1d = color1d - (color0b & ~1);
 	color1d.set_lane<3>(0);
 
-	// Reject deltas outside the encodable range
-	if (any((color1d > vint4(63)) | (color1d < vint4(-64))))
+	// Accept deltas up to one decoded step outside the representable range
+	if (any((color1d > vint4(64)) | (color1d < vint4(-66))))
 	{
 		return false;
 	}
+
+	color1d = clamp(-64, 62, color1d);
 
 	// Insert top bit of the base into the offset
 	color1d = color1d & 0x7F;
@@ -575,15 +579,19 @@ static bool try_quantize_luminance_alpha_delta(
 	l1d -= l0b & ~1;
 	a1d -= a0b & ~1;
 
-	if (l1d > 63 || l1d < -64)
+	// Accept deltas up to one decoded step outside the representable range
+	if ((l1d > 64) || (l1d < -66))
 	{
 		return false;
 	}
 
-	if (a1d > 63 || a1d < -64)
+	if ((a1d > 64) || (a1d < -66))
 	{
 		return false;
 	}
+
+	l1d = astc::clamp(l1d, -64, 62);
+	a1d = astc::clamp(a1d, -64, 62);
 
 	l1d &= 0x7F;
 	a1d &= 0x7F;
