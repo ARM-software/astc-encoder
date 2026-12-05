@@ -371,12 +371,8 @@ static bool try_quantize_rgb_delta(
 		return false;
 	}
 
-	// Check that the offsets produce legitimate sums as well
-	ep0 = ep0 + ep1;
-	if (any((ep0 < vint4(0)) | (ep0 > vint4(0xFF))))
-	{
-		return false;
-	}
+	// Note that "ep0 + ep1" is not required to produce in-range value;
+	// decoder is specified to clamp between 0 and 255
 
 	color0_out = color0be;
 	color1_out = color1de;
@@ -467,12 +463,8 @@ static bool try_quantize_rgb_delta_blue_contract(
 		return false;
 	}
 
-	// Check that the offsets produce legitimate sums as well
-	ep0 = ep0 + ep1;
-	if (any((ep0 < vint4(0)) | (ep0 > vint4(0xFF))))
-	{
-		return false;
-	}
+	// Note that "ep0 + ep1" is not required to produce in-range value;
+	// decoder is specified to clamp between 0 and 255
 
 	color0_out = color0be;
 	color1_out = color1de;
@@ -525,20 +517,7 @@ static bool try_quantize_alpha_delta(
 	a1d |= (a0b & 0x100) >> 1;
 
 	int a1de = quant_color(quant_level, a1d);
-	int a1du = a1de;
-	if ((a1d ^ a1du) & 0xC0)
-	{
-		return false;
-	}
-
-	a1du &= 0x7F;
-	if (a1du & 0x40)
-	{
-		a1du -= 0x80;
-	}
-
-	a1du = (a1du >> 1) + (a0b >> 1);
-	if (a1du < 0 || a1du > 0xFF)
+	if ((a1d ^ a1de) & 0xC0)
 	{
 		return false;
 	}
@@ -613,41 +592,12 @@ static bool try_quantize_luminance_alpha_delta(
 
 	int l1de = quant_color(quant_level, l1d);
 	int a1de = quant_color(quant_level, a1d);
-	int l1du = l1de;
-	int a1du = a1de;
-
-	if ((l1d ^ l1du) & 0xC0)
+	if ((l1d ^ l1de) & 0xC0)
 	{
 		return false;
 	}
 
-	if ((a1d ^ a1du) & 0xC0)
-	{
-		return false;
-	}
-
-	l1du &= 0x7F;
-	a1du &= 0x7F;
-
-	if (l1du & 0x40)
-	{
-		l1du -= 0x80;
-	}
-
-	if (a1du & 0x40)
-	{
-		a1du -= 0x80;
-	}
-
-	l1du = (l1du >> 1) + (l0b >> 1);
-	a1du = (a1du >> 1) + (a0b >> 1);
-
-	if (l1du < 0 || l1du > 0xFF)
-	{
-		return false;
-	}
-
-	if (a1du < 0 || a1du > 0xFF)
+	if ((a1d ^ a1de) & 0xC0)
 	{
 		return false;
 	}
