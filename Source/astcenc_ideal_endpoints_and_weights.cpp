@@ -845,7 +845,7 @@ void compute_ideal_weights_for_decimation(
 
 	// Otherwise compute an estimate and perform single refinement iteration
 
-	// Compute an initial average for each decimated weight
+	// Seed each decimated weight from its strongest contributing texels
 	bool constant_wes = ei.is_constant_weight_error_scale;
 	vgatherf_table wtab = vgatherf_load(ei.weights, texel_count);
 	vgatherf_table etab = wtab;
@@ -861,7 +861,7 @@ void compute_ideal_weights_for_decimation(
 		vfloat weight_weight = vfloat::zero();
 		if (constant_wes)
 		{
-			weight_weight = loada(di.weight_contrib_sums + i);
+			weight_weight = loada(di.weight_contrib_squared_sums + i);
 		}
 
 		vfloat initial_weight = vfloat::zero();
@@ -876,7 +876,7 @@ void compute_ideal_weights_for_decimation(
 			const uint8_t* texel = di.weight_texels_tr[j] + i;
 			vfloat weight = int_to_float(vint(di.weights_texel_contribs_tr[j] + i));
 
-			vfloat contrib_weight = weight;
+			vfloat contrib_weight = weight * weight;
 			if (!constant_wes)
 			{
 				contrib_weight = contrib_weight * gatherf(etab, texel);
