@@ -351,7 +351,7 @@ void print_result(
 	}
 	else
 	{
-		quality = fixed(record.ssim, 3);
+		quality = fixed(record.ssim, 3) + ' ';
 	}
 
 	std::string coding = fixed(record.coding_time, 3) + " s";
