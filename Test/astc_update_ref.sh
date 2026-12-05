@@ -1,7 +1,7 @@
 #!/bin/bash
 
 if [[ $1 == main ]]; then
-    binary_path=./build/Source
+    binary_path=./bin
 elif [[ $1 =~ ^[0-9]+\.[0-9]+$ ]]; then
     binary_path=./Binaries/$1
 else

@@ -97,25 +97,28 @@ struct options
 	int repeats { 1 };
 
 	/** @brief Codec worker count, or zero for automatic selection. */
-	int threads {};
+	int threads { 0 };
 
 	/** @brief Whether to use pairwise coverage. */
-	bool is_pairwise {};
+	bool is_pairwise { false };
 
 	/** @brief Whether to retain earlier timing fields. */
-	bool is_quality_update {};
+	bool is_quality_update { false };
 
 	/** @brief Whether to store decompressed images. */
-	bool is_keep_output {};
+	bool is_keep_output { false };
 
 	/** @brief Whether to shuffle cases in each sampling pass. */
-	bool is_randomize {};
+	bool is_randomize { false };
 
 	/** @brief Whether to hide passing rows and progress. */
-	bool is_hide_passing {};
+	bool is_hide_passing { false };
 
 	/** @brief Whether to print help. */
-	bool is_help {};
+	bool is_help { false };
+
+	/** @brief Whether to print build version information. */
+	bool is_version { false };
 };
 
 /** @brief Source image identity and metadata encoded in the image tree. */
@@ -209,8 +212,9 @@ struct test_cache
  */
 static void print_help()
 {
+	astcenc_print_header();
 	std::cout <<
-	    "usage: astc_test_image [options]\n\n"
+	    "\nusage: astc_test_image [options]\n\n"
 	    "Run the image quality and performance suite using the static codec library.\n\n"
 	    "  --encoder VARIANT          linked variant or ref-<version>-<variant> (main or x.y)\n"
 	    "  --reference VARIANT        reference encoder or rebuild (default: ref-main-avx2)\n"
@@ -228,6 +232,7 @@ static void print_help()
 	    "  --keep-output              retain decoded images\n"
 	    "  --hide-passing             hide progress and passing comparison rows\n"
 	    "  -j N                       encoder thread count\n"
+	    "  -v, --version              show the codec version and build information\n"
 	    "  -h, --help                 show this help\n";
 }
 
@@ -350,7 +355,9 @@ static options parse_options(
 		{ "--quality-update", &args.is_quality_update },
 		{ "--keep-output", &args.is_keep_output },
 		{ "--hide-passing", &args.is_hide_passing },
-		{ "--randomize", &args.is_randomize }
+		{ "--randomize", &args.is_randomize },
+		{ "-v", &args.is_version },
+		{ "--version", &args.is_version }
 	};
 
 	for (int i = 1; i < argc; i++)
@@ -1378,6 +1385,12 @@ int main(
 		if (args.is_help)
 		{
 			print_help();
+			return 0;
+		}
+
+		if (args.is_version)
+		{
+			astcenc_print_header();
 			return 0;
 		}
 
