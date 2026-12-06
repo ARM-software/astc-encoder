@@ -67,34 +67,6 @@ def relative_ci_half_width(times: list[float], confidence: float) -> float:
     return ci_half_width(times, confidence) / statistics.mean(times)
 
 
-def is_timing_stable(times: list[float], confidence: float = 0.95, precision: float = 0.01) -> bool:
-    '''
-    Check whether a build's coding times have a sufficiently precise mean.
-
-    Args:
-        times: Coding time samples in seconds from the current build.
-        confidence: The confidence level as a fraction between zero and one.
-        precision: The allowed interval half-width as a fraction of the mean.
-
-    Return:
-        True if the two-sided Student's t confidence interval has a half-width within the requested
-        precision of the positive sample mean.
-    '''
-    count = len(times)
-
-    if count < 2:
-        return False
-
-    mean = sum(times) / count
-
-    if mean <= 0.0:
-        return False
-
-    half_width = ci_half_width(times, confidence)
-
-    return bool(half_width <= precision * mean)
-
-
 def paired_t_test(sample_a: list[float], sample_b: list[float]) -> tuple[float, float]:
     '''
     Run a paired, two-sided Student's t-test, including constant differences.
