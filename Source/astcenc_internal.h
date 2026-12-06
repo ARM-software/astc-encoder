@@ -23,6 +23,7 @@
 #define ASTCENC_INTERNAL_INCLUDED
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #if defined(ASTCENC_DIAGNOSTICS)
@@ -141,6 +142,9 @@ static constexpr float TUNE_MIN_SEARCH_MODE0 { 0.85f };
  * This can be dynamically reduced by the compression quality preset.
  */
 static constexpr unsigned int TUNE_MAX_TRIAL_CANDIDATES { 8 };
+
+/** @brief Maximum number of scored symbolic encodings retained per block. */
+static constexpr unsigned int TUNE_MAX_SCB_CANDIDATES { 8 };
 
 /**
  * @brief The maximum number of candidate partitionings tested for each encoding mode.
@@ -1335,6 +1339,86 @@ struct symbolic_compressed_block
 	{
 		return this->quant_mode;
 	}
+};
+
+/** @brief A stack-ranked list of distinct symbolic search layouts. */
+class symbolic_compressed_results
+{
+public:
+	/**
+	 * @brief Create an empty list.
+	 *
+	 * @param limit   The number of results to retain.
+	 */
+	explicit symbolic_compressed_results(
+		unsigned int limit
+	) :
+		m_limit(astc::clamp(limit, 1u, TUNE_MAX_SCB_CANDIDATES))
+	{
+	}
+
+	/**
+	 * @brief Get the best error found so far.
+	 *
+	 * @return The best error, or @c ERROR_CALC_DEFAULT if the list is empty.
+	 */
+	float get_best_error() const
+	{
+		if (m_count == 0)
+		{
+			return ERROR_CALC_DEFAULT;
+		}
+
+		return m_entries[m_rank[0]].errorval;
+	}
+
+	/**
+	 * @brief Get the number of stored results.
+	 *
+	 * @return The number of stored results.
+	 */
+	unsigned int get_count() const
+	{
+		return m_count;
+	}
+
+	/**
+	 * @brief Access a stored encoding.
+	 *
+	 * @param index   The index in ascending error order.
+	 *
+	 * @return The selected symbolic encoding.
+	 */
+	symbolic_compressed_block& get_result(
+		unsigned int index
+	) {
+		assert(index < m_count);
+		return m_entries[m_rank[index]];
+	}
+
+	/**
+	 * @brief Retain a scored trial if it improves the shortlist.
+	 *
+	 * @param trial   The scored symbolic encoding.
+	 *
+	 * @return The stored trial, or @c nullptr if it was discarded. Its slot can be reused
+	 *         if the entry is replaced or evicted.
+	 */
+	symbolic_compressed_block* insert_result(
+		const symbolic_compressed_block& trial);
+
+private:
+	/** @brief The maximum number of results for this search. */
+	unsigned int m_limit;
+
+	/** @brief The number of valid entries. */
+	unsigned int m_count { 0 };
+
+	/** @brief The best encoding for each retained layout, stored in a fixed slot. */
+	std::array<symbolic_compressed_block, TUNE_MAX_SCB_CANDIDATES> m_entries;
+
+	/** @brief The occupied slot indices, ordered by ascending error. */
+	std::array<unsigned int, TUNE_MAX_SCB_CANDIDATES> m_rank;
 };
 
 /**
