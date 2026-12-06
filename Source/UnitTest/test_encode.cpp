@@ -303,7 +303,7 @@ TEST(compress, mean_color_fallback)
 		EXPECT_EQ(symbolic.block_type, expected_type);
 
 		image_block decoded {};
-		bool is_successful = decompress_symbolic_block(profile, *bsd, 0, 0, 0, symbolic, decoded);
+		bool is_successful = decompress_symbolic_block(profile, *bsd, symbolic, decoded);
 		ASSERT_TRUE(is_successful);
 		EXPECT_NEAR(decoded.data_r[0], expected, expected * 0.001f);
 		EXPECT_NEAR(decoded.data_g[0], expected, expected * 0.001f);

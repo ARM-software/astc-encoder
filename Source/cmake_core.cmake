@@ -30,7 +30,6 @@ add_library(${ASTCENC_TARGET}-static
         astcenc_compress_symbolic.cpp
         astcenc_compute_variance.cpp
         astcenc_decompress_symbolic.cpp
-        astcenc_diagnostic_trace.cpp
         astcenc_entry.cpp
         astcenc_find_best_partitioning.cpp
         astcenc_ideal_endpoints_and_weights.cpp
@@ -62,7 +61,6 @@ if(${ASTCENC_SHAREDLIB})
             astcenc_compress_symbolic.cpp
             astcenc_compute_variance.cpp
             astcenc_decompress_symbolic.cpp
-            astcenc_diagnostic_trace.cpp
             astcenc_entry.cpp
             astcenc_find_best_partitioning.cpp
             astcenc_ideal_endpoints_and_weights.cpp
@@ -125,6 +123,10 @@ if(${ASTCENC_CLI})
             ${ASTCENC_TARGET}-veneer2
             ${ASTCENC_TARGET}-static)
 
+    if(ASTCENC_DIAGNOSTICS AND NOT ASTCENC_DECOMPRESSOR)
+        target_compile_definitions(${ASTCENC_TARGET} PRIVATE ASTCENC_DIAGNOSTICS)
+    endif()
+
     if(ASTCENC_RDO_SIZE)
         target_compile_definitions(${ASTCENC_TARGET}
             PRIVATE
@@ -148,12 +150,6 @@ macro(astcenc_set_properties ASTCENC_TARGET_NAME ASTCENC_VENEER_TYPE)
         target_compile_definitions(${ASTCENC_TARGET_NAME}
             PRIVATE
                 ASTCENC_BLOCK_MAX_TEXELS=${ASTCENC_BLOCK_MAX_TEXELS})
-    endif()
-
-    if(${ASTCENC_DIAGNOSTICS})
-        target_compile_definitions(${ASTCENC_TARGET_NAME}
-            PUBLIC
-                ASTCENC_DIAGNOSTICS)
     endif()
 
     astcenc_set_compiler_options(${ASTCENC_TARGET_NAME} ${ASTCENC_ISA_SIMD} ${ASTCENC_VENEER_TYPE})
@@ -231,8 +227,8 @@ if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
     install(TARGETS ${ASTCENC_IMAGE_TEST_TARGET})
 endif()
 
-# The monkey test requires compression support and excludes diagnostic tracing
-if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR AND NOT ASTCENC_DIAGNOSTICS)
+# The monkey test requires compression support
+if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
     set(ASTCENC_MONKEY_TARGET test-monkey-${ASTCENC_ISA_SIMD})
     add_executable(${ASTCENC_MONKEY_TARGET} UnitTest/astc_test_threading.cpp)
     target_link_libraries(${ASTCENC_MONKEY_TARGET} PRIVATE ${ASTCENC_TARGET}-static)

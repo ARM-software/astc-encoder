@@ -26,7 +26,6 @@
 #include <new>
 
 #include "astcenc.h"
-#include "astcenc_diagnostic_trace.h"
 #include "astcenc_internal_entry.h"
 #include "astcenc_mathlib.h"
 #include "astcenc_preset_configs.h"
@@ -719,14 +718,6 @@ astcenc_error astcenc_context_alloc(
 		return ASTCENC_ERR_BAD_PARAM;
 	}
 
-#if defined(ASTCENC_DIAGNOSTICS)
-	// Force single threaded compressor use in diagnostic mode
-	if (thread_count != 1)
-	{
-		return ASTCENC_ERR_BAD_PARAM;
-	}
-#endif
-
 	// Exactly one of config or parent_context must be set
 	bool has_config = configp != nullptr;
 	bool has_parent = parent_context != nullptr;
@@ -865,18 +856,6 @@ astcenc_error astcenc_context_alloc(
 	}
 #endif
 
-#if defined(ASTCENC_DIAGNOSTICS)
-	ctx->trace_log = new TraceLog(ctx->config.trace_file_path);
-	if (!ctx->trace_log->m_file)
-	{
-		return ASTCENC_ERR_DTRACE_FAILURE;
-	}
-
-	trace_add_data("block_x", config.block_x);
-	trace_add_data("block_y", config.block_y);
-	trace_add_data("block_z", config.block_z);
-#endif
-
 	*context = ctxo;
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
@@ -898,9 +877,7 @@ void astcenc_context_free(
 		{
 			delete ctx->bsd;
 		}
-#if defined(ASTCENC_DIAGNOSTICS)
-		delete ctx->trace_log;
-#endif
+
 		delete ctxo;
 	}
 }
@@ -1493,9 +1470,6 @@ astcenc_error astcenc_decompress_image(
 			physical_to_symbolic(*ctx->bsd, bp, scb);
 
 			bool is_valid = decompress_symbolic_block(ctx->config.profile, *ctx->bsd,
-			                                          x * block_x,
-			                                          y * block_y,
-			                                          z * block_z,
 			                                          scb, blk);
 			if (!is_valid)
 			{
@@ -1673,10 +1647,6 @@ const char* astcenc_get_error_string(
 		return "ASTCENC_ERR_BAD_DECODE_MODE";
 	case ASTCENC_ERR_BAD_BLOCK:
 		return "ASTCENC_ERR_BAD_BLOCK";
-#if defined(ASTCENC_DIAGNOSTICS)
-	case ASTCENC_ERR_DTRACE_FAILURE:
-		return "ASTCENC_ERR_DTRACE_FAILURE";
-#endif
 	default:
 		return nullptr;
 	}

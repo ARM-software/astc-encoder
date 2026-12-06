@@ -22,7 +22,6 @@
  */
 
 #include "astcenc_internal.h"
-#include "astcenc_diagnostic_trace.h"
 
 #include <cassert>
 
@@ -808,8 +807,6 @@ static float compress_symbolic_block_for_partition_1plane(
 
 	for (unsigned int i = 0; i < candidate_count; i++)
 	{
-		TRACE_NODE(node0, "candidate");
-
 		const int bm_packed_index = block_mode_index[i];
 		assert(bm_packed_index >= 0 && bm_packed_index < static_cast<int>(bsd.block_mode_count_1plane_selected));
 		const block_mode& qw_bm = bsd.block_modes[bm_packed_index];
@@ -817,11 +814,6 @@ static float compress_symbolic_block_for_partition_1plane(
 		int decimation_mode = qw_bm.decimation_mode;
 		const auto& di = bsd.get_decimation_info(decimation_mode);
 		promise(di.weight_count > 0);
-
-		trace_add_data("weight_x", di.weight_x);
-		trace_add_data("weight_y", di.weight_y);
-		trace_add_data("weight_z", di.weight_z);
-		trace_add_data("weight_quant", qw_bm.quant_mode);
 
 		// Recompute the ideal color endpoints before storing them
 		vfloat4 rgbs_colors[BLOCK_MAX_PARTITIONS];
@@ -923,7 +915,6 @@ static float compress_symbolic_block_for_partition_1plane(
 					workscb.block_type = SYM_BTYPE_ERROR;
 				}
 
-				trace_add_data("error_prerealign", errorval);
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 				float best_error = results.get_best_error();
 				workscb.errorval = errorval;
@@ -987,7 +978,6 @@ static float compress_symbolic_block_for_partition_1plane(
 				workscb.block_type = SYM_BTYPE_ERROR;
 			}
 
-			trace_add_data("error_postrealign", errorval);
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 			float best_error = results.get_best_error();
 			workscb.errorval = errorval;
@@ -1218,8 +1208,6 @@ static float compress_symbolic_block_for_partition_2planes(
 
 	for (unsigned int i = 0; i < candidate_count; i++)
 	{
-		TRACE_NODE(node0, "candidate");
-
 		const int bm_packed_index = block_mode_index[i];
 		assert(bm_packed_index >= static_cast<int>(bsd.block_mode_count_1plane_selected) &&
 		       bm_packed_index < static_cast<int>(bsd.block_mode_count_1plane_2plane_selected));
@@ -1243,11 +1231,6 @@ static float compress_symbolic_block_for_partition_2planes(
 		int decimation_mode = qw_bm.decimation_mode;
 		const auto& di = bsd.get_decimation_info(decimation_mode);
 		promise(di.weight_count > 0);
-
-		trace_add_data("weight_x", di.weight_x);
-		trace_add_data("weight_y", di.weight_y);
-		trace_add_data("weight_z", di.weight_z);
-		trace_add_data("weight_quant", qw_bm.quant_mode);
 
 		vfloat4 rgbs_color;
 		vfloat4 rgbo_color;
@@ -1304,7 +1287,6 @@ static float compress_symbolic_block_for_partition_2planes(
 					workscb.block_type = SYM_BTYPE_ERROR;
 				}
 
-				trace_add_data("error_prerealign", errorval);
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 				float best_error = results.get_best_error();
 				workscb.errorval = errorval;
@@ -1361,7 +1343,6 @@ static float compress_symbolic_block_for_partition_2planes(
 				workscb.block_type = SYM_BTYPE_ERROR;
 			}
 
-			trace_add_data("error_postrealign", errorval);
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 			float best_error = results.get_best_error();
 			workscb.errorval = errorval;
@@ -1643,22 +1624,6 @@ static float prepare_block_statistics(
 	correlation0 = select(vfloat4(1.0f), correlation0, correlation0 == correlation0);
 	correlation1 = select(vfloat4(1.0f), correlation1, correlation1 == correlation1);
 	float lowest_correlation = astc::min(hmin_s(correlation0), hmin_s(correlation1));
-
-	// Diagnostic trace points
-	trace_add_data("min_r", blk.data_min.lane<0>());
-	trace_add_data("max_r", blk.data_max.lane<0>());
-	trace_add_data("min_g", blk.data_min.lane<1>());
-	trace_add_data("max_g", blk.data_max.lane<1>());
-	trace_add_data("min_b", blk.data_min.lane<2>());
-	trace_add_data("max_b", blk.data_max.lane<2>());
-	trace_add_data("min_a", blk.data_min.lane<3>());
-	trace_add_data("max_a", blk.data_max.lane<3>());
-	trace_add_data("cov_rg", correlation0.lane<0>());
-	trace_add_data("cov_rb", correlation0.lane<1>());
-	trace_add_data("cov_ra", correlation0.lane<2>());
-	trace_add_data("cov_gb", correlation0.lane<3>());
-	trace_add_data("cov_ga", correlation1.lane<0>());
-	trace_add_data("cov_ba", correlation1.lane<1>());
 
 	return lowest_correlation;
 }
@@ -1966,11 +1931,6 @@ void compress_block(
 	unsigned int plane_component_count = 0;
 	vfloat4 covariance[3];
 
-	TRACE_NODE(node0, "block");
-	trace_add_data("pos_x", blk.pos_x);
-	trace_add_data("pos_y", blk.pos_y);
-	trace_add_data("pos_z", blk.pos_z);
-
 	// Use stricter error targets for luminance blocks, which need fewer endpoint bits
 	bool block_is_l = blk.is_luminance();
 	float block_is_l_scale = block_is_l ? 1.0f / 1.5f : 1.0f;
@@ -1995,26 +1955,9 @@ void compress_block(
 		ctx.config.tune_4partitioning_candidate_limit
 	};
 
-#if defined(ASTCENC_DIAGNOSTICS)
-	// Always compute metrics in diagnostic builds; defer in release builds to avoid redundant work
-	float error_weight_sum = hadd_s(blk.channel_weight) * bsd.texel_count;
-	float error_threshold = ctx.config.tune_db_limit
-	                      * error_weight_sum
-	                      * block_is_l_scale
-	                      * block_is_la_scale;
-
-	lowest_correl = prepare_block_statistics(bsd.texel_count, blk, covariance);
-	trace_add_data("lowest_correl", lowest_correl);
-	trace_add_data("tune_error_threshold", error_threshold);
-#endif
-
 	// Detected a constant-color block
 	if (all(blk.data_min == blk.data_max))
 	{
-		TRACE_NODE(node1, "pass");
-		trace_add_data("partition_count", 0);
-		trace_add_data("plane_count", 1);
-
 		symbolic_compressed_block scb;
 		scb.partition_count = 0;
 
@@ -2034,8 +1977,6 @@ void compress_block(
 			store(color_u16, scb.constant_color);
 		}
 
-		trace_add_data("exit", "quality hit");
-
 		symbolic_to_physical(bsd, scb, pcb);
 		if (restricted_pcb)
 		{
@@ -2045,13 +1986,11 @@ void compress_block(
 		return;
 	}
 
-#if !defined(ASTCENC_DIAGNOSTICS)
 	float error_weight_sum = hadd_s(blk.channel_weight) * bsd.texel_count;
 	float error_threshold = ctx.config.tune_db_limit
 	                      * error_weight_sum
 	                      * block_is_l_scale
 	                      * block_is_la_scale;
-#endif
 
 	unsigned int result_limit = 1;
 	bool is_final_refinement_supported = !ctx.config.is_rgbm();
@@ -2121,7 +2060,6 @@ void compress_block(
 	{
 		if (try_encode_exact_luminance(bsd, blk, pcb))
 		{
-			trace_add_data("exit", "exact luminance");
 			return;
 		}
 	}
@@ -2137,11 +2075,6 @@ void compress_block(
 	int quant_limit = QUANT_32;
 	for (int i = start_trial; i < 2; i++)
 	{
-		TRACE_NODE(node1, "pass");
-		trace_add_data("partition_count", 1);
-		trace_add_data("plane_count", 1);
-		trace_add_data("search_mode", i);
-
 		float errorval = compress_symbolic_block_for_partition_1plane(
 		    ctx.config, bsd, blk, i == 0,
 		    error_threshold * errorval_mult[i] * errorval_overshoot,
@@ -2157,17 +2090,14 @@ void compress_block(
 		best_errorvals_for_pcount[0] = astc::min(best_errorvals_for_pcount[0], errorval);
 		if (errorval < (error_threshold * errorval_mult[i]))
 		{
-			trace_add_data("exit", "quality hit");
 			goto END_OF_TESTS;
 		}
 	}
 
-#if !defined(ASTCENC_DIAGNOSTICS)
 	if (!block_skip_two_plane)
 	{
 		lowest_correl = prepare_block_statistics(bsd.texel_count, blk, covariance);
 	}
-#endif
 
 	block_skip_two_plane |= lowest_correl >= ctx.config.tune_2plane_early_out_limit_correlation;
 
@@ -2189,26 +2119,19 @@ void compress_block(
 	for (unsigned int trial = 0; trial < plane_component_count; trial++)
 	{
 		unsigned int i = plane_components[trial];
-		TRACE_NODE(node1, "pass");
-		trace_add_data("partition_count", 1);
-		trace_add_data("plane_count", 2);
-		trace_add_data("plane_component", i);
 
 		if (block_skip_two_plane)
 		{
-			trace_add_data("skip", "tune_2plane_early_out_limit_correlation");
 			continue;
 		}
 
 		if (blk.is_grayscale() && i != 3)
 		{
-			trace_add_data("skip", "grayscale block");
 			continue;
 		}
 
 		if (blk.is_constant_channel(i))
 		{
-			trace_add_data("skip", "constant component");
 			continue;
 		}
 
@@ -2225,7 +2148,6 @@ void compress_block(
 
 		if (errorval < error_threshold)
 		{
-			trace_add_data("exit", "quality hit");
 			goto END_OF_TESTS;
 		}
 	}
@@ -2281,12 +2203,6 @@ void compress_block(
 
 		for (unsigned int i = 0; i < actual_trials; i++)
 		{
-			TRACE_NODE(node1, "pass");
-			trace_add_data("partition_count", partition_count);
-			trace_add_data("partition_index", partition_indices[i]);
-			trace_add_data("plane_count", 1);
-			trace_add_data("search_mode", i);
-
 			float errorval = compress_symbolic_block_for_partition_1plane(
 			    ctx.config, bsd, blk, false,
 			    error_threshold * errorval_overshoot,
@@ -2304,13 +2220,11 @@ void compress_block(
 			if ((partition_count < 4) &&
 			    (best_error > (best_error_in_prev * best_error_scale)))
 			{
-				trace_add_data("skip", "tune_partition_early_out_limit_factor");
 				goto END_OF_TESTS;
 			}
 
 			if (errorval < error_threshold)
 			{
-				trace_add_data("exit", "quality hit");
 				goto END_OF_TESTS;
 			}
 		}
@@ -2321,27 +2235,14 @@ void compress_block(
 		if ((partition_count < 4) &&
 		    (best_error > (best_error_in_prev * best_error_scale)))
 		{
-			trace_add_data("skip", "tune_partition_early_out_limit_factor");
 			goto END_OF_TESTS;
 		}
 	}
-
-	trace_add_data("exit", "quality not hit");
 
 END_OF_TESTS:
 	// Replace any remaining error block with the mean color in the compression color space
 	if (results.get_count() == 0)
 	{
-#if defined(ASTCENC_DIAGNOSTICS)
-		static bool printed_once = false;
-		if (!printed_once)
-		{
-			printed_once = true;
-			printf("WARN: At least one block failed to find a valid encoding.\n"
-			       "      Try increasing compression quality settings.\n\n");
-		}
-#endif
-
 		symbolic_compressed_block scb;
 		vfloat4 color = clamp(0.0f, 65535.0f, blk.data_mean);
 		if (ctx.config.is_hdr())

@@ -26,9 +26,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#if defined(ASTCENC_DIAGNOSTICS)
-	#include <cstdio>
-#endif
 #include <cstdlib>
 #include <limits>
 #include <memory>
@@ -947,15 +944,6 @@ struct image_block
 	/** @brief Set to 1 if a texel is using HDR alpha endpoints (decompression only). */
 	uint8_t alpha_lns[BLOCK_MAX_TEXELS];
 
-	/** @brief The X position of this block in the input or output image. */
-	size_t pos_x;
-
-	/** @brief The Y position of this block in the input or output image. */
-	size_t pos_y;
-
-	/** @brief The Z position of this block in the input or output image. */
-	size_t pos_z;
-
 	/**
 	 * @brief Get an RGBA texel value from the data.
 	 *
@@ -1497,11 +1485,6 @@ struct avg_args
 	size_t work_memory_size;
 };
 
-#if defined(ASTCENC_DIAGNOSTICS)
-/* See astcenc_diagnostic_trace header for details. */
-class TraceLog;
-#endif
-
 /**
  * @brief The astcenc compression context.
  */
@@ -1543,16 +1526,6 @@ struct astcenc_contexti
 
 	/** @brief The pixel region and variance worker arguments. */
 	avg_args avg_preprocess_args;
-#endif
-
-#if defined(ASTCENC_DIAGNOSTICS)
-	/**
-	 * @brief The diagnostic trace logger.
-	 *
-	 * Note that this is a singleton, so can only be used in single threaded mode. It only exists
-	 * here so we have a reference to close the file at the end of the capture.
-	 */
-	TraceLog* trace_log;
 #endif
 };
 
@@ -2578,9 +2551,6 @@ void compress_block(
  *
  * @param      decode_mode   The decode mode (LDR, HDR, etc).
  * @param      bsd           The block size information.
- * @param      pos_x         The X coordinate of the block in the overall image.
- * @param      pos_y         The Y coordinate of the block in the overall image.
- * @param      pos_z         The Z coordinate of the block in the overall image.
  * @param      scb           The symbolic compressed encoding.
  * @param[out] blk           The decompressed image block color data.
  *
@@ -2589,9 +2559,6 @@ void compress_block(
 bool decompress_symbolic_block(
 	astcenc_profile decode_mode,
 	const block_size_descriptor& bsd,
-	size_t pos_x,
-	size_t pos_y,
-	size_t pos_z,
 	const symbolic_compressed_block& scb,
 	image_block& blk);
 
