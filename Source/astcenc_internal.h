@@ -1411,6 +1411,9 @@ public:
 	symbolic_compressed_block* insert_result(
 		const symbolic_compressed_block& trial);
 
+	/** @brief Reorder all retained results by error, preserving ties. */
+	void rerank();
+
 private:
 	/** @brief The maximum number of results for this search. */
 	unsigned int m_limit;
@@ -2616,6 +2619,26 @@ bool final_refine_endpoints(
 	const image_block& blk,
 	symbolic_compressed_block& scb,
 	bool is_paired);
+
+/**
+ * @brief Try adjacent weights using UNORM8 decoded error.
+ *
+ * @param         decode_mode   The LDR decode profile.
+ * @param         bm            The selected block mode.
+ * @param         pi            The block partitioning.
+ * @param         di            The selected weight grid decimation.
+ * @param         blk           The original image block.
+ * @param[in,out] scb           The symbolic block with the weights to refine.
+ *
+ * @return @c true if any weight reduced decoded error.
+ */
+bool final_refine_weights_unorm8(
+	astcenc_profile decode_mode,
+	const block_mode& bm,
+	const partition_info& pi,
+	const decimation_info& di,
+	const image_block& blk,
+	symbolic_compressed_block& scb);
 
 /**
  * @brief Compute the error between a symbolic block and the original input data.
