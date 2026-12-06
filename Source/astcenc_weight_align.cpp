@@ -40,7 +40,6 @@
 #include "astcenc_internal.h"
 #include "astcenc_vecmathlib.h"
 
-#include <stdio.h>
 #include <cassert>
 #include <cstring>
 #include <cfloat>
@@ -64,10 +63,6 @@ static const uint8_t steps_for_quant_level[12] {
 
 /** @brief Packed Q9 cosine and biased sine values for integer angle accumulation. */
 ASTCENC_ALIGNAS static int32_t sincos_table[SINCOS_STEPS][ANGULAR_STEPS];
-
-#if defined(ASTCENC_DIAGNOSTICS)
-	static bool print_once { true };
-#endif
 
 /** @brief Initialize the angular alignment lookup tables. */
 static void fill_angular_tables()
@@ -399,15 +394,9 @@ static void compute_angular_endpoints_for_quant_levels(
 		unsigned int q = steps_for_quant_level[i];
 		int bsi = static_cast<int>(best_results[q].lane<1>());
 
-		// Report a missing candidate once
-#if defined(ASTCENC_DIAGNOSTICS)
-		if ((bsi < 0) && print_once)
-		{
-			print_once = false;
-			printf("INFO: Unable to find full encoding within search error limit.\n\n");
-		}
-#endif
-
+		// Catch missing angular candidates in debug builds. In release builds, clamp
+		// the missing-candidate sentinel to step zero as a safe fallback.
+		assert(bsi >= 0);
 		bsi = astc::max(0, bsi);
 
 		// If the low weight was discarded then the usable range starts one weight higher

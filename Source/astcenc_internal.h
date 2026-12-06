@@ -252,8 +252,9 @@ enum quant_method
  *
  * @return   The number of levels used by @c method.
  */
-static inline unsigned int get_quant_level(quant_method method)
-{
+static constexpr unsigned int get_quant_level(
+	quant_method method
+) {
 	switch (method)
 	{
 	case QUANT_2:   return   2;
@@ -1320,6 +1321,9 @@ struct symbolic_compressed_block
 		uint8_t color_values[BLOCK_MAX_PARTITIONS][8];
 	};
 
+	/** @brief Whether weight refinement left this encoding unchanged. */
+	bool is_weight_refinement_converged { false };
+
 	/** @brief The decimated and unquantized weights.
 	 *
 	 * Weights are stored in the 0-64 unpacked range allowing them to be used
@@ -1676,6 +1680,18 @@ extern const uint8_t color_uquant_to_scrambled_pquant_tables[17][256];
  * Indexed by [quant_mode - 4][data_value].
  */
 extern const uint8_t* color_scrambled_pquant_to_uquant_tables[17];
+
+/**
+ * @brief Get the neighboring stored endpoint values for a color quantization level.
+ *
+ * The low and high byte of each entry are its predecessor and successor. At the limits
+ * the missing neighbor equals the input value.
+ *
+ * @param quant_level   The color quantization level.
+ *
+ * @return The neighbors indexed by the scrambled packed color value.
+ */
+const uint16_t* get_color_value_neighbors(quant_method quant_level);
 
 /**
  * @brief The precomputed quant mode storage table.
@@ -2575,6 +2591,31 @@ bool decompress_symbolic_block(
 	size_t pos_z,
 	const symbolic_compressed_block& scb,
 	image_block& blk);
+
+/**
+ * @brief Try adjacent endpoint values with the decoded texel weights held fixed.
+ *
+ * The endpoint formats and quantization levels are preserved. Only used for LDR blocks
+ * that use a squared-error metric.
+ *
+ * @param         config      The compressor configuration.
+ * @param         bsd         The block size descriptor.
+ * @param         pi          The partitioning of the block.
+ * @param         di          The selected weight grid decimation.
+ * @param         blk         The original image block.
+ * @param[in,out] scb         The symbolic block with the endpoints to refine.
+ * @param         is_paired   Whether to try adjacent values in pairs.
+ *
+ * @return @c true if any endpoint value improved its partition's error.
+ */
+bool final_refine_endpoints(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
+	const image_block& blk,
+	symbolic_compressed_block& scb,
+	bool is_paired);
 
 /**
  * @brief Compute the error between a symbolic block and the original input data.

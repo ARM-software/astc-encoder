@@ -312,6 +312,250 @@ bool decompress_symbolic_block(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 
 /**
+ * @brief Score decoded endpoints against a block using previously undecimated weights.
+ *
+ * @tparam is_weighted   @c true to apply channel weights.
+ *
+ * @param bsd              The block size descriptor.
+ * @param blk              The original image block.
+ * @param ep0              The decoded first endpoint.
+ * @param ep1              The decoded second endpoint.
+ * @param plane1_weights   The undecimated weights.
+ * @param u8_control       The replicated UNORM8 rounding control.
+ *
+ * @return The block's squared error.
+ */
+template<bool is_weighted>
+static ASTCENC_SIMD_INLINE float compute_prepared_1plane_1partition_error(
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	vint4 ep0,
+	vint4 ep1,
+	const int* plane1_weights,
+	vint u8_control);
+
+/**
+ * @brief Score interpolated endpoint colors against the texels in a partition.
+ *
+ * @param u8_control       The control from prepare_unorm8_rounding().
+ * @param ep0              The decoded first endpoint.
+ * @param ep1              The decoded second endpoint.
+ * @param texel_count      The number of texels in the partition.
+ * @param source           The source colors in partition texel order.
+ * @param weights          The decoded weights in partition texel order.
+ * @param channel_weight   The block error weighting.
+ *
+ * @return The weighted squared error.
+ */
+static float compute_endpoint_color_error(
+	vint4 u8_control,
+	vint4 ep0,
+	vint4 ep1,
+	unsigned int texel_count,
+	const vfloat4* source,
+	const vint4* weights,
+	vfloat4 channel_weight
+) {
+	vfloat4 sum = vfloat4::zero();
+	for (unsigned int i = 0; i < texel_count; i++)
+	{
+		vint4 color = lerp_color_int(u8_control, ep0, ep1, weights[i]);
+		vfloat4 error = source[i] - int_to_float(color);
+		sum += error * error;
+	}
+
+	return dot_s(sum, channel_weight);
+}
+
+/**
+ * @brief Compute a partition's weighted error for a trial set of endpoint values.
+ *
+ * @param profile          The decode profile.
+ * @param bsd              The block size information.
+ * @param blk              The source image block.
+ * @param u8_control       The control from prepare_unorm8_rounding().
+ * @param format           The encoded endpoint format.
+ * @param values           The quantized endpoint values.
+ * @param texel_count      The number of texels in the partition.
+ * @param source           The source colors in partition texel order.
+ * @param weights          The decoded weights in partition texel order.
+ * @param plane1_weights   The undecimated weights, or nullptr for partition-order scoring.
+ *
+ * @return The weighted squared error.
+ */
+static float compute_endpoint_trial_error(
+	astcenc_profile profile,
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	vint4 u8_control,
+	uint8_t format,
+	const uint8_t* values,
+	unsigned int texel_count,
+	const vfloat4* source,
+	const vint4* weights,
+	const int* plane1_weights
+) {
+	vint4 ep0;
+	vint4 ep1;
+	unpack_color_endpoints(profile, format, values, nullptr, nullptr, ep0, ep1);
+
+	if (plane1_weights)
+	{
+		vint u8_control_vla = broadcast_quad(u8_control);
+		if (blk.is_unit_weight())
+		{
+			return compute_prepared_1plane_1partition_error<false>(
+				bsd, blk, ep0, ep1, plane1_weights, u8_control_vla);
+		}
+
+		return compute_prepared_1plane_1partition_error<true>(
+			bsd, blk, ep0, ep1, plane1_weights, u8_control_vla);
+	}
+
+	return compute_endpoint_color_error(u8_control, ep0, ep1, texel_count,
+	                                    source, weights, blk.channel_weight);
+}
+
+/* See header for documentation. */
+bool final_refine_endpoints(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const partition_info& pi,
+	const decimation_info& di,
+	const image_block& blk,
+	symbolic_compressed_block& scb,
+	bool is_paired
+) {
+	bool is_dual_plane = scb.plane2_component >= 0;
+	ASTCENC_ALIGNAS int plane1_weights[BLOCK_MAX_TEXELS];
+	int plane2_weights[BLOCK_MAX_TEXELS];
+	unpack_weights(bsd, scb, di, is_dual_plane, plane1_weights, plane2_weights);
+
+	vmask4 plane2_mask = vint4::lane_id() == vint4(scb.plane2_component);
+	vmask4 u8_mask = get_u8_component_mask(config.profile, blk);
+	vint4 u8_control = prepare_unorm8_rounding(u8_mask);
+	bool is_vla = !is_dual_plane && (scb.partition_count == 1) && all(u8_mask);
+	const int* vla_weights = nullptr;
+	if (is_vla)
+	{
+		vla_weights = plane1_weights;
+	}
+
+	const uint16_t* neighbors = get_color_value_neighbors(scb.quant_mode);
+	const uint8_t* pack = color_uquant_to_scrambled_pquant_tables[scb.quant_mode - QUANT_6];
+	bool is_adjusted = false;
+
+	for (unsigned int p = 0; p < scb.partition_count; p++)
+	{
+		unsigned int texel_count = pi.partition_texel_count[p];
+		vfloat4 source[BLOCK_MAX_TEXELS];
+		vint4 weights[BLOCK_MAX_TEXELS];
+		if (!is_vla)
+		{
+			for (unsigned int j = 0; j < texel_count; j++)
+			{
+				unsigned int texel = pi.texels_of_partition[p][j];
+				source[j] = blk.texel(texel);
+				weights[j] = vint4(plane1_weights[texel]);
+				if (is_dual_plane)
+				{
+					weights[j] = select(weights[j], vint4(plane2_weights[texel]), plane2_mask);
+				}
+			}
+		}
+
+		uint8_t format = scb.color_formats[p];
+		uint8_t* values = scb.color_values[p];
+		float best_error = compute_endpoint_trial_error(config.profile, bsd, blk, u8_control,
+		                                                format, values, texel_count, source,
+		                                                weights, vla_weights);
+		unsigned int value_count = 2 * ((format >> 2) + 1);
+		if (!is_paired)
+		{
+			for (unsigned int j = 0; j < value_count; j++)
+			{
+				uint8_t original = values[j];
+				uint8_t best_value = original;
+				unsigned int packed = neighbors[pack[original]];
+				uint8_t trials[2] { static_cast<uint8_t>(packed), static_cast<uint8_t>(packed >> 8) };
+				for (uint8_t trial : trials)
+				{
+					if (trial == original)
+					{
+						continue;
+					}
+
+					values[j] = trial;
+					float error = compute_endpoint_trial_error(config.profile, bsd, blk, u8_control,
+					                                           format, values, texel_count, source,
+					                                           weights, vla_weights);
+					if (error < best_error)
+					{
+						best_error = error;
+						best_value = trial;
+					}
+				}
+
+				values[j] = best_value;
+				is_adjusted |= best_value != original;
+			}
+
+			continue;
+		}
+
+		// Moving two fields together can improve the decoded ramp when either move alone loses
+		for (unsigned int j = 0; j < value_count; j += 2)
+		{
+			uint8_t original0 = values[j];
+			uint8_t original1 = values[j + 1];
+			uint8_t best0 = original0;
+			uint8_t best1 = original1;
+			unsigned int packed0 = neighbors[pack[original0]];
+			unsigned int packed1 = neighbors[pack[original1]];
+			uint8_t trials0[3] {
+				original0, static_cast<uint8_t>(packed0), static_cast<uint8_t>(packed0 >> 8)
+			};
+			uint8_t trials1[3] {
+				original1, static_cast<uint8_t>(packed1), static_cast<uint8_t>(packed1 >> 8)
+			};
+			for (unsigned int a = 0; a < 3; a++)
+			{
+				if ((a > 0) && (trials0[a] == original0))
+				{
+					continue;
+				}
+
+				values[j] = trials0[a];
+				for (unsigned int b = 0; b < 3; b++)
+				{
+					if (((a == 0) && (b == 0)) || ((b > 0) && (trials1[b] == original1)))
+					{
+						continue;
+					}
+
+					values[j + 1] = trials1[b];
+					float error = compute_endpoint_trial_error(config.profile, bsd, blk, u8_control,
+					                                           format, values, texel_count, source,
+					                                           weights, vla_weights);
+					if (error < best_error)
+					{
+						best_error = error;
+						best0 = values[j];
+						best1 = values[j + 1];
+					}
+				}
+			}
+
+			values[j] = best0;
+			values[j + 1] = best1;
+			is_adjusted |= (best0 != original0) || (best1 != original1);
+		}
+	}
+
+	return is_adjusted;
+}
+
+/**
  * @brief Compute two-plane block error with optional channel weighting.
  *
  * @tparam is_weighted   @c true to apply channel weights; @c false requires unit weights.
@@ -697,6 +941,29 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 	return hadd_s(error_sum);
 }
 
+/* See declaration for documentation. */
+template<bool is_weighted>
+static ASTCENC_SIMD_INLINE float compute_prepared_1plane_1partition_error(
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	vint4 ep0,
+	vint4 ep1,
+	const int* plane1_weights,
+	vint u8_control
+) {
+	// Source opacity alone does not guarantee that candidate endpoints are opaque
+	bool is_rgb = (blk.data_min.lane<3>() == 65535.0f) && (blk.data_max.lane<3>() == 65535.0f) &&
+	              (ep0.lane<3>() == 65535) && (ep1.lane<3>() == 65535);
+	if (is_rgb)
+	{
+		return compute_symbolic_block_difference_1plane_1partition_impl<is_weighted, true>(
+			bsd, blk, ep0, ep1, plane1_weights, u8_control);
+	}
+
+	return compute_symbolic_block_difference_1plane_1partition_impl<is_weighted, false>(
+		bsd, blk, ep0, ep1, plane1_weights, u8_control);
+}
+
 /**
  * @brief Compute single-plane, single-partition block error with optional channel weighting.
  *
@@ -741,16 +1008,7 @@ static ASTCENC_SIMD_INLINE float compute_symbolic_block_difference_1plane_1parti
 	vmask4 u8_mask = get_u8_component_mask(config.profile, blk);
 	vint u8_control = broadcast_quad(prepare_unorm8_rounding(all(u8_mask)));
 
-	// Source opacity alone does not guarantee that candidate endpoints are opaque
-	bool is_rgb = (blk.data_min.lane<3>() == 65535.0f) && (blk.data_max.lane<3>() == 65535.0f) &&
-	              (ep0.lane<3>() == 65535) && (ep1.lane<3>() == 65535);
-	if (is_rgb)
-	{
-		return compute_symbolic_block_difference_1plane_1partition_impl<is_weighted, true>(
-			bsd, blk, ep0, ep1, plane1_weights, u8_control);
-	}
-
-	return compute_symbolic_block_difference_1plane_1partition_impl<is_weighted, false>(
+	return compute_prepared_1plane_1partition_error<is_weighted>(
 		bsd, blk, ep0, ep1, plane1_weights, u8_control);
 }
 

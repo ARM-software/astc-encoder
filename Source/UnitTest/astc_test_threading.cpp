@@ -523,6 +523,7 @@ static auto config_fields(const astcenc_config& config)
 		config.tune_4partition_index_limit,
 		config.tune_block_mode_limit,
 		config.tune_refinement_limit,
+		config.tune_final_refinement_limit,
 		config.tune_candidate_limit,
 		config.tune_2partitioning_candidate_limit,
 		config.tune_3partitioning_candidate_limit,
