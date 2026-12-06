@@ -61,7 +61,6 @@ import unittest
 import numpy
 from PIL import Image
 
-import testlib.encoder as te
 import testlib.image as tli
 
 # Enable these to always write out, irrespective of test result
@@ -111,8 +110,18 @@ class CLITestBase(unittest.TestCase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        encoder = te.Encoder2x(self.test_encoder, self.test_binary)
-        self.binary = encoder.binary_path
+        binary = self.test_binary
+        if binary is None:
+            name = 'astcenc'
+            if self.test_encoder != 'universal':
+                name += f'-{self.test_encoder}'
+
+            if os.name == 'nt':
+                name += '.exe'
+
+            binary = Path('bin') / name
+
+        self.binary = binary
 
     def setUp(self):
         '''

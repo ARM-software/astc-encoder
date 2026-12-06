@@ -5,7 +5,7 @@ code changes to the compressor. The test suite is split into four main test
 types:
 
 * Python tests that drive the command line functional interface tests.
-* Python tests that drive command line performance and image quality tests.
+* C++ tests for compressor performance and image quality.
 * C++ unit tests for some internal codec components.
 * C++ threading monkey tests for concurrent use of the library API.
 
@@ -43,18 +43,16 @@ python3 ./Test/astc_test_functional.py -v --binary <path_to_astcenc>
 `--binary` overrides the path selected by `--encoder`. Without `--binary`,
 the default remains `./bin/astcenc-avx2` (or the selected encoder variant).
 
-# Running Python-based CLI performance and quality tests
+# Running image performance and quality tests
 
-Compile the build of `astcenc` you wish to test and profile, and install it
-into the project `./bin` directory. This can be achieved by configuring the
-CMake build using the install prefix `-DCMAKE_INSTALL_PREFIX=../` and then
-running a build with the `install` build target.
+Configure the build with `-DASTCENC_UNITTEST=ON` and your target ISA enabled.
+The image test runner links the codec built for that ISA.
 
 To run the image test suite run the following command from the root directory
 of the repository:
 
 ```sh
-python3 ./Test/astc_test_image.py
+./build/Source/astc_test_image-avx2
 ```
 
 This will run through a series of image compression tests, comparing the image
@@ -75,14 +73,13 @@ the Small set, all four default presets take 46 runs per encoder, compared with
 By default output images are discarded during testing. To store images for
 debug purposes, the decompressed output images can be kept by passing
 `--keep-output`. The resulting images are stored in the `TestOutput`
-subdirectory, using the same test set directory structure as the `Test/Images`
+subdirectory under `Test/`, using the same directory structure as the `Test/Images`
 folder.
 
 ## Benchmarking
 
-All runs of this test suite will report performance data. To improve result
-stability, the `--repeats` option makes the test suite process each image
-multiple times and return the best measured performance.
+The `--repeats` option sets the minimum number of compression runs per image
+case. Use `--repeats 0` for a single quality-only run.
 
 Performance regressions will not automatically cause test failure, and must be
 manually reviewed.
@@ -99,25 +96,20 @@ release on a standard test machine we use for performance testing builds.
 It can be useful for developers to rebuild the reference results for their
 local machine, in particular for measuring performance improvements.
 
-To build new reference CSVs for an official release, checkout and build a
-release build of the baseline release you want to compare against and place it
-in to the `./Binaries/<version>/` directory, where `<version>` must be the
-`major.minor` identifier used by the test script, e.g. `5.7`. For AVX2, place
-the binary at `./Binaries/5.7/astcenc-avx2` (`astcenc-avx2.exe` on Windows).
-
-Once this is done, run the command (e.g.):
+Build the image test runner with the codec revision you want to use as the
+reference. Pass `ref-main-<variant>` or `ref-<major.minor>-<variant>` as the
+`--encoder` label when rebuilding the CSVs. For example:
 
 ```sh
-python3 ./Test/astc_test_image.py --encoder ref-5.7-avx2 --reference rebuild ...
+./build/Source/astc_test_image-avx2 --encoder ref-main-avx2 --reference rebuild ...
 ```
 
 ... for whichever test set you want to build a reference for. This can take
 some time to complete, especially if your command line enables many test sets,
 high quality levels, or uses many repeats to improve result stability.
 
-Add `--quality-update` to update existing CSV records only when their PSNR
-changes. Records with unchanged PSNR are not updated to make it easier to
-review impact of changes in PRs.
+Add `--quality-update` to update changed quality scores in existing CSV
+records while preserving their timing data.
 
 **WARNING:** This may take some hours to complete, and it is best done when the
 test suite gets exclusive use of the machine to avoid other processing slowing

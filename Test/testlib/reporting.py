@@ -15,72 +15,12 @@
 # under the License.
 # -----------------------------------------------------------------------------
 '''
-Console reporting for image tests and profiling comparisons.
+Console reporting for profiling comparisons.
 '''
 
 import statistics
 
 from .profile import CodecResult, QUALITY_METRICS, select_quality_metrics
-from .resultset import Record
-
-
-def format_solo_result(result: Record) -> str:
-    '''
-    Format a metrics string for a single (no compare) result.
-
-    Args:
-        result: The test result.
-
-    Return:
-        The metrics report.
-    '''
-    name = f'{result.block_size:>5} {result.name}'
-    psnr = f'{result.psnr:2.3f} dB'
-    ssim = f'{result.ssim:.3f}'
-    coding_time = f'{result.coding_time:.3f} s'
-    coding_rate = f'{result.coding_rate:.3f} MT/s'
-
-    fields = (
-        f'{name:<33}',
-        f'{psnr:>11}',
-        f'{ssim:>5}',
-        f'{coding_time:>9}',
-        f'{coding_rate:>12}',
-    )
-
-    return ' | '.join(fields)
-
-
-def format_compare_result(result: Record) -> str:
-    '''
-    Format a metrics string for a comparison result.
-
-    Args:
-        result: The test result.
-
-    Return:
-        The metrics report.
-    '''
-    assert result.psnr_rel is not None
-    assert result.ssim_rel is not None
-    assert result.coding_time_rel is not None
-
-    name = f'{result.block_size:>5} {result.name}'
-    psnr = f'{result.psnr:2.3f} dB ({result.psnr_rel: .3f} dB)'
-    ssim = f'{result.ssim:.3f} ({result.ssim_rel:+.3f})'
-    coding_time = f'{result.coding_time:.3f} s ({result.coding_time_rel:1.2f}x)'
-    coding_rate = f'{result.coding_rate:.3f} MT/s'
-
-    fields = (
-        f'{name:<33}',
-        f'{psnr:>22}',
-        f'{ssim:>14}',
-        f'{coding_time:>15}',
-        f'{coding_rate:>12}',
-        result.status.name
-    )
-
-    return ' | '.join(fields)
 
 
 def report_quality(arguments: list[str], samples_a: list[CodecResult],
