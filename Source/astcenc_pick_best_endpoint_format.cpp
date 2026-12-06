@@ -1478,11 +1478,23 @@ static void compute_luminance_alpha_endpoint_errors(
 	float rgb_range_error = dot3_s(range, blk.channel_weight) * 0.5f * texel_count;
 	float alpha_range_error = range.lane<3>() * alpha_weight * 0.5f * texel_count;
 
+	// Delta encoding can use an extra bit when both endpoint spans fit
+	vfloat4 endpt_diff = abs(ep.endpt1[partition] - ep.endpt0[partition]);
+	bool can_offset_encode = astc::max(endpt_diff.lane<0>(), endpt_diff.lane<3>()) < (31.0f * 257.0f);
+
 	for (int q = QUANT_6; q <= QUANT_256; q++)
 	{
+		float error_scale_oe_la = 1.0f;
+		if (can_offset_encode && (q >= QUANT_12) && (q <= QUANT_192))
+		{
+			error_scale_oe_la = 0.25f;
+		}
+
 		float quant_error = baseline_quant_error[q - QUANT_6];
+		float quant_error_la = quant_error * error_scale_oe_la;
+
 		errors[q][0] = rgb_quant_scale * quant_error + rgb_range_error + alpha_drop_error;
-		errors[q][1] = rgba_quant_scale * quant_error + rgb_range_error + alpha_range_error;
+		errors[q][1] = rgba_quant_scale * quant_error_la + rgb_range_error + alpha_range_error;
 		errors[q][2] = ERROR_CALC_DEFAULT;
 		errors[q][3] = ERROR_CALC_DEFAULT;
 		formats[q][0] = FMT_LUMINANCE;
