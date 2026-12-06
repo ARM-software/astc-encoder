@@ -689,6 +689,13 @@ struct astcenc_config
 	/** @brief Relative error allowance per remaining refinement iteration. */
 	float tune_refinement_iteration_margin;
 
+	/**
+	 * @brief The maximum number of final endpoint refinement passes per block.
+	 *
+	 * Zero disables this search, one enables single-value trials, and two adds paired-value trials.
+	 */
+	unsigned int tune_final_refinement_limit;
+
 #if defined(__cplusplus)
 	/**
 	 * @brief Test if the profile uses LDR color.

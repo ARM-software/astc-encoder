@@ -909,6 +909,7 @@ static float compress_symbolic_block_for_partition_1plane(
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 				float best_error = results.get_best_error();
 				workscb.errorval = errorval;
+				workscb.is_weight_refinement_converged = false;
 				prerealign_result = results.insert_result(workscb);
 
 				// Allow extra headroom before the first weight refinement
@@ -952,6 +953,11 @@ static float compress_symbolic_block_for_partition_1plane(
 			// The unchanged first-pass candidate was already scored before weight refinement
 			if ((l == 0) && !is_adjusted)
 			{
+				if (prerealign_result)
+				{
+					prerealign_result->is_weight_refinement_converged = true;
+				}
+
 				break;
 			}
 
@@ -967,6 +973,7 @@ static float compress_symbolic_block_for_partition_1plane(
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 			float best_error = results.get_best_error();
 			workscb.errorval = errorval;
+			workscb.is_weight_refinement_converged = !is_adjusted;
 			auto* result = results.insert_result(workscb);
 
 			// Allow for improvement only in the iterations that remain after this pass
@@ -1283,6 +1290,7 @@ static float compress_symbolic_block_for_partition_2planes(
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 				float best_error = results.get_best_error();
 				workscb.errorval = errorval;
+				workscb.is_weight_refinement_converged = false;
 				prerealign_result = results.insert_result(workscb);
 
 				// Allow extra headroom before the first weight refinement
@@ -1319,6 +1327,11 @@ static float compress_symbolic_block_for_partition_2planes(
 			// The unchanged first-pass candidate was already scored before weight refinement
 			if ((l == 0) && !is_adjusted)
 			{
+				if (prerealign_result)
+				{
+					prerealign_result->is_weight_refinement_converged = true;
+				}
+
 				break;
 			}
 
@@ -1334,6 +1347,7 @@ static float compress_symbolic_block_for_partition_2planes(
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
 			float best_error = results.get_best_error();
 			workscb.errorval = errorval;
+			workscb.is_weight_refinement_converged = !is_adjusted;
 			auto* result = results.insert_result(workscb);
 
 			// Allow for improvement only in the iterations that remain after this pass
@@ -1753,6 +1767,156 @@ static bool try_encode_exact_luminance(
 	return true;
 }
 
+/**
+ * @brief Score a final refinement candidate using the main search's error metric.
+ *
+ * @param config          The compressor configuration.
+ * @param bsd             The block size descriptor.
+ * @param blk             The source image block.
+ * @param bm              The selected block mode.
+ * @param di              The selected weight grid decimation.
+ * @param pi              The selected partitioning.
+ * @param scb             The symbolic block to score.
+ * @param is_unweighted   Whether all channel weights are one.
+ *
+ * @return The squared error, or ERROR_CALC_DEFAULT for an invalid block.
+ */
+static float compute_symbolic_block_difference_final(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	const block_mode& bm,
+	const decimation_info& di,
+	const partition_info& pi,
+	const symbolic_compressed_block& scb,
+	bool is_unweighted
+) {
+	if (bm.is_dual_plane)
+	{
+		auto compute_difference = &compute_symbolic_block_difference_2plane;
+		if (is_unweighted)
+		{
+			compute_difference = &compute_symbolic_block_difference_2plane_unweighted;
+		}
+
+		return compute_difference(config, bsd, di, scb, blk);
+	}
+
+	if (pi.partition_count == 1)
+	{
+		auto compute_difference = &compute_symbolic_block_difference_1plane_1partition;
+		if (is_unweighted)
+		{
+			compute_difference = &compute_symbolic_block_difference_1plane_1partition_unweighted;
+		}
+
+		return compute_difference(config, bsd, pi, di, scb, blk);
+	}
+
+	auto compute_difference = &compute_symbolic_block_difference_1plane;
+	if (is_unweighted)
+	{
+		compute_difference = &compute_symbolic_block_difference_1plane_unweighted;
+	}
+
+	return compute_difference(config, bsd, pi, di, scb, blk);
+}
+
+/**
+ * @brief Try to reduce the decoded error by adjusting the block weights.
+ *
+ * @param         config          The compressor configuration.
+ * @param         bsd             The block size descriptor.
+ * @param         blk             The source image block.
+ * @param         bm              The selected block mode.
+ * @param         di              The selected weight grid decimation.
+ * @param         pi              The selected partitioning.
+ * @param[in,out] scb             The best symbolic block.
+ * @param         is_unweighted   Whether all channel weights are one.
+ */
+static void realign_weights_final(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	const block_mode& bm,
+	const decimation_info& di,
+	const partition_info& pi,
+	symbolic_compressed_block& scb,
+	bool is_unweighted
+) {
+	symbolic_compressed_block trial = scb;
+	bool is_adjusted;
+	if (di.weight_count != bsd.texel_count)
+	{
+		is_adjusted = realign_weights_decimated(config.profile, pi, bm, di, blk, trial);
+	}
+	else if (pi.partition_count == 1)
+	{
+		is_adjusted = realign_weights_undecimated_1partition(config.profile, bm, blk, trial);
+	}
+	else
+	{
+		is_adjusted = realign_weights_undecimated_multipartition(
+		    config.profile, pi, bm, blk, trial);
+	}
+
+	if (is_adjusted)
+	{
+		float error = compute_symbolic_block_difference_final(config, bsd, blk, bm, di, pi,
+		                                                      trial, is_unweighted);
+		if (error < scb.errorval)
+		{
+			trial.errorval = error;
+			scb = trial;
+		}
+	}
+}
+
+/**
+ * @brief Refine a retained candidate at fixed partitioning and bit allocation.
+ *
+ * @param         config   The compressor configuration.
+ * @param         bsd      The block size descriptor.
+ * @param         blk      The source image block.
+ * @param[in,out] scb      The symbolic block to refine.
+ */
+static ASTCENC_NO_INLINE void final_refine_block(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	symbolic_compressed_block& scb
+) {
+	const auto& bm = bsd.get_block_mode(scb.block_mode);
+	const auto& di = bsd.get_decimation_info(bm.decimation_mode);
+	const auto& pi = bsd.get_partition_info(scb.partition_count, scb.partition_index);
+	bool is_unweighted = blk.is_unit_weight();
+	bool is_converged = scb.is_weight_refinement_converged;
+
+	for (unsigned int pass = 0; (pass < config.tune_final_refinement_limit) && (scb.errorval > 0.0f); pass++)
+	{
+		symbolic_compressed_block trial = scb;
+		bool is_paired = pass == 1;
+		bool is_endpoint_improved = false;
+		if (final_refine_endpoints(config, bsd, pi, di, blk, trial, is_paired))
+		{
+			float error = compute_symbolic_block_difference_final(config, bsd, blk, bm, di, pi,
+			                                                      trial, is_unweighted);
+			if (error < scb.errorval)
+			{
+				trial.errorval = error;
+				scb = trial;
+				is_endpoint_improved = true;
+			}
+		}
+
+		bool is_weight_pass_needed = is_endpoint_improved || ((pass == 0) && !is_converged);
+		if (is_weight_pass_needed && (scb.errorval > 0.0f))
+		{
+			realign_weights_final(config, bsd, blk, bm, di, pi, scb, is_unweighted);
+		}
+	}
+}
+
 /* See header for documentation. */
 void compress_block(
 	const astcenc_contexti& ctx,
@@ -1855,6 +2019,7 @@ void compress_block(
 	                      * block_is_la_scale;
 #endif
 
+	bool is_final_refinement_supported = ctx.config.is_ldr() && !ctx.config.is_rgbm();
 	symbolic_compressed_results results(1);
 
 	float best_errorvals_for_pcount[BLOCK_MAX_PARTITIONS] {
@@ -2161,6 +2326,11 @@ END_OF_TESTS:
 
 		symbolic_to_physical(bsd, scb, pcb);
 		return;
+	}
+
+	if (is_final_refinement_supported && (ctx.config.tune_final_refinement_limit > 0))
+	{
+		final_refine_block(ctx.config, bsd, blk, results.get_result(0));
 	}
 
 	symbolic_to_physical(bsd, results.get_result(0), pcb);

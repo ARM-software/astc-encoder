@@ -417,6 +417,7 @@ static astcenc_error validate_config(
 	    astc::clamp(config.tune_simple_block_partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
 	config.tune_block_mode_limit = astc::clamp(config.tune_block_mode_limit, 1u, 100u);
 	config.tune_refinement_limit = astc::max(config.tune_refinement_limit, 1u);
+	config.tune_final_refinement_limit = astc::min(config.tune_final_refinement_limit, 2u);
 	config.tune_refinement_entry_margin = astc::max(config.tune_refinement_entry_margin, 0.0f);
 	config.tune_refinement_iteration_margin = astc::max(config.tune_refinement_iteration_margin, 0.0f);
 	config.tune_candidate_limit = astc::clamp(config.tune_candidate_limit, 1u, TUNE_MAX_TRIAL_CANDIDATES);
@@ -503,6 +504,7 @@ astcenc_error astcenc_config_init(
 
 	const std::array<astcenc_preset_config, 6>* preset_configs;
 	size_t texels_int = block_x * block_y * block_z;
+
 	if (texels_int < 25)
 	{
 		preset_configs = &preset_configs_high;
@@ -540,6 +542,7 @@ astcenc_error astcenc_config_init(
 		    (*preset_configs)[start].tune_simple_block_partition_index_limit;
 		config.tune_block_mode_limit = (*preset_configs)[start].tune_block_mode_limit;
 		config.tune_refinement_limit = (*preset_configs)[start].tune_refinement_limit;
+		config.tune_final_refinement_limit = (*preset_configs)[start].tune_final_refinement_limit;
 		config.tune_refinement_entry_margin = (*preset_configs)[start].tune_refinement_entry_margin;
 		config.tune_refinement_iteration_margin =
 		    (*preset_configs)[start].tune_refinement_iteration_margin;
@@ -589,6 +592,7 @@ astcenc_error astcenc_config_init(
 		config.tune_simple_block_partition_index_limit = LERPUI(tune_simple_block_partition_index_limit);
 		config.tune_block_mode_limit = LERPI(tune_block_mode_limit);
 		config.tune_refinement_limit = LERPI(tune_refinement_limit);
+		config.tune_final_refinement_limit = LERPUI(tune_final_refinement_limit);
 		config.tune_refinement_entry_margin = std::lerp(
 		    node_a.tune_refinement_entry_margin, node_b.tune_refinement_entry_margin, wt_node_b);
 		config.tune_refinement_iteration_margin = std::lerp(

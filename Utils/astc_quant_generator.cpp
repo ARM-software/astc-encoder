@@ -58,8 +58,9 @@ enum quant_method
  *
  * @return The number of quantization levels, or zero for an invalid method.
  */
-static inline unsigned int get_quant_level(quant_method method)
-{
+static inline unsigned int get_quant_level(
+	quant_method method
+) {
 	switch (method)
 	{
 	case QUANT_2:   return   2;
