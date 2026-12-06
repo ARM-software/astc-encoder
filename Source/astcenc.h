@@ -696,6 +696,14 @@ struct astcenc_config
 	 */
 	unsigned int tune_final_refinement_limit;
 
+	/**
+	 * @brief The maximum number of candidates to refine after a UNORM8 block search.
+	 *
+	 * Valid values are one to eight. One retains only the winner. Larger values enable UNORM8
+	 * weight refinement for multiple candidates with distinct search layouts.
+	 */
+	unsigned int tune_final_candidate_limit;
+
 #if defined(__cplusplus)
 	/**
 	 * @brief Test if the profile uses LDR color.

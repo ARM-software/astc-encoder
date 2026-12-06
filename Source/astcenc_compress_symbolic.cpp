@@ -603,6 +603,24 @@ symbolic_compressed_block* symbolic_compressed_results::insert_result(
 	return &m_entries[slot];
 }
 
+/* See header for documentation. */
+void symbolic_compressed_results::rerank()
+{
+	for (unsigned int i = 1; i < m_count; i++)
+	{
+		unsigned int slot = m_rank[i];
+		float error = m_entries[slot].errorval;
+		unsigned int index = i;
+		while ((index > 0) && (error < get_result(index - 1).errorval))
+		{
+			m_rank[index] = m_rank[index - 1];
+			index--;
+		}
+
+		m_rank[index] = slot;
+	}
+}
+
 /**
  * @brief Compress a block using a chosen partitioning and 1 plane of weights.
  *
@@ -1891,6 +1909,7 @@ static ASTCENC_NO_INLINE void final_refine_block(
 	const auto& pi = bsd.get_partition_info(scb.partition_count, scb.partition_index);
 	bool is_unweighted = blk.is_unit_weight();
 	bool is_converged = scb.is_weight_refinement_converged;
+	bool is_unorm8 = any(get_u8_component_mask(config.profile, blk));
 
 	for (unsigned int pass = 0; (pass < config.tune_final_refinement_limit) && (scb.errorval > 0.0f); pass++)
 	{
@@ -1913,6 +1932,21 @@ static ASTCENC_NO_INLINE void final_refine_block(
 		if (is_weight_pass_needed && (scb.errorval > 0.0f))
 		{
 			realign_weights_final(config, bsd, blk, bm, di, pi, scb, is_unweighted);
+		}
+	}
+
+	if (is_unorm8 && (scb.errorval > 0.0f))
+	{
+		symbolic_compressed_block trial = scb;
+		if (final_refine_weights_unorm8(config.profile, bm, pi, di, blk, trial))
+		{
+			float error = compute_symbolic_block_difference_final(config, bsd, blk, bm, di, pi,
+			                                                      trial, is_unweighted);
+			if (error < scb.errorval)
+			{
+				trial.errorval = error;
+				scb = trial;
+			}
 		}
 	}
 }
@@ -2019,8 +2053,15 @@ void compress_block(
 	                      * block_is_la_scale;
 #endif
 
+	// TODO: Generalize this to all endpoint types, but unorm8 gets the most benefit
+	unsigned int result_limit = 1;
 	bool is_final_refinement_supported = ctx.config.is_ldr() && !ctx.config.is_rgbm();
-	symbolic_compressed_results results(1);
+	if (is_final_refinement_supported && any(get_u8_component_mask(decode_mode, blk)))
+	{
+		result_limit = ctx.config.tune_final_candidate_limit;
+	}
+
+	symbolic_compressed_results results(result_limit);
 
 	float best_errorvals_for_pcount[BLOCK_MAX_PARTITIONS] {
 		ERROR_CALC_DEFAULT, ERROR_CALC_DEFAULT, ERROR_CALC_DEFAULT, ERROR_CALC_DEFAULT
@@ -2328,9 +2369,15 @@ END_OF_TESTS:
 		return;
 	}
 
-	if (is_final_refinement_supported && (ctx.config.tune_final_refinement_limit > 0))
+	if (is_final_refinement_supported &&
+	    ((ctx.config.tune_final_refinement_limit > 0) || (result_limit > 1)))
 	{
-		final_refine_block(ctx.config, bsd, blk, results.get_result(0));
+		for (unsigned int i = 0; i < results.get_count(); i++)
+		{
+			final_refine_block(ctx.config, bsd, blk, results.get_result(i));
+		}
+
+		results.rerank();
 	}
 
 	symbolic_to_physical(bsd, results.get_result(0), pcb);

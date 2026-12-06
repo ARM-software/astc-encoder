@@ -555,6 +555,101 @@ bool final_refine_endpoints(
 	return is_adjusted;
 }
 
+/* See header for documentation. */
+bool final_refine_weights_unorm8(
+	astcenc_profile decode_mode,
+	const block_mode& bm,
+	const partition_info& pi,
+	const decimation_info& di,
+	const image_block& blk,
+	symbolic_compressed_block& scb
+) {
+	vint4 endpnt0[BLOCK_MAX_PARTITIONS];
+	vint4 endpnt1[BLOCK_MAX_PARTITIONS];
+	for (unsigned int pa_idx = 0; pa_idx < pi.partition_count; pa_idx++)
+	{
+		unpack_color_endpoints(decode_mode, scb.color_formats[pa_idx], scb.color_values[pa_idx],
+		                       nullptr, nullptr, endpnt0[pa_idx], endpnt1[pa_idx]);
+	}
+
+	const quant_and_transfer_table& qat = quant_and_xfer_tables[bm.quant_mode];
+	vint4 u8_control = prepare_unorm8_rounding(true);
+	vmask4 plane_mask = vint4::lane_id() == vint4(scb.plane2_component);
+	bool is_adjusted = false;
+
+	for (unsigned int pl_idx = 0; pl_idx <= bm.is_dual_plane; pl_idx++)
+	{
+		uint8_t* dec_weights_uquant = scb.weights + pl_idx * WEIGHTS_PLANE2_OFFSET;
+		vfloat4 error_weight = select(blk.channel_weight, vfloat4::zero(), plane_mask);
+		plane_mask = ~plane_mask;
+
+		// Keep the raw interpolation sums so each move uses the decoder's weight rounding
+		int infilled_weights[BLOCK_MAX_TEXELS];
+		for (unsigned int texel = 0; texel < di.texel_count; texel++)
+		{
+			unsigned int tap = 4 * texel;
+			infilled_weights[texel] = 8;
+			for (unsigned int i = tap; i < tap + 4; i++)
+			{
+				infilled_weights[texel] += dec_weights_uquant[di.texel_weights[i]] *
+				                           di.texel_weight_contribs_int[i];
+			}
+		}
+
+		for (unsigned int we_idx = 0; we_idx < di.weight_count; we_idx++)
+		{
+			int uqw = dec_weights_uquant[we_idx];
+			int prev_and_next = qat.prev_next_values[uqw];
+			int uqw_diffs[3] {
+				0, (prev_and_next & 0xFF) - uqw, ((prev_and_next >> 8) & 0xFF) - uqw
+			};
+			vfloat4 error_sums[3] { vfloat4::zero(), vfloat4::zero(), vfloat4::zero() };
+			unsigned int texels_to_evaluate = di.weight_texel_count[we_idx];
+			for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
+			{
+				unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
+				unsigned int partition = pi.partition_of_texel[texel];
+				int contrib = di.weights_texel_contribs_tr[te_idx][we_idx];
+				vfloat4 orig_color = blk.texel(texel);
+				for (unsigned int trial = 0; trial < 3; trial++)
+				{
+					int texel_weight = (infilled_weights[texel] + uqw_diffs[trial] * contrib) >> 4;
+					vint4 color = lerp_color_int(u8_control, endpnt0[partition], endpnt1[partition],
+					                             vint4(texel_weight));
+					vfloat4 error = orig_color - int_to_float(color);
+					error_sums[trial] += error * error;
+				}
+			}
+
+			unsigned int best_trial = 0;
+			float best_error = dot_s(error_sums[0], error_weight);
+			for (unsigned int trial = 1; trial < 3; trial++)
+			{
+				float error = dot_s(error_sums[trial], error_weight);
+				if (error < best_error)
+				{
+					best_trial = trial;
+					best_error = error;
+				}
+			}
+
+			if (best_trial != 0)
+			{
+				is_adjusted = true;
+				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw + uqw_diffs[best_trial]);
+				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
+				{
+					unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
+					infilled_weights[texel] += uqw_diffs[best_trial] *
+					                           di.weights_texel_contribs_tr[te_idx][we_idx];
+				}
+			}
+		}
+	}
+
+	return is_adjusted;
+}
+
 /**
  * @brief Compute two-plane block error with optional channel weighting.
  *

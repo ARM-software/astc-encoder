@@ -525,6 +525,7 @@ static auto config_fields(const astcenc_config& config)
 		config.tune_refinement_limit,
 		config.tune_final_refinement_limit,
 		config.tune_candidate_limit,
+		config.tune_final_candidate_limit,
 		config.tune_2partitioning_candidate_limit,
 		config.tune_3partitioning_candidate_limit,
 		config.tune_4partitioning_candidate_limit,
@@ -701,16 +702,18 @@ static bool make_references(State& state)
 	// Cover different profiles, block sizes, quality levels, and preprocessing paths
 	const astcenc_profile profiles[] {
 		ASTCENC_PRF_LDR, ASTCENC_PRF_LDR, ASTCENC_PRF_LDR_SRGB, ASTCENC_PRF_LDR,
-		ASTCENC_PRF_HDR, ASTCENC_PRF_HDR_RGB_LDR_A, ASTCENC_PRF_LDR, ASTCENC_PRF_LDR
+		ASTCENC_PRF_HDR, ASTCENC_PRF_HDR_RGB_LDR_A, ASTCENC_PRF_LDR, ASTCENC_PRF_LDR,
+		ASTCENC_PRF_LDR
 	};
-	const unsigned int blocks[] { 4, 6, 8, 4, 6, 4, 4, 6 };
+	const unsigned int blocks[] { 4, 6, 8, 4, 6, 4, 4, 6, 4 };
 	const float qualities[] {
 		ASTCENC_PRE_FASTEST, ASTCENC_PRE_FAST, ASTCENC_PRE_MEDIUM, ASTCENC_PRE_MEDIUM,
-		ASTCENC_PRE_FAST, ASTCENC_PRE_FASTEST, ASTCENC_PRE_FASTEST, ASTCENC_PRE_FAST
+		ASTCENC_PRE_FAST, ASTCENC_PRE_FASTEST, ASTCENC_PRE_FASTEST, ASTCENC_PRE_FAST,
+		ASTCENC_PRE_THOROUGH
 	};
 	const unsigned int flags[] {
 		0, ASTCENC_FLG_USE_ALPHA_WEIGHT, ASTCENC_FLG_USE_DECODE_UNORM8, ASTCENC_FLG_MAP_NORMAL,
-		0, 0, 0, ASTCENC_FLG_DECOMPRESS_ONLY
+		0, 0, 0, ASTCENC_FLG_DECOMPRESS_ONLY, ASTCENC_FLG_USE_DECODE_UNORM8
 	};
 	const astcenc_swizzle swizzle { ASTCENC_SWZ_R, ASTCENC_SWZ_G, ASTCENC_SWZ_B, ASTCENC_SWZ_A };
 
