@@ -2598,8 +2598,8 @@ bool decompress_symbolic_block(
 /**
  * @brief Try adjacent endpoint values with the decoded texel weights held fixed.
  *
- * The endpoint formats and quantization levels are preserved. Only used for LDR blocks
- * that use a squared-error metric.
+ * The endpoint formats and quantization levels are preserved. Supports LDR and HDR blocks
+ * scored with squared error.
  *
  * @param         config      The compressor configuration.
  * @param         bsd         The block size descriptor.

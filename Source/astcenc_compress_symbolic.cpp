@@ -2053,9 +2053,8 @@ void compress_block(
 	                      * block_is_la_scale;
 #endif
 
-	// TODO: Generalize this to all endpoint types, but unorm8 gets the most benefit
 	unsigned int result_limit = 1;
-	bool is_final_refinement_supported = ctx.config.is_ldr() && !ctx.config.is_rgbm();
+	bool is_final_refinement_supported = !ctx.config.is_rgbm();
 	if (is_final_refinement_supported && any(get_u8_component_mask(decode_mode, blk)))
 	{
 		result_limit = ctx.config.tune_final_candidate_limit;
