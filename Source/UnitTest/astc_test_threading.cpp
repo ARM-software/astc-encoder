@@ -121,8 +121,10 @@ struct Image
 	 *
 	 * @return A view borrowing this image's texel storage and the caller's plane array.
 	 */
-	astcenc_image view(bool is_hdr, std::vector<void*>& planes)
-	{
+	astcenc_image view(
+		bool is_hdr,
+		std::vector<void*>& planes
+	) {
 		planes.clear();
 		for (size_t i = 0; i < z; i++)
 		{
@@ -159,8 +161,9 @@ struct Image
 	 *
 	 * @return A read-only byte view valid until the selected storage is freed or reallocated.
 	 */
-	std::span<const std::byte> as_bytes(bool is_hdr) const
-	{
+	std::span<const std::byte> as_bytes(
+		bool is_hdr
+	) const {
 		if (is_hdr)
 		{
 			return std::as_bytes(std::span(hdr));
@@ -332,8 +335,10 @@ struct State
  * @param state     The test state.
  * @param elapsed   The elapsed run time, in seconds.
  */
-static void print_statistics(const State& state, double elapsed)
-{
+static void print_statistics(
+	const State& state,
+	double elapsed
+) {
 	std::printf("\nStatistics (%.1f s):\n"
 	            "  - Configurations validated:       %8zu\n"
 	            "  - Root contexts:                  %8zu\n"
@@ -362,8 +367,9 @@ static void print_statistics(const State& state, double elapsed)
  *
  * @return The required column width, including one digit for zero.
  */
-static int decimal_width(size_t value)
-{
+static int decimal_width(
+	size_t value
+) {
 	int width = 1;
 	while (value >= 10)
 	{
@@ -379,8 +385,9 @@ static int decimal_width(size_t value)
  *
  * @param state   The test state after all workers have stopped.
  */
-static void print_references(const State& state)
-{
+static void print_references(
+	const State& state
+) {
 	int reference_width = 1;
 	int setting_width = 1;
 	int image_width = 1;
@@ -443,8 +450,9 @@ static thread_local Progress* current_progress;
  *
  * @param value   The reported progress percentage.
  */
-static void progress_callback(float value)
-{
+static void progress_callback(
+	float value
+) {
 	Progress& progress = *current_progress;
 	if (progress.is_active.test_and_set())
 	{
@@ -486,8 +494,8 @@ static bool fail(
 	size_t worker,
 	size_t iteration,
 	size_t reference,
-	const char* message)
-{
+	const char* message
+) {
 	std::lock_guard<std::mutex> guard(state.lock);
 
 	state.is_failed = true;
@@ -503,8 +511,9 @@ static bool fail(
  *
  * @return A tuple of field references, valid while @p config remains valid.
  */
-static auto config_fields(const astcenc_config& config)
-{
+static auto config_fields(
+	const astcenc_config& config
+) {
 	return std::tie(
 		config.profile,
 		config.flags,
@@ -549,8 +558,12 @@ static auto config_fields(const astcenc_config& config)
  *
  * @return @c true if initialization matches the reference, @c false on failure.
  */
-static bool initialize_config(State& state, size_t setting, size_t worker, size_t iteration)
-{
+static bool initialize_config(
+	State& state,
+	size_t setting,
+	size_t worker,
+	size_t iteration
+) {
 	const Setting& expected = state.settings[setting];
 	const astcenc_config& reference = expected.initialized_config;
 	size_t reference_index = expected.references.front();
@@ -594,8 +607,8 @@ static std::shared_ptr<Context> make_context(
 	const std::shared_ptr<Context>& parent,
 	size_t worker,
 	size_t iteration,
-	size_t reference)
-{
+	size_t reference
+) {
 	auto context = std::make_shared<Context>();
 	context->setting = setting;
 	context->threads = threads;
@@ -653,8 +666,9 @@ static std::shared_ptr<Context> make_context(
  *
  * @param[in,out] state   Shared state to populate with fixed input images.
  */
-static void make_images(State& state)
-{
+static void make_images(
+	State& state
+) {
 	const size_t dimensions[][3] { { 33, 29, 1 }, { 127, 65, 1 }, { 257, 513, 1 }, { 25, 19, 5 } };
 	std::mt19937 random(0xA57C);
 	for (const auto& dim : dimensions)
@@ -697,25 +711,35 @@ static void make_images(State& state)
  *
  * @return @c true on success, @c false if a codec API call fails.
  */
-static bool make_references(State& state)
-{
+static bool make_references(
+	State& state
+) {
 	// Cover different profiles, block sizes, quality levels, and preprocessing paths
 	const astcenc_profile profiles[] {
 		ASTCENC_PRF_LDR, ASTCENC_PRF_LDR, ASTCENC_PRF_LDR_SRGB, ASTCENC_PRF_LDR,
 		ASTCENC_PRF_HDR, ASTCENC_PRF_HDR_RGB_LDR_A, ASTCENC_PRF_LDR, ASTCENC_PRF_LDR,
 		ASTCENC_PRF_LDR
 	};
-	const unsigned int blocks[] { 4, 6, 8, 4, 6, 4, 4, 6, 4 };
+
+
+	const unsigned int blocks[] {
+		4, 6, 8, 4, 6, 4, 4, 6, 4
+	};
+
 	const float qualities[] {
 		ASTCENC_PRE_FASTEST, ASTCENC_PRE_FAST, ASTCENC_PRE_MEDIUM, ASTCENC_PRE_MEDIUM,
 		ASTCENC_PRE_FAST, ASTCENC_PRE_FASTEST, ASTCENC_PRE_FASTEST, ASTCENC_PRE_FAST,
 		ASTCENC_PRE_THOROUGH
 	};
+
 	const unsigned int flags[] {
 		0, ASTCENC_FLG_USE_ALPHA_WEIGHT, ASTCENC_FLG_USE_DECODE_UNORM8, ASTCENC_FLG_MAP_NORMAL,
 		0, 0, 0, ASTCENC_FLG_DECOMPRESS_ONLY, ASTCENC_FLG_USE_DECODE_UNORM8
 	};
-	const astcenc_swizzle swizzle { ASTCENC_SWZ_R, ASTCENC_SWZ_G, ASTCENC_SWZ_B, ASTCENC_SWZ_A };
+
+	const astcenc_swizzle swizzle {
+		ASTCENC_SWZ_R, ASTCENC_SWZ_G, ASTCENC_SWZ_B, ASTCENC_SWZ_A
+	};
 
 	for (size_t s = 0; s < std::size(profiles); s++)
 	{
@@ -834,8 +858,8 @@ static bool run_codec(
 	std::mt19937& random,
 	size_t worker,
 	size_t iteration,
-	size_t reference)
-{
+	size_t reference
+) {
 	const char* operation = "Decompressing";
 	if (is_compression)
 	{
@@ -957,8 +981,11 @@ static bool run_codec(
  * @param         worker     Index of this independent worker.
  * @param         deadline   Time after which no new jobs should start.
  */
-static void run_worker(State& state, size_t worker, Clock::time_point deadline)
-{
+static void run_worker(
+	State& state,
+	size_t worker,
+	Clock::time_point deadline
+) {
 	std::seed_seq seeds { state.options.seed, static_cast<unsigned int>(worker) };
 	std::mt19937 random(seeds);
 	std::shared_ptr<Context> context;
@@ -1155,8 +1182,11 @@ static void run_worker(State& state, size_t worker, Clock::time_point deadline)
  *
  * @return @c true for valid arguments, @c false for help or invalid arguments.
  */
-static bool parse_options(int argc, char** argv, Options& options)
-{
+static bool parse_options(
+	int argc,
+	char** argv,
+	Options& options
+) {
 	for (int i = 1; i < argc; i += 2)
 	{
 		std::string_view name(argv[i]);
@@ -1227,8 +1257,10 @@ static bool parse_options(int argc, char** argv, Options& options)
  *
  * @return 0 if the test passes or help is requested, 1 on failure.
  */
-int main(int argc, char** argv)
-{
+int main(
+	int argc,
+	char** argv
+) {
 	State state {};
 	if (!parse_options(argc, argv, state.options))
 	{
@@ -1320,6 +1352,7 @@ int main(int argc, char** argv)
 
 		is_finished = true;
 	}
+
 	watchdog_condition.notify_one();
 	watchdog.join();
 	print_statistics(state, std::chrono::duration<double>(Clock::now() - start_time).count());
