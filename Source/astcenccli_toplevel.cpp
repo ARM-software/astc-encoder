@@ -1576,16 +1576,6 @@ static bool edit_astcenc_config(
 			cli_config.array_size = value;
 		}
 #if defined(ASTCENC_DIAGNOSTICS)
-		else if (!strcmp(argv[argidx], "-dtrace"))
-		{
-			bool arg_error = advance_option(argv[argidx], argc, 1, argidx);
-			if (arg_error)
-			{
-				return true;
-			}
-
-			config.trace_file_path = argv[argidx - 1];
-		}
 		else if (!strcmp(argv[argidx], "-dimage"))
 		{
 			argidx += 1;
@@ -1671,17 +1661,6 @@ static bool edit_astcenc_config(
 	{
 		cli_config.thread_count = get_cpu_count();
 	}
-
-#if defined(ASTCENC_DIAGNOSTICS)
-	// Force single threaded for diagnostic builds
-	cli_config.thread_count = 1;
-
-	if (!config.trace_file_path)
-	{
-		print_error("ERROR: Diagnostics builds must set -dtrace\n");
-		return true;
-	}
-#endif
 
 	return false;
 }

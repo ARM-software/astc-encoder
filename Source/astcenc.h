@@ -232,10 +232,6 @@ enum astcenc_error {
 	ASTCENC_ERR_BAD_DECODE_MODE,
 	/** @brief A compressed block is invalid or unsupported by the decoding context. */
 	ASTCENC_ERR_BAD_BLOCK,
-#if defined(ASTCENC_DIAGNOSTICS)
-	/** @brief The call failed due to an issue with diagnostic tracing. */
-	ASTCENC_ERR_DTRACE_FAILURE,
-#endif
 };
 
 /**
@@ -672,16 +668,6 @@ struct astcenc_config
 	 * reduce compression performance.
 	 */
 	astcenc_progress_callback progress_callback;
-
-#if defined(ASTCENC_DIAGNOSTICS)
-	/**
-	 * @brief The path to save the diagnostic trace data to.
-	 *
-	 * This option is not part of the public API, and requires special builds
-	 * of the library.
-	 */
-	const char* trace_file_path;
-#endif
 
 	/** @brief Extra relative error allowed before the first weight refinement. */
 	float tune_refinement_entry_margin;

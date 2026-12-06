@@ -187,10 +187,6 @@ void load_image_block(
 	size_t size_y = img.dim_y;
 	size_t size_z = img.dim_z;
 
-	blk.pos_x = pos_x;
-	blk.pos_y = pos_y;
-	blk.pos_z = pos_z;
-
 	// True if any non-identity swizzle
 	bool needs_swz = (swz.r != ASTCENC_SWZ_R) || (swz.g != ASTCENC_SWZ_G) ||
 	                 (swz.b != ASTCENC_SWZ_B) || (swz.a != ASTCENC_SWZ_A);
@@ -305,14 +301,11 @@ void load_image_block_fast_ldr(
 ) {
 	(void)swz;
 	(void)decode_mode;
+	(void)pos_z;
 	assert(pos_z == 0);
 
 	size_t size_x = img.dim_x;
 	size_t size_y = img.dim_y;
-
-	blk.pos_x = pos_x;
-	blk.pos_y = pos_y;
-	blk.pos_z = pos_z;
 
 	vfloat4 data_min(1e38f);
 	vfloat4 data_mean = vfloat4::zero();
