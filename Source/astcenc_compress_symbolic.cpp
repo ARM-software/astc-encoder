@@ -529,19 +529,93 @@ static bool realign_weights_decimated(
 	return is_adjusted;
 }
 
+/* See header for documentation. */
+symbolic_compressed_block* symbolic_compressed_results::insert_result(
+	const symbolic_compressed_block& trial
+) {
+	if ((trial.block_type != SYM_BTYPE_NONCONST) || !(trial.errorval < ERROR_CALC_DEFAULT) ||
+	    ((m_count == m_limit) && !(trial.errorval < get_result(m_count - 1).errorval)))
+	{
+		return nullptr;
+	}
+
+	// Rank the trial against all retained entries, keeping one result per search layout
+	unsigned int insert_index = 0;
+	unsigned int replace_index = m_count;
+	for (unsigned int i = 0; i < m_count; i++)
+	{
+		const auto& entry = get_result(i);
+		if (entry.errorval <= trial.errorval)
+		{
+			insert_index = i + 1;
+		}
+
+		if ((entry.block_mode == trial.block_mode) &&
+		    (entry.partition_count == trial.partition_count) &&
+		    (entry.partition_index == trial.partition_index) &&
+		    (entry.plane2_component == trial.plane2_component))
+		{
+			if (!(trial.errorval < entry.errorval))
+			{
+				return nullptr;
+			}
+
+			replace_index = i;
+			break;
+		}
+	}
+
+	// When the winner changes, give existing alternates priority over a tied former winner
+	if ((replace_index == m_count) && (insert_index == 0) && (m_count > 1) &&
+	    (get_result(0).errorval == get_result(1).errorval))
+	{
+		unsigned int previous_winner_slot = m_rank[0];
+		float previous_winner_error = m_entries[previous_winner_slot].errorval;
+		unsigned int i = 0;
+		while ((i + 1 < m_count) && (get_result(i + 1).errorval == previous_winner_error))
+		{
+			m_rank[i] = m_rank[i + 1];
+			i++;
+		}
+
+		m_rank[i] = previous_winner_slot;
+	}
+
+	// New entries use free slots until the shortlist fills
+	unsigned int slot;
+	if ((replace_index == m_count) && (m_count < m_limit))
+	{
+		slot = m_count++;
+	}
+	else
+	{
+		replace_index = astc::min(replace_index, m_count - 1);
+		slot = m_rank[replace_index];
+	}
+
+	for (unsigned int i = replace_index; i > insert_index; i--)
+	{
+		m_rank[i] = m_rank[i - 1];
+	}
+
+	m_rank[insert_index] = slot;
+	m_entries[slot] = trial;
+	return &m_entries[slot];
+}
+
 /**
  * @brief Compress a block using a chosen partitioning and 1 plane of weights.
  *
- * @param      config                    The compressor configuration.
- * @param      bsd                       The block size information.
- * @param      blk                       The image block color data to compress.
- * @param      only_always               @c true if we only use "always" percentile block modes.
- * @param      tune_errorval_threshold   The error value threshold.
- * @param      partition_count           The partition count.
- * @param      partition_index           The partition index if @c partition_count is 2-4.
- * @param[out] scb                       The symbolic compressed block output.
- * @param[out] tmpbuf                    Preallocated scratch buffers for the compressor.
- * @param      quant_limit               The maximum allowed weight quantization method.
+ * @param         config                    The compressor configuration.
+ * @param         bsd                       The block size information.
+ * @param         blk                       The image block color data to compress.
+ * @param         only_always               @c true if we only use "always" percentile block modes.
+ * @param         tune_errorval_threshold   The error value threshold.
+ * @param         partition_count           The partition count.
+ * @param         partition_index           The partition index if @c partition_count is 2-4.
+ * @param[in,out] results                   The scored symbolic encodings.
+ * @param[out]    tmpbuf                    Preallocated scratch buffers for the compressor.
+ * @param         quant_limit               The maximum allowed weight quantization method.
  *
  * @return The lowest error found for the selected partitioning and weight plane count.
  */
@@ -553,7 +627,7 @@ static float compress_symbolic_block_for_partition_1plane(
 	float tune_errorval_threshold,
 	unsigned int partition_count,
 	unsigned int partition_index,
-	symbolic_compressed_block& scb,
+	symbolic_compressed_results& results,
 	compression_working_buffers& tmpbuf,
 	int quant_limit
 ) {
@@ -713,7 +787,6 @@ static float compress_symbolic_block_for_partition_1plane(
 
 	// Evaluate the shortlisted modes to find the lowest error
 	float best_errorval_in_mode = ERROR_CALC_DEFAULT;
-	float best_errorval_in_scb = scb.errorval;
 
 	for (unsigned int i = 0; i < candidate_count; i++)
 	{
@@ -820,6 +893,8 @@ static float compress_symbolic_block_for_partition_1plane(
 			workscb.block_mode = qw_bm.mode_index;
 			workscb.block_type = SYM_BTYPE_NONCONST;
 
+			symbolic_compressed_block* prerealign_result = nullptr;
+
 			// Pre-realign test
 			if (l == 0)
 			{
@@ -832,29 +907,25 @@ static float compress_symbolic_block_for_partition_1plane(
 
 				trace_add_data("error_prerealign", errorval);
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
+				float best_error = results.get_best_error();
+				workscb.errorval = errorval;
+				prerealign_result = results.insert_result(workscb);
 
 				// Allow extra headroom before the first weight refinement
 				unsigned int iters_remaining = config.tune_refinement_limit - l;
 				float entry_factor = 1.0f + config.tune_refinement_entry_margin;
 				float threshold = config.tune_refinement_iteration_margin *
 				                  static_cast<float>(iters_remaining) + entry_factor;
-				if (errorval > (threshold * best_errorval_in_scb))
+				if (errorval > (threshold * best_error))
 				{
 					break;
 				}
 
-				if (errorval < best_errorval_in_scb)
+				if (prerealign_result && (errorval < best_error) && (errorval < tune_errorval_threshold))
 				{
-					best_errorval_in_scb = errorval;
-					workscb.errorval = errorval;
-					scb = workscb;
-
-					if (errorval < tune_errorval_threshold)
-					{
-						// Skip remaining candidates - this is "good enough"
-						i = candidate_count;
-						break;
-					}
+					// Skip remaining candidates - this is "good enough"
+					i = candidate_count;
+					break;
 				}
 			}
 
@@ -894,28 +965,24 @@ static float compress_symbolic_block_for_partition_1plane(
 
 			trace_add_data("error_postrealign", errorval);
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
+			float best_error = results.get_best_error();
+			workscb.errorval = errorval;
+			auto* result = results.insert_result(workscb);
 
 			// Allow for improvement only in the iterations that remain after this pass
 			unsigned int iters_remaining = config.tune_refinement_limit - 1 - l;
 			float threshold = config.tune_refinement_iteration_margin *
 			                  static_cast<float>(iters_remaining) + 1.0f;
-			if (errorval > (threshold * best_errorval_in_scb))
+			if (errorval > (threshold * best_error))
 			{
 				break;
 			}
 
-			if (errorval < best_errorval_in_scb)
+			if (result && (errorval < best_error) && (errorval < tune_errorval_threshold))
 			{
-				best_errorval_in_scb = errorval;
-				workscb.errorval = errorval;
-				scb = workscb;
-
-				if (errorval < tune_errorval_threshold)
-				{
-					// Skip remaining candidates - this is "good enough"
-					i = candidate_count;
-					break;
-				}
+				// Skip remaining candidates - this is "good enough"
+				i = candidate_count;
+				break;
 			}
 
 			if (!is_adjusted)
@@ -931,14 +998,14 @@ static float compress_symbolic_block_for_partition_1plane(
 /**
  * @brief Compress a block using a chosen partitioning and 2 planes of weights.
  *
- * @param      config                    The compressor configuration.
- * @param      bsd                       The block size information.
- * @param      blk                       The image block color data to compress.
- * @param      tune_errorval_threshold   The error value threshold.
- * @param      plane2_component          The component index for the second plane of weights.
- * @param[out] scb                       The symbolic compressed block output.
- * @param[out] tmpbuf                    Preallocated scratch buffers for the compressor.
- * @param      quant_limit               The maximum allowed weight quantization method.
+ * @param         config                    The compressor configuration.
+ * @param         bsd                       The block size information.
+ * @param         blk                       The image block color data to compress.
+ * @param         tune_errorval_threshold   The error value threshold.
+ * @param         plane2_component          The component index for the second plane of weights.
+ * @param[in,out] results                   The scored symbolic encodings.
+ * @param[out]    tmpbuf                    Preallocated scratch buffers for the compressor.
+ * @param         quant_limit               The maximum allowed weight quantization method.
  *
  * @return The lowest error found for the selected partitioning and weight plane count.
  */
@@ -948,7 +1015,7 @@ static float compress_symbolic_block_for_partition_2planes(
 	const image_block& blk,
 	float tune_errorval_threshold,
 	unsigned int plane2_component,
-	symbolic_compressed_block& scb,
+	symbolic_compressed_results& results,
 	compression_working_buffers& tmpbuf,
 	int quant_limit
 ) {
@@ -1123,7 +1190,6 @@ static float compress_symbolic_block_for_partition_2planes(
 
 	// Evaluate the shortlisted modes to find the lowest error
 	float best_errorval_in_mode = ERROR_CALC_DEFAULT;
-	float best_errorval_in_scb = scb.errorval;
 
 	for (unsigned int i = 0; i < candidate_count; i++)
 	{
@@ -1201,6 +1267,8 @@ static float compress_symbolic_block_for_partition_2planes(
 			workscb.plane2_component = static_cast<int8_t>(plane2_component);
 			workscb.block_type = SYM_BTYPE_NONCONST;
 
+			symbolic_compressed_block* prerealign_result = nullptr;
+
 			// Pre-realign test
 			if (l == 0)
 			{
@@ -1213,29 +1281,25 @@ static float compress_symbolic_block_for_partition_2planes(
 
 				trace_add_data("error_prerealign", errorval);
 				best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
+				float best_error = results.get_best_error();
+				workscb.errorval = errorval;
+				prerealign_result = results.insert_result(workscb);
 
 				// Allow extra headroom before the first weight refinement
 				unsigned int iters_remaining = config.tune_refinement_limit - l;
 				float entry_factor = 1.0f + config.tune_refinement_entry_margin;
 				float threshold = config.tune_refinement_iteration_margin *
 				                  static_cast<float>(iters_remaining) + entry_factor;
-				if (errorval > (threshold * best_errorval_in_scb))
+				if (errorval > (threshold * best_error))
 				{
 					break;
 				}
 
-				if (errorval < best_errorval_in_scb)
+				if (prerealign_result && (errorval < best_error) && (errorval < tune_errorval_threshold))
 				{
-					best_errorval_in_scb = errorval;
-					workscb.errorval = errorval;
-					scb = workscb;
-
-					if (errorval < tune_errorval_threshold)
-					{
-						// Skip remaining candidates - this is "good enough"
-						i = candidate_count;
-						break;
-					}
+					// Skip remaining candidates - this is "good enough"
+					i = candidate_count;
+					break;
 				}
 			}
 
@@ -1268,28 +1332,24 @@ static float compress_symbolic_block_for_partition_2planes(
 
 			trace_add_data("error_postrealign", errorval);
 			best_errorval_in_mode = astc::min(errorval, best_errorval_in_mode);
+			float best_error = results.get_best_error();
+			workscb.errorval = errorval;
+			auto* result = results.insert_result(workscb);
 
 			// Allow for improvement only in the iterations that remain after this pass
 			unsigned int iters_remaining = config.tune_refinement_limit - 1 - l;
 			float threshold = config.tune_refinement_iteration_margin *
 			                  static_cast<float>(iters_remaining) + 1.0f;
-			if (errorval > (threshold * best_errorval_in_scb))
+			if (errorval > (threshold * best_error))
 			{
 				break;
 			}
 
-			if (errorval < best_errorval_in_scb)
+			if (result && (errorval < best_error) && (errorval < tune_errorval_threshold))
 			{
-				best_errorval_in_scb = errorval;
-				workscb.errorval = errorval;
-				scb = workscb;
-
-				if (errorval < tune_errorval_threshold)
-				{
-					// Skip remaining candidates - this is "good enough"
-					i = candidate_count;
-					break;
-				}
+				// Skip remaining candidates - this is "good enough"
+				i = candidate_count;
+				break;
 			}
 
 			if (!is_adjusted)
@@ -1702,7 +1762,6 @@ void compress_block(
 	compression_working_buffers& tmpbuf)
 {
 	astcenc_profile decode_mode = ctx.config.profile;
-	symbolic_compressed_block scb;
 	const block_size_descriptor& bsd = *ctx.bsd;
 	float lowest_correl = 0.0f;
 	unsigned int plane_components[BLOCK_MAX_COMPONENTS] { 3, 2, 1, 0 };
@@ -1758,6 +1817,7 @@ void compress_block(
 		trace_add_data("partition_count", 0);
 		trace_add_data("plane_count", 1);
 
+		symbolic_compressed_block scb;
 		scb.partition_count = 0;
 
 		// Encode as FP16 if using HDR
@@ -1795,9 +1855,7 @@ void compress_block(
 	                      * block_is_la_scale;
 #endif
 
-	// Set SCB and mode errors to a very high error value
-	scb.errorval = ERROR_CALC_DEFAULT;
-	scb.block_type = SYM_BTYPE_ERROR;
+	symbolic_compressed_results results(1);
 
 	float best_errorvals_for_pcount[BLOCK_MAX_PARTITIONS] {
 		ERROR_CALC_DEFAULT, ERROR_CALC_DEFAULT, ERROR_CALC_DEFAULT, ERROR_CALC_DEFAULT
@@ -1833,14 +1891,24 @@ void compress_block(
 	// used at, one extra trial here isn't a major expense, and it keeps concerns separated.
 	if (restricted_pcb)
 	{
-		symbolic_compressed_block workscb = scb;
+		symbolic_compressed_results restricted_results(1);
 
 		// Can't enable "only_always" for 3D blocks since no "always" block modes are available
 		(void)compress_symbolic_block_for_partition_1plane(
 		    ctx.config, bsd, blk, bsd.is_2d(),
 		    error_threshold * errorval_mult[1] * errorval_overshoot,
-		    1, 0,  workscb, tmpbuf, QUANT_32);
-		symbolic_to_physical(bsd, workscb, restricted_pcb);
+		    1, 0, restricted_results, tmpbuf, QUANT_32);
+
+		if (restricted_results.get_count() != 0)
+		{
+			symbolic_to_physical(bsd, restricted_results.get_result(0), restricted_pcb);
+		}
+		else
+		{
+			symbolic_compressed_block scb;
+			scb.block_type = SYM_BTYPE_ERROR;
+			symbolic_to_physical(bsd, scb, restricted_pcb);
+		}
 	}
 
 	// For luminance first try an exact fit fast path - only triggers for high bitrate blocks
@@ -1872,12 +1940,12 @@ void compress_block(
 		float errorval = compress_symbolic_block_for_partition_1plane(
 		    ctx.config, bsd, blk, i == 0,
 		    error_threshold * errorval_mult[i] * errorval_overshoot,
-		    1, 0,  scb, tmpbuf, QUANT_32);
+		    1, 0, results, tmpbuf, QUANT_32);
 
 		// Record the quantization level to filter later searches
-		if (scb.block_type != SYM_BTYPE_ERROR)
+		if (results.get_count() != 0)
 		{
-			const auto& bm = bsd.get_block_mode(scb.block_mode);
+			const auto& bm = bsd.get_block_mode(results.get_result(0).block_mode);
 			quant_limit = bm.get_weight_quant_mode();
 		}
 
@@ -1941,7 +2009,7 @@ void compress_block(
 
 		float errorval = compress_symbolic_block_for_partition_2planes(
 		    ctx.config, bsd, blk, error_threshold * errorval_overshoot,
-		    i, scb, tmpbuf, quant_limit);
+		    i, results, tmpbuf, quant_limit);
 
 		// If attempting two planes is much worse than the best one plane result then further two
 		// plane searches are unlikely to help, so move on
@@ -1978,7 +2046,7 @@ void compress_block(
 			bool is_blk_supported =  (blk.is_unit_weight() || blk.is_la_block() || is_perc_rgb)
 			                      && !blk.is_grayscale_with_const_alpha();
 
-			bool is_triggered =  (scb.errorval > perp_split_search_error)
+			bool is_triggered =  (results.get_best_error() > perp_split_search_error)
 			                  && (lowest_correl < perp_split_search_correl);
 
 			use_perp_split_search = is_blk_supported && is_triggered;
@@ -1989,7 +2057,7 @@ void compress_block(
 		constexpr unsigned int simple_block_texel_threshold = 36;
 		float simple_block_error_threshold = error_threshold * 40.0f;
 
-		bool is_simple_block =  scb.errorval <= simple_block_error_threshold
+		bool is_simple_block =  results.get_best_error() <= simple_block_error_threshold
 		                     && blk.texel_count <= simple_block_texel_threshold;
 		if (is_simple_block)
 		{
@@ -2018,7 +2086,7 @@ void compress_block(
 			    ctx.config, bsd, blk, false,
 			    error_threshold * errorval_overshoot,
 			    partition_count, partition_indices[i],
-			    scb, tmpbuf, quant_limit);
+			    results, tmpbuf, quant_limit);
 
 			best_errorvals_for_pcount[partition_count - 1] = astc::min(best_errorvals_for_pcount[partition_count - 1], errorval);
 
@@ -2057,7 +2125,7 @@ void compress_block(
 
 END_OF_TESTS:
 	// Replace any remaining error block with the mean color in the compression color space
-	if (scb.block_type == SYM_BTYPE_ERROR)
+	if (results.get_count() == 0)
 	{
 #if defined(ASTCENC_DIAGNOSTICS)
 		static bool printed_once = false;
@@ -2069,6 +2137,7 @@ END_OF_TESTS:
 		}
 #endif
 
+		symbolic_compressed_block scb;
 		vfloat4 color = clamp(0.0f, 65535.0f, blk.data_mean);
 		if (ctx.config.is_hdr())
 		{
@@ -2089,10 +2158,12 @@ END_OF_TESTS:
 			vint4 color_u16 = float_to_int_rtn(color);
 			store(color_u16, scb.constant_color);
 		}
+
+		symbolic_to_physical(bsd, scb, pcb);
+		return;
 	}
 
-	// Compress to a physical block
-	symbolic_to_physical(bsd, scb, pcb);
+	symbolic_to_physical(bsd, results.get_result(0), pcb);
 }
 
 #endif
