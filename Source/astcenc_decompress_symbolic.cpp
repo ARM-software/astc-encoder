@@ -410,7 +410,7 @@ static float compute_endpoint_trial_error(
 }
 
 /* See header for documentation. */
-bool final_refine_endpoints(
+bool realign_final_endpoints(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
 	const partition_info& pi,
@@ -549,7 +549,7 @@ bool final_refine_endpoints(
 }
 
 /* See header for documentation. */
-bool final_refine_weights_unorm8(
+bool realign_final_weights_unorm8(
 	astcenc_profile decode_mode,
 	const block_mode& bm,
 	const partition_info& pi,
