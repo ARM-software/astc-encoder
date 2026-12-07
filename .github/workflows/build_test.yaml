@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -63,7 +63,7 @@ jobs:
         working-directory: Utils/Example
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-linux-arm64
           path: |
@@ -71,7 +71,7 @@ jobs:
             build_rel/*.zip.sha256
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -107,7 +107,7 @@ jobs:
       CXX: g++-14
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -151,7 +151,7 @@ jobs:
         working-directory: Utils/Example
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -179,7 +179,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -225,7 +225,7 @@ jobs:
         working-directory: Utils/Example
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-linux-x64
           path: |
@@ -233,7 +233,7 @@ jobs:
             build_rel/*.zip.sha256
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -285,7 +285,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -331,7 +331,7 @@ jobs:
         working-directory: Utils/Example
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -428,7 +428,7 @@ jobs:
       CXX: ${{ matrix.cxx }}
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -452,7 +452,7 @@ jobs:
           cmake --build build_rel --target ${{ matrix.build_targets }} -j4
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -508,7 +508,7 @@ jobs:
       TSAN_OPTIONS: halt_on_error=1
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -537,7 +537,7 @@ jobs:
     runs-on: macos-26
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -576,7 +576,7 @@ jobs:
     runs-on: macos-26
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -603,7 +603,7 @@ jobs:
           make -j4
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-macos-universal
           path: |
@@ -627,13 +627,13 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
 
       - name: Setup Visual Studio x86_64
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@v1.13.0
 
       - name: Build release
         run: |
@@ -672,13 +672,13 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
 
       - name: Setup Visual Studio x86_64
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@v1.13.0
 
       - name: Build release
         run: |
@@ -706,7 +706,7 @@ jobs:
         shell: cmd
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-windows-x64
           path: |
@@ -749,13 +749,13 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
 
       - name: Setup Visual Studio arm64
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@v1.13.0
         with:
           arch: x86_arm64
 
@@ -785,7 +785,7 @@ jobs:
         shell: cmd
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-windows-arm64
           path: |

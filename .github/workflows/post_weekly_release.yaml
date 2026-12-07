@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -41,7 +41,7 @@ jobs:
           make install package -j4
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-linux-arm64
           path: |
@@ -49,7 +49,7 @@ jobs:
             build_rel/*.zip.sha256
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -75,7 +75,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -95,7 +95,7 @@ jobs:
           make install package -j4
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-linux-x86_64
           path: |
@@ -103,7 +103,7 @@ jobs:
             build_rel/*.zip.sha256
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -155,7 +155,7 @@ jobs:
       CXX: clang++
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
         run: sudo apt-get install imagemagick
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
@@ -220,7 +220,7 @@ jobs:
     runs-on: macos-26
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
@@ -233,7 +233,7 @@ jobs:
           make install package -j4
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-macos-universal
           path: |
@@ -253,13 +253,13 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           submodules: 'true'
           persist-credentials: false
 
       - name: Setup Visual Studio x86_64
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@v1.13.0
 
       - name: Build release x64
         run: |
@@ -272,7 +272,7 @@ jobs:
         shell: cmd
 
       - name: Setup Visual Studio arm64
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@v1.13.0
         with:
           arch: x86_arm64
 
@@ -287,7 +287,7 @@ jobs:
         shell: cmd
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: astcenc-windows-multi-cl
           path: |
@@ -337,13 +337,13 @@ jobs:
           pip install -i https://${ARTIFACTORY_USER}:${ARTIFACTORY_APIKEY}@${ARTIFACTORY_FQDN}/artifactory/api/pypi/dsgcore.pypi/simple code-signer-client
 
       - name: Download macOS binaries
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: astcenc-macos-universal
           path: mac
 
       - name: Download Windows binaries
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: astcenc-windows-multi-cl
           path: windows
@@ -366,7 +366,7 @@ jobs:
           for ZIPFILE in *.zip; do python3 ../signing/windows-client-wrapper.py -b ${GITHUB_RUN_NUMBER} -t ${ARTIFACTORY_APIKEY} ${ZIPFILE}; done
 
       - name: Upload signed binaries
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: signed-binaries
           path: |
@@ -374,7 +374,7 @@ jobs:
             mac/*
 
       - name: Tidy intermediate artifacts
-        uses: geekyeggo/delete-artifact@v6
+        uses: geekyeggo/delete-artifact@v6.0.0
         with:
           name: |
             astcenc-windows-multi-cl
@@ -389,24 +389,24 @@ jobs:
       contents: write  # creates the draft release and attaches the binaries
     steps:
       - name: Git checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
 
       - name: Download signed binaries
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: signed-binaries
           path: prepare-release
 
       - name: Download Linux x86_64 binaries
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: astcenc-linux-x86_64
           path: prepare-release
 
       - name: Download Linux arm64 binaries
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: astcenc-linux-arm64
           path: prepare-release
@@ -433,7 +433,7 @@ jobs:
 
       - name: Create release
         id: create_release
-        uses: comnoco/create-release-action@v2
+        uses: comnoco/create-release-action@v2.0.5
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
