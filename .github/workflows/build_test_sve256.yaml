@@ -20,6 +20,9 @@ on:
       - 'Source/UnitTest/test_simd.cpp'
       - '.github/workflows/build_test_sve256.yaml'
 
+permissions:
+  contents: read
+
 jobs:
   build-ubuntu-sve256-clang:
     name: Ubuntu SVE 256-bit Clang
@@ -33,6 +36,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -109,6 +113,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
