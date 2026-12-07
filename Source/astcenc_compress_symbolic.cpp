@@ -1764,7 +1764,7 @@ static bool try_encode_exact_luminance(
  *
  * @return The squared error, or ERROR_CALC_DEFAULT for an invalid block.
  */
-static float compute_symbolic_block_difference_final(
+static float compute_final_symbolic_block_difference(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
 	const image_block& blk,
@@ -1817,7 +1817,7 @@ static float compute_symbolic_block_difference_final(
  * @param[in,out] scb             The best symbolic block.
  * @param         is_unweighted   Whether all channel weights are one.
  */
-static void realign_weights_final(
+static void realign_final_weights(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
 	const image_block& blk,
@@ -1845,7 +1845,7 @@ static void realign_weights_final(
 
 	if (is_adjusted)
 	{
-		float error = compute_symbolic_block_difference_final(config, bsd, blk, bm, di, pi,
+		float error = compute_final_symbolic_block_difference(config, bsd, blk, bm, di, pi,
 		                                                      trial, is_unweighted);
 		if (error < scb.errorval)
 		{
@@ -1863,7 +1863,7 @@ static void realign_weights_final(
  * @param         blk      The source image block.
  * @param[in,out] scb      The symbolic block to refine.
  */
-static ASTCENC_NO_INLINE void final_refine_block(
+static ASTCENC_NO_INLINE void realign_final_block(
 	const astcenc_config& config,
 	const block_size_descriptor& bsd,
 	const image_block& blk,
@@ -1881,10 +1881,10 @@ static ASTCENC_NO_INLINE void final_refine_block(
 		symbolic_compressed_block trial = scb;
 		bool is_paired = pass == 1;
 		bool is_endpoint_improved = false;
-		if (final_refine_endpoints(config, bsd, pi, di, blk, trial, is_paired))
+		if (realign_final_endpoints(config, bsd, pi, di, blk, trial, is_paired))
 		{
-			float error = compute_symbolic_block_difference_final(config, bsd, blk, bm, di, pi,
-			                                                      trial, is_unweighted);
+			float error = compute_final_symbolic_block_difference(
+			    config, bsd, blk, bm, di, pi, trial, is_unweighted);
 			if (error < scb.errorval)
 			{
 				trial.errorval = error;
@@ -1896,17 +1896,17 @@ static ASTCENC_NO_INLINE void final_refine_block(
 		bool is_weight_pass_needed = is_endpoint_improved || ((pass == 0) && !is_converged);
 		if (is_weight_pass_needed && (scb.errorval > 0.0f))
 		{
-			realign_weights_final(config, bsd, blk, bm, di, pi, scb, is_unweighted);
+			realign_final_weights(config, bsd, blk, bm, di, pi, scb, is_unweighted);
 		}
 	}
 
 	if (is_unorm8 && (scb.errorval > 0.0f))
 	{
 		symbolic_compressed_block trial = scb;
-		if (final_refine_weights_unorm8(config.profile, bm, pi, di, blk, trial))
+		if (realign_final_weights_unorm8(config.profile, bm, pi, di, blk, trial))
 		{
-			float error = compute_symbolic_block_difference_final(config, bsd, blk, bm, di, pi,
-			                                                      trial, is_unweighted);
+			float error = compute_final_symbolic_block_difference(
+			    config, bsd, blk, bm, di, pi, trial, is_unweighted);
 			if (error < scb.errorval)
 			{
 				trial.errorval = error;
@@ -2274,7 +2274,7 @@ END_OF_TESTS:
 	{
 		for (unsigned int i = 0; i < results.get_count(); i++)
 		{
-			final_refine_block(ctx.config, bsd, blk, results.get_result(i));
+			realign_final_block(ctx.config, bsd, blk, results.get_result(i));
 		}
 
 		results.rerank();
