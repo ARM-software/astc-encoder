@@ -9,6 +9,9 @@ on:
     paths-ignore:
       - '**/*.md'
 
+permissions:
+  contents: read
+
 jobs:
   build-ubuntu-arm64-clang:
     name: Ubuntu arm64 Clang
@@ -18,6 +21,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -106,6 +110,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -177,6 +182,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -282,6 +288,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -424,6 +431,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -503,6 +511,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Update apt packages
         run: sudo apt-get update
@@ -531,6 +540,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Build release
         run: |
@@ -569,6 +579,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Build release
         run: |
@@ -619,6 +630,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Setup Visual Studio x86_64
         uses: ilammy/msvc-dev-cmd@v1
@@ -663,6 +675,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Setup Visual Studio x86_64
         uses: ilammy/msvc-dev-cmd@v1
@@ -739,6 +752,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: 'true'
+          persist-credentials: false
 
       - name: Setup Visual Studio arm64
         uses: ilammy/msvc-dev-cmd@v1
