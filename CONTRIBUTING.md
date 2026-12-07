@@ -34,6 +34,15 @@ Include enough details so that reviewers can reproduce your results.
 Pull requests must follow the style of the surrounding code, and ensure that
 builds remain free of compiler warnings.
 
+## Updating the GitHub Actions workflows
+
+`.github/workflows/actions.lock` records the commit of every action that the
+workflows use. After changing a `uses:` line, regenerate it with the GitHub CLI
+extension `gh actions-lock` (install it once with
+`gh extension install github/gh-actions-lock`, then run `gh actions-lock` at
+the repository root) and commit the lockfile with the workflow change. A job
+whose action is missing from the lockfile fails at setup.
+
 ## Raising bug reports
 
 When reporting a bug, please include:
