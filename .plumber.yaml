@@ -1,0 +1,22 @@
+# Plumber overlay: inherits every control from the CLI's built-in baseline,
+# only the differences for this repository are written here.
+# Run 'plumber config resolve' to see the full effective config.
+extends: plumber:default
+version: '2.0'
+
+github:
+  controls:
+    githubActionMustComeFromAuthorizedSources:
+      # Keep the curated default list and trust the four actions the
+      # build and release workflows already use on top of it.
+      includePlumberDefaults: true
+      trustedGithubActions:
+        - ilammy/msvc-dev-cmd
+        - geekyeggo/delete-artifact
+        - comnoco/create-release-action
+        - abutler/upload-release-assets
+    # Release tags must be protected by a ruleset. No tag ruleset exists
+    # yet, so the check is off here. Delete these lines once one does.
+    # https://getplumber.io/docs/cli/issues/ISSUE-510
+    tagMustBeProtected:
+      enabled: false
