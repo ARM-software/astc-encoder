@@ -49,6 +49,7 @@
 #include <bit>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include "astcenc_internal.h"
 
 /**
@@ -429,10 +430,8 @@ static void count_partition_mismatch_bits(
  * @param      mismatch_count       Partitioning mismatch counts, in index order.
  * @param      partition_indices    Packed partition indices, in seed order.
  * @param[out] partition_ordering   Packed partition index values, in mismatch order.
- *
- * @return The number of active partitionings in this selection.
  */
-static unsigned int get_partition_ordering_by_mismatch_bits(
+static void get_partition_ordering_by_mismatch_bits(
 	unsigned int texel_count,
 	unsigned int partitioning_count,
 	const uint8_t mismatch_count[BLOCK_MAX_PARTITIONINGS],
@@ -465,8 +464,6 @@ static unsigned int get_partition_ordering_by_mismatch_bits(
 		unsigned int idx = mscount[mismatch_count[partition]]++;
 		partition_ordering[idx] = static_cast<uint16_t>(partition);
 	}
-
-	return partitioning_count;
 }
 
 /**
@@ -476,10 +473,8 @@ static unsigned int get_partition_ordering_by_mismatch_bits(
  * @param      blk                  The image block color data to compress.
  * @param      partition_count      The desired number of partitions in the block.
  * @param[out] partition_ordering   Packed partition indices, in priority order.
- *
- * @return The number of active partitionings in this selection.
  */
-static unsigned int compute_kmeans_partition_ordering(
+static void compute_kmeans_partition_ordering(
 	const block_size_descriptor& bsd,
 	const image_block& blk,
 	unsigned int partition_count,
@@ -518,7 +513,7 @@ static unsigned int compute_kmeans_partition_ordering(
 	count_partition_mismatch_bits(bsd, partition_count, bitmaps, mismatch_counts);
 
 	// Sort the partitions based on the number of mismatched bits
-	return get_partition_ordering_by_mismatch_bits(
+	get_partition_ordering_by_mismatch_bits(
 	    texels_to_process,
 	    bsd.partitioning_count_selected[partition_count - 1],
 	    mismatch_counts,
@@ -996,38 +991,48 @@ unsigned int find_best_partition_candidates(
 
 	weight_imprecision_estim = weight_imprecision_estim * weight_imprecision_estim;
 
-	uint16_t partition_ordering[BLOCK_MAX_PARTITIONINGS];
-	unsigned int sequence_len = compute_kmeans_partition_ordering(bsd, blk, partition_count, partition_ordering);
+	unsigned int sequence_len = bsd.partitioning_count_selected[partition_count - 1];
 	partition_search_limit = astc::min(partition_search_limit, sequence_len);
 	requested_candidates = astc::min(partition_search_limit, requested_candidates);
 
-	if (perp_split_search && (partition_search_limit >= 2) && (partition_search_limit < sequence_len))
-	{
-		uint64_t bitmap;
-		bool is_bitmap_valid;
-		// The eligibility check excludes grayscale blocks with constant alpha
-		if (blk.is_grayscale())
-		{
-			is_bitmap_valid = compute_perp_split_bitmap_2_comp(blk, bitmap);
-		}
-		else if (blk.is_constant_channel(3))
-		{
-			is_bitmap_valid = compute_perp_split_bitmap_3_comp(blk, bitmap);
-		}
-		else
-		{
-			is_bitmap_valid = compute_perp_split_bitmap_4_comp(blk, bitmap);
-		}
-
-		if (is_bitmap_valid)
-		{
-			swap_in_perp_split_candidates(bsd, bitmap, sequence_len,
-			                              partition_search_limit, partition_ordering);
-		}
-	}
-
 	uint16_t partition_sequence[BLOCK_MAX_PARTITIONINGS];
-	group_partition_candidates(partition_search_limit, partition_ordering, partition_sequence);
+	if (partition_search_limit == sequence_len)
+	{
+		// All selected patterns fit, so emit their packed indices directly in table order
+		std::iota(partition_sequence, partition_sequence + sequence_len, uint16_t { 0 });
+	}
+	else
+	{
+		uint16_t partition_ordering[BLOCK_MAX_PARTITIONINGS];
+		compute_kmeans_partition_ordering(bsd, blk, partition_count, partition_ordering);
+
+		if (perp_split_search && (partition_search_limit >= 2))
+		{
+			uint64_t bitmap;
+			bool is_bitmap_valid;
+			// The eligibility check excludes grayscale blocks with constant alpha
+			if (blk.is_grayscale())
+			{
+				is_bitmap_valid = compute_perp_split_bitmap_2_comp(blk, bitmap);
+			}
+			else if (blk.is_constant_channel(3))
+			{
+				is_bitmap_valid = compute_perp_split_bitmap_3_comp(blk, bitmap);
+			}
+			else
+			{
+				is_bitmap_valid = compute_perp_split_bitmap_4_comp(blk, bitmap);
+			}
+
+			if (is_bitmap_valid)
+			{
+				swap_in_perp_split_candidates(bsd, bitmap, sequence_len,
+				                              partition_search_limit, partition_ordering);
+			}
+		}
+
+		group_partition_candidates(partition_search_limit, partition_ordering, partition_sequence);
+	}
 
 	const partition_info* partition_table = bsd.get_partition_table(partition_count);
 	bool uses_alpha = !blk.is_constant_channel(3);
