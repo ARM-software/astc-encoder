@@ -1387,22 +1387,17 @@ ASTCENC_SIMD_INLINE vgatherf_table vgatherf_load(const float* base, unsigned int
  */
 ASTCENC_SIMD_INLINE vfloat16 gatherf(const vgatherf_table& t, vint16 indices)
 {
-	if (t.count == 0 || t.count > 64)
+	if (t.count > 64)
 	{
 		return gatherf_scalar(t.base, indices);
 	}
 
-	if (t.count <= 16)
-	{
-		return vfloat16(_mm512_permutexvar_ps(indices.m, t.t0));
-	}
-
+	__m512 lo = _mm512_permutex2var_ps(t.t0, indices.m, t.t1);
 	if (t.count <= 32)
 	{
-		return vfloat16(_mm512_permutex2var_ps(t.t0, indices.m, t.t1));
+		return vfloat16(lo);
 	}
 
-	__m512 lo = _mm512_permutex2var_ps(t.t0, indices.m, t.t1);
 	__m512 hi = _mm512_permutex2var_ps(t.t2, indices.m, t.t3);
 	__mmask16 ge32 = _mm512_cmpge_epi32_mask(indices.m, _mm512_set1_epi32(32));
 	return vfloat16(_mm512_mask_blend_ps(ge32, lo, hi));
