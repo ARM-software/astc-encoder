@@ -1281,30 +1281,6 @@ ASTCENC_SIMD_INLINE void haccumulate(vfloat16& accum, vfloat16 a, vmask16 m)
 }
 
 /**
- * @brief Return a mask for the live lanes of a 16-entry float table load.
- *
- * @param count    The number of entries in the table.
- * @param offset   The first table entry covered by the load.
- *
- * @return The lane mask, with no lanes enabled if offset is past the table.
- */
-ASTCENC_SIMD_INLINE __mmask16 vbmi_load_mask(unsigned int count, unsigned int offset)
-{
-	if (count <= offset)
-	{
-		return 0;
-	}
-
-	unsigned int n = count - offset;
-	if (n >= 16)
-	{
-		return static_cast<__mmask16>(0xFFFF);
-	}
-
-	return static_cast<__mmask16>((1u << n) - 1u);
-}
-
-/**
  * @brief Gather integers from a table using vector indices.
  *
  * @param base      The source integer table.
@@ -1394,22 +1370,12 @@ ASTCENC_SIMD_INLINE vgatherf_table vgatherf_load(const float* base, unsigned int
 
 	if (count > 0 && count <= 64)
 	{
-		t.t0 = _mm512_maskz_loadu_ps(vbmi_load_mask(count, 0), base);
-
-		if (count > 16)
-		{
-			t.t1 = _mm512_maskz_loadu_ps(vbmi_load_mask(count, 16), base + 16);
-		}
-
-		if (count > 32)
-		{
-			t.t2 = _mm512_maskz_loadu_ps(vbmi_load_mask(count, 32), base + 32);
-		}
-
-		if (count > 48)
-		{
-			t.t3 = _mm512_maskz_loadu_ps(vbmi_load_mask(count, 48), base + 48);
-		}
+		uint64_t mask = _bzhi_u64(~0ull, count);
+		
+		t.t0 = _mm512_maskz_loadu_ps(static_cast<__mmask16>(mask), base);
+		t.t1 = _mm512_maskz_loadu_ps(static_cast<__mmask16>(mask >> 16), base + 16);
+		t.t2 = _mm512_maskz_loadu_ps(static_cast<__mmask16>(mask >> 32), base + 32);
+		t.t3 = _mm512_maskz_loadu_ps(static_cast<__mmask16>(mask >> 48), base + 48);
 	}
 
 	return t;
