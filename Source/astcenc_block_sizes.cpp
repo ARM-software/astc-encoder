@@ -280,6 +280,8 @@ static void init_decimation_info_2d(
 	promise(texels_y > 0);
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+	ASTCENC_ALIGNAS uint8_t weight_texel_count[BLOCK_MAX_WEIGHTS];
+
 	// Zero all lanes, including padding used by SIMD loads
 	for (unsigned int i = 0; i < BLOCK_MAX_WEIGHTS; i++)
 	{
@@ -289,7 +291,7 @@ static void init_decimation_info_2d(
 
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		di.weight_texel_count[i] = 0;
+		weight_texel_count[i] = 0;
 	}
 #endif
 
@@ -335,12 +337,12 @@ static void init_decimation_info_2d(
 					di.texel_weights[texel * 4 + tap_index] = weight_index;
 					di.texel_weight_contribs_int[texel * 4 + tap_index] = contribution;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-					unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
+					unsigned int weight_texel_index = weight_texel_count[weight_index]++;
 					di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
 					di.weights_texel_contribs_tr[weight_texel_index][weight_index] = contribution;
 					di.weight_contrib_sums[weight_index] += static_cast<float>(contribution);
 					di.weight_contrib_squared_sums[weight_index] += static_cast<float>(contribution * contribution);
-					max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
+					max_texel_count_of_weight = astc::max(max_texel_count_of_weight, weight_texel_count[weight_index]);
 #endif
 				}
 			}
@@ -360,7 +362,7 @@ static void init_decimation_info_2d(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		unsigned int texel_count_wt = di.weight_texel_count[i];
+		unsigned int texel_count_wt = weight_texel_count[i];
 
 		// Pad for full SIMD loads, repeating the last active texel for coherent gathers
 		uint8_t last_texel = di.weight_texels_tr[texel_count_wt - 1][i];
@@ -387,13 +389,13 @@ static void init_decimation_info_2d(
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Pad for full SIMD loads, repeating the last active texel for coherent gathers
-	unsigned int last_texel_count_wt = di.weight_texel_count[weights_per_block - 1];
+	unsigned int last_texel_count_wt = weight_texel_count[weights_per_block - 1];
 	uint8_t last_texel = di.weight_texels_tr[last_texel_count_wt - 1][weights_per_block - 1];
 
 	size_t weights_per_block_simd = round_up_to_simd_multiple_vla(weights_per_block);
 	for (size_t i = weights_per_block; i < weights_per_block_simd; i++)
 	{
-		di.weight_texel_count[i] = 0;
+		weight_texel_count[i] = 0;
 
 		for (size_t j = 0; j < max_texel_count_of_weight; j++)
 		{
@@ -404,8 +406,8 @@ static void init_decimation_info_2d(
 
 	for (unsigned int i = 0; i < weights_per_block; i += ASTCENC_SIMD_WIDTH)
 	{
-		vint weight_texel_count(di.weight_texel_count + i);
-		unsigned int max_texel_count = hmax_s(weight_texel_count);
+		vint vweight_texel_count(weight_texel_count + i);
+		unsigned int max_texel_count = hmax_s(vweight_texel_count);
 		di.max_weight_texel_count_simd[i / ASTCENC_SIMD_WIDTH] = static_cast<uint8_t>(max_texel_count);
 	}
 #endif
@@ -448,6 +450,8 @@ static void init_decimation_info_3d(
 	promise(texels_per_block > 0);
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+	ASTCENC_ALIGNAS uint8_t weight_texel_count[BLOCK_MAX_WEIGHTS];
+
 	// Zero all lanes, including padding used by SIMD loads
 	for (unsigned int i = 0; i < BLOCK_MAX_WEIGHTS; i++)
 	{
@@ -457,7 +461,7 @@ static void init_decimation_info_3d(
 
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		di.weight_texel_count[i] = 0;
+		weight_texel_count[i] = 0;
 	}
 #endif
 
@@ -574,12 +578,12 @@ static void init_decimation_info_3d(
 						di.texel_weights[texel * 4 + tap_index] = weight_index;
 						di.texel_weight_contribs_int[texel * 4 + tap_index] = contribution;
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
-						unsigned int weight_texel_index = di.weight_texel_count[weight_index]++;
+						unsigned int weight_texel_index = weight_texel_count[weight_index]++;
 						di.weight_texels_tr[weight_texel_index][weight_index] = static_cast<uint8_t>(texel);
 						di.weights_texel_contribs_tr[weight_texel_index][weight_index] = contribution;
 						di.weight_contrib_sums[weight_index] += static_cast<float>(contribution);
 						di.weight_contrib_squared_sums[weight_index] += static_cast<float>(contribution * contribution);
-						max_texel_count_of_weight = astc::max(max_texel_count_of_weight, di.weight_texel_count[weight_index]);
+						max_texel_count_of_weight = astc::max(max_texel_count_of_weight, weight_texel_count[weight_index]);
 #endif
 					}
 				}
@@ -600,7 +604,7 @@ static void init_decimation_info_3d(
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	for (unsigned int i = 0; i < weights_per_block; i++)
 	{
-		unsigned int texel_count_wt = di.weight_texel_count[i];
+		unsigned int texel_count_wt = weight_texel_count[i];
 
 		// Pad for full SIMD loads, repeating the last active texel for coherent gathers
 		uint8_t last_texel = di.weight_texels_tr[texel_count_wt - 1][i];
@@ -627,13 +631,13 @@ static void init_decimation_info_3d(
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Pad for full SIMD loads, repeating the last active texel for coherent gathers
-	int last_texel_count_wt = di.weight_texel_count[weights_per_block - 1];
+	int last_texel_count_wt = weight_texel_count[weights_per_block - 1];
 	uint8_t last_texel = di.weight_texels_tr[last_texel_count_wt - 1][weights_per_block - 1];
 
 	size_t weights_per_block_simd = round_up_to_simd_multiple_vla(weights_per_block);
 	for (size_t i = weights_per_block; i < weights_per_block_simd; i++)
 	{
-		di.weight_texel_count[i] = 0;
+		weight_texel_count[i] = 0;
 
 		for (size_t j = 0; j < max_texel_count_of_weight; j++)
 		{
@@ -644,8 +648,8 @@ static void init_decimation_info_3d(
 
 	for (unsigned int i = 0; i < weights_per_block; i += ASTCENC_SIMD_WIDTH)
 	{
-		vint weight_texel_count(di.weight_texel_count + i);
-		unsigned int max_texel_count = hmax_s(weight_texel_count);
+		vint vweight_texel_count(weight_texel_count + i);
+		unsigned int max_texel_count = hmax_s(vweight_texel_count);
 		di.max_weight_texel_count_simd[i / ASTCENC_SIMD_WIDTH] = static_cast<uint8_t>(max_texel_count);
 	}
 #endif
