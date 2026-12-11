@@ -27,7 +27,7 @@
  * code.
  *
  * gatherf uses native 32-bit permutes for tables that fit in 1-4 ZMM registers,
- * and scalar loads for larger index ranges. It does not use vgatherdps.
+ * and actual gathers only for larger index ranges.
  * vgatherf_load hoists those masked ZMM loads so callers can permute many
  * times from one table. vtable_lookup_32bit uses VBMI vpermb over packed byte
  * tables instead of AVX2-style lane-local pshufb.
@@ -1294,22 +1294,16 @@ ASTCENC_SIMD_INLINE vint16 gatheri(const int32_t* base, vint16 indices)
 }
 
 /**
- * @brief Load a vector of gathered results from an array using scalar loads.
+ * @brief Gather floats from a table using vector indices.
  *
  * @param base      The source float table.
  * @param indices   The table index for each lane.
  *
  * @return The selected table entries.
  */
-ASTCENC_SIMD_INLINE vfloat16 gatherf_scalar(const float* base, vint16 indices)
+ASTCENC_SIMD_INLINE vfloat16 gatherf_generic(const float* base, vint16 indices)
 {
-	ASTCENC_ALIGNAS int idx[16];
-	_mm512_store_si512(idx, indices.m);
-	return vfloat16(_mm512_setr_ps(
-	    base[idx[0]],  base[idx[1]],  base[idx[2]],  base[idx[3]],
-	    base[idx[4]],  base[idx[5]],  base[idx[6]],  base[idx[7]],
-	    base[idx[8]],  base[idx[9]],  base[idx[10]], base[idx[11]],
-	    base[idx[12]], base[idx[13]], base[idx[14]], base[idx[15]]));
+   return vfloat16(_mm512_i32gather_ps(indices.m, base, 4));
 }
 
 /**
@@ -1400,7 +1394,7 @@ ASTCENC_SIMD_INLINE vfloat16 gatherf(const vgatherf_table& t, vint16 indices)
 {
 	if (t.count > 64)
 	{
-		return gatherf_scalar(t.base, indices);
+		return gatherf_generic(t.base, indices);
 	}
 
 	__m512 lo = _mm512_permutex2var_ps(t.t0, indices.m, t.t1);
@@ -1445,7 +1439,7 @@ ASTCENC_SIMD_INLINE vfloat16 gatherf(const float* base, vint16 indices)
 	int mx = hmax_s(indices);
 	if (mx < 0)
 	{
-		return gatherf_scalar(base, indices);
+		return gatherf_generic(base, indices);
 	}
 
 	return gatherf(vgatherf_load(base, static_cast<unsigned int>(mx) + 1u), indices);
