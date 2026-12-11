@@ -401,6 +401,13 @@ static void init_decimation_info_2d(
 			di.weights_texel_contribs_tr[j][i] = 0;
 		}
 	}
+
+	for (unsigned int i = 0; i < weights_per_block; i += ASTCENC_SIMD_WIDTH)
+	{
+		vint weight_texel_count(di.weight_texel_count + i);
+		unsigned int max_texel_count = hmax_s(weight_texel_count);
+		di.max_weight_texel_count_simd[i / ASTCENC_SIMD_WIDTH] = static_cast<uint8_t>(max_texel_count);
+	}
 #endif
 
 	di.texel_count = static_cast<uint8_t>(texels_per_block);
@@ -633,6 +640,13 @@ static void init_decimation_info_3d(
 			di.weight_texels_tr[j][i] = last_texel;
 			di.weights_texel_contribs_tr[j][i] = 0;
 		}
+	}
+
+	for (unsigned int i = 0; i < weights_per_block; i += ASTCENC_SIMD_WIDTH)
+	{
+		vint weight_texel_count(di.weight_texel_count + i);
+		unsigned int max_texel_count = hmax_s(weight_texel_count);
+		di.max_weight_texel_count_simd[i / ASTCENC_SIMD_WIDTH] = static_cast<uint8_t>(max_texel_count);
 	}
 #endif
 

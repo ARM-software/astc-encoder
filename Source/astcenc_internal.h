@@ -387,6 +387,9 @@ struct decimation_info
 	uint8_t weight_z;
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
+	/** @brief Max of weight_texel_count over groups of size ASTCENC_SIMD_WIDTH. */
+	uint8_t max_weight_texel_count_simd[(BLOCK_MAX_WEIGHTS + ASTCENC_SIMD_WIDTH - 1) / ASTCENC_SIMD_WIDTH];
+
 	/** @brief The number of texels that each stored weight contributes to. */
 	ASTCENC_ALIGNAS uint8_t weight_texel_count[BLOCK_MAX_WEIGHTS];
 

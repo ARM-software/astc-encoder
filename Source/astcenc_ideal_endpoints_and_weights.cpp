@@ -867,8 +867,7 @@ void compute_ideal_weights_for_decimation(
 		vfloat initial_weight = vfloat::zero();
 
 		// Accumulate error weighting of all the texels using this weight
-		vint weight_texel_count(di.weight_texel_count + i);
-		unsigned int max_texel_count = hmax_s(weight_texel_count);
+		unsigned int max_texel_count = di.max_weight_texel_count_simd[i / ASTCENC_SIMD_WIDTH];
 		promise(max_texel_count > 0);
 
 		for (unsigned int j = 0; j < max_texel_count; j++)
@@ -929,8 +928,7 @@ void compute_ideal_weights_for_decimation(
 		vfloat error_change1 = vfloat::zero();
 
 		// Accumulate error weighting of all the texels using this weight
-		vint weight_texel_count(di.weight_texel_count + i);
-		unsigned int max_texel_count = hmax_s(weight_texel_count);
+		unsigned int max_texel_count = di.max_weight_texel_count_simd[i / ASTCENC_SIMD_WIDTH];
 		promise(max_texel_count > 0);
 
 		for (unsigned int j = 0; j < max_texel_count; j++)
