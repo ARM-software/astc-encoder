@@ -92,6 +92,22 @@ static constexpr uint8_t BLOCK_MAX_KMEANS_TEXELS { 64 };
 /** @brief The maximum number of weights a block can support. */
 static constexpr unsigned int BLOCK_MAX_WEIGHTS { 64 };
 
+/**
+ * @brief The maximum number of contributions of weights to texels stored in a decimation_info.
+ *
+ * This is an overestimate because we reserve the worst-case number of texels referenced
+ * by any weight for all weights.
+ *
+ * The maximum actually used for 2D blocks occurs for 12x12 blocks with a 3x3 weight grid,
+ * with 900 contributions total.
+ *
+ * For 3D blocks, the maximum occurs for 6x6x6 blocks with a 3x3x3 weight grid, which has
+ * 1242 contributions.
+ *
+ * Add some extra space for SIMD padding.
+ */
+static constexpr unsigned int BLOCK_MAX_TEXEL_CONTRIBUTIONS { 1242 + ASTCENC_SIMD_WIDTH - 1 };
+
 /** @brief The maximum number of weights a block can support per plane in 2 plane mode. */
 static constexpr unsigned int BLOCK_MAX_WEIGHTS_2PLANE { BLOCK_MAX_WEIGHTS / 2 };
 
@@ -403,14 +419,16 @@ struct decimation_info
 	/**
 	 * @brief The list of texels that use a specific weight index.
 	 * Stored transposed to improve vectorization.
+	 * Indices for a texel start at texel_index * weight_count.
 	 */
-	ASTCENC_ALIGNAS uint8_t weight_texels_tr[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
+	ASTCENC_ALIGNAS uint8_t weight_texels_tr[BLOCK_MAX_TEXEL_CONTRIBUTIONS];
 
 	/**
 	 * @brief The bilinear contribution to the N texels that use each weight.
 	 * Integer values are between 0 and 16, stored transposed to improve vectorization.
+	 * Weights for a texel start at texel_index * weight_count.
 	 */
-	ASTCENC_ALIGNAS uint8_t weights_texel_contribs_tr[BLOCK_MAX_TEXELS][BLOCK_MAX_WEIGHTS];
+	ASTCENC_ALIGNAS uint8_t weights_texel_contribs_tr[BLOCK_MAX_TEXEL_CONTRIBUTIONS];
 #endif
 
 	/** @brief The weight index of the up to 4 weights that are interpolated for each texel. */

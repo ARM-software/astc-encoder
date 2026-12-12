@@ -872,8 +872,9 @@ void compute_ideal_weights_for_decimation(
 
 		for (unsigned int j = 0; j < max_texel_count; j++)
 		{
-			const uint8_t* texel = di.weight_texels_tr[j] + i;
-			vfloat weight = int_to_float(vint(di.weights_texel_contribs_tr[j] + i));
+			unsigned int k = j * weight_count + i;
+			const uint8_t* texel = di.weight_texels_tr + k;
+			vfloat weight = int_to_float(vint(di.weights_texel_contribs_tr + k));
 
 			vfloat contrib_weight = weight * weight;
 			if (!constant_wes)
@@ -933,8 +934,9 @@ void compute_ideal_weights_for_decimation(
 
 		for (unsigned int j = 0; j < max_texel_count; j++)
 		{
-			const uint8_t* texel = di.weight_texels_tr[j] + i;
-			vfloat contrib_weight = int_to_float(vint(di.weights_texel_contribs_tr[j] + i));
+			unsigned int k = j * weight_count + i;
+			const uint8_t* texel = di.weight_texels_tr + k;
+			vfloat contrib_weight = int_to_float(vint(di.weights_texel_contribs_tr + k));
 
 			vfloat scale = contrib_weight;
 			if (!constant_wes)
