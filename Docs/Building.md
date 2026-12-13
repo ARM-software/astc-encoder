@@ -252,6 +252,9 @@ check that dispatch does not yet do, so neither can be included.
 Dispatch builds do not yet support `ASTCENC_SHAREDLIB`, `ASTCENC_UNITTEST`, or
 the macOS universal build.
 
+See [Testing](./Testing.md) for the tests that check a dispatch build against
+the single-backend builds it selects between.
+
 ### Arm SVE and SVE2 builds
 
 > [!CAUTION]

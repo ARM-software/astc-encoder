@@ -132,6 +132,45 @@ cd build
 ctest --verbose
 ```
 
+# Running runtime dispatch tests
+
+Dispatch builds link several SIMD backends into one binary and select one of
+them at startup, so they must hold two properties that single-backend builds
+do not. Each backend has to keep its symbols to itself, and every backend has
+to compress to the same bit pattern, because which one runs is decided by the
+host CPU rather than by the build.
+
+Build a dispatch binary by adding `-DASTCENC_ISA_DISPATCH=ON` to the CMake
+command line, alongside the backends to include.
+
+```shell
+cmake -S . -B build_disp -DCMAKE_BUILD_TYPE=Release \
+      -DASTCENC_ISA_DISPATCH=ON -DASTCENC_ISA_AVX2=ON \
+      -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
+cmake --build build_disp
+```
+
+To check that the backends are isolated, compare the symbols their libraries
+define. A symbol defined by two of them is silently merged by the linker, so
+this must report no overlap at all.
+
+```shell
+python3 ./Test/astc_test_symbol_isolation.py \
+    build_disp/Source/libastcenc-*-static.a
+```
+
+To check that dispatch returns the results of the backend it selected, compare
+it against the single-backend binaries. Reference binaries can come from any
+build, including one for another architecture, because output is invariant.
+
+```shell
+python3 ./Test/astc_test_dispatch.py --dispatch build_disp/Source/astcenc \
+    --reference ./build/Source/astcenc-sse4.1 ./build/Source/astcenc-avx2
+```
+
+Reference binaries that the host cannot run are skipped, so a machine without
+AVX-512 can still test the backends that it does support.
+
 # Running the threading monkey test
 
 The monkey test runs independent workers that repeatedly initialize

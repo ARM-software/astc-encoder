@@ -65,6 +65,10 @@ header from the same release to avoid compatibility issues.
     functions with new standard library operations where possible.
   * **Build Change:** Require Clang 18 or newer, GCC 13 or newer, or Visual
     Studio 2022 or newer. Require CMake 3.21 or newer.
+  * **Build Change:** Add `-DASTCENC_ISA_DISPATCH=ON`, which builds every
+    enabled backend into a single binary and selects one at startup based on
+    the SIMD support of the host CPU. Invariance means that the backend which
+    is selected does not change the compressed output.
 * **Codec library updates:**
   * **Bug fix:** Disable dual-plane encoding at a zero correlation cutoff.
   * **Bug fix:** Preserve HDR endpoint mode bits when quantization rounds down

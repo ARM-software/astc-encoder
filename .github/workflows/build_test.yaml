@@ -53,6 +53,14 @@ jobs:
           cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DASTCENC_ISA_NEON=ON -DASTCENC_ISA_SVE_128=ON -DASTCENC_ISA_SVE2_128=ON -DASTCENC_ISA_SVE_256=ON -DASTCENC_ISA_NONE=ON ..
           make -j4
 
+      - name: Build release dispatch
+        run: |
+          export CXX=clang++
+          cmake -S . -B build_disp -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release -DASTCENC_ISA_DISPATCH=ON \
+            -DASTCENC_ISA_NEON=ON -DASTCENC_ISA_NONE=ON
+          cmake --build build_disp -j4
+
       - name: Build example
         run: |
           export CXX=clang++
@@ -91,6 +99,12 @@ jobs:
           python ./Test/astc_test_functional.py --encoder neon
           python ./Test/astc_test_functional.py --encoder sve_128
           python ./Test/astc_test_functional.py --encoder sve2_128
+
+      - name: Run dispatch tests
+        run: |
+          python ./Test/astc_test_symbol_isolation.py build_disp/Source/libastcenc-*-static.a
+          python ./Test/astc_test_dispatch.py --dispatch build_disp/Source/astcenc \
+            --reference ./bin/astcenc-neon ./bin/astcenc-none
 
       - name: Run image tests
         run: |
@@ -215,6 +229,15 @@ jobs:
           cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON ..
           make -j4
 
+      - name: Build release dispatch
+        run: |
+          export CXX=clang++
+          cmake -S . -B build_disp -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release -DASTCENC_ISA_DISPATCH=ON \
+            -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON \
+            -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
+          cmake --build build_disp -j4
+
       - name: Build example
         run: |
           export CXX=clang++
@@ -262,6 +285,12 @@ jobs:
           else
             echo "Skipping avx512 execute tests: host does not support the AVX-512 variant"
           fi
+
+      - name: Run dispatch tests
+        run: |
+          python ./Test/astc_test_symbol_isolation.py build_disp/Source/libastcenc-*-static.a
+          python ./Test/astc_test_dispatch.py --dispatch build_disp/Source/astcenc \
+            --reference ./bin/astcenc-none ./bin/astcenc-sse4.1 ./bin/astcenc-avx2 ./bin/astcenc-avx512
 
       - name: Run image tests
         run: |
@@ -563,6 +592,14 @@ jobs:
           cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON ..
           make -j4
 
+      - name: Build release dispatch
+        run: |
+          cmake -S . -B build_disp -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release -DASTCENC_ISA_DISPATCH=ON \
+            -DASTCENC_UNIVERSAL_BUILD=OFF -DASTCENC_ISA_AVX2=ON \
+            -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
+          cmake --build build_disp -j4
+
       - name: Run unit tests
         run: ctest -E test-unit-avx2 --rerun-failed --output-on-failure
         working-directory: build_rel
@@ -570,6 +607,12 @@ jobs:
       - name: Run image tests
         run: |
           ./build_rel/Source/astc_test_image-sse4.1 --hide-passing --test-set Small --repeats 0
+
+      - name: Run dispatch tests
+        run: |
+          python3 ./Test/astc_test_symbol_isolation.py build_disp/Source/libastcenc-*-static.a
+          python3 ./Test/astc_test_dispatch.py --dispatch build_disp/Source/astcenc \
+            --reference ./bin/astcenc-sse4.1 ./bin/astcenc-avx2
 
   build-macos-universal-clang:
     name: macOS universal Clang

@@ -180,8 +180,6 @@ if(${ASTCENC_ISA_DISPATCH})
         PRIVATE
             $<${is_msvc_fe}:/W4>)
 
-    install(TARGETS ${ASTCENC_DISPATCH_TARGET})
-
     if(${ASTCENC_CLI})
         set(ASTCENC_DISPATCH_CLI astc${ASTCENC_CODEC})
 
