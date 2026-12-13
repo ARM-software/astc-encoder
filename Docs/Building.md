@@ -220,6 +220,38 @@ To enable this binary variant add `-DASTCENC_ISA_NONE=ON` to the CMake command
 line when configuring. It is NOT recommended to use this for production; it is
 significantly slower than the vectorized SIMD builds.
 
+### Runtime ISA selection
+
+All normal builds are compiled for one SIMD backend, which the host CPU must
+support, so shipping to a range of CPUs means shipping a binary for each one.
+Adding `-DASTCENC_ISA_DISPATCH=ON` instead builds every enabled backend into a
+single binary, and selects one at startup based on what the host supports.
+
+For example, this builds one x86-64 binary that runs AVX2 code on hardware
+that has it, and SSE4.1 code on hardware that does not:
+
+```shell
+cmake -DCMAKE_BUILD_TYPE=Release \
+      -DASTCENC_ISA_DISPATCH=ON \
+      -DASTCENC_ISA_AVX2=ON \
+      -DASTCENC_ISA_SSE41=ON ..
+```
+
+The command line tool reports the backend it selected in its version banner.
+
+Because builds are invariant, the selected backend does not change the
+compressed output. The option therefore requires `ASTCENC_INVARIANCE`, which
+is on by default.
+
+The backends in a dispatch build must all target the same architecture, and
+must be ones that dispatch can select: `ASTCENC_ISA_NONE`, `ASTCENC_ISA_NEON`,
+`ASTCENC_ISA_SSE41`, `ASTCENC_ISA_AVX2`, and `ASTCENC_ISA_AVX512`. The native
+backend is built for the host CPU, and the SVE backends need a vector length
+check that dispatch does not yet do, so neither can be included.
+
+Dispatch builds do not yet support `ASTCENC_SHAREDLIB`, `ASTCENC_UNITTEST`, or
+the macOS universal build.
+
 ### Arm SVE and SVE2 builds
 
 > [!CAUTION]

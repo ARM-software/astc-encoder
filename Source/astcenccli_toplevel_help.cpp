@@ -22,6 +22,10 @@
 #include "astcenccli_internal.h"
 #include "astcenccli_version.h"
 
+#if defined(ASTCENC_ISA_DISPATCH)
+	#include "astcenc_dispatch.h"
+#endif
+
 /** @brief The version header. */
 static const char *astcenc_copyright_string =
 R"(astcenc v%s, %u-bit %s%s%s
@@ -665,7 +669,11 @@ QUICK REFERENCE
 /* See header for documentation. */
 void astcenc_print_header()
 {
-#if (ASTCENC_AVX >= 3)
+#if defined(ASTCENC_ISA_DISPATCH)
+	// A dispatch build reports the backend it selected, not the one it was
+	// compiled for; the entry point module is built without any extended ISA
+	const char* simdtype = astcenc_dispatch_isa_name();
+#elif (ASTCENC_AVX >= 3)
 	const char* simdtype = "avx512+vbmi+vnni";
 #elif (ASTCENC_AVX == 2)
 	const char* simdtype = "avx2+bmi+bmi2";

@@ -77,9 +77,28 @@ if(ASTCENC_ISA_DISPATCH AND NOT ASTCENC_INVARIANCE)
         "selected backend would change the compressed output.")
 endif()
 
+# Runtime dispatch replaces the per-backend libraries with a single library
+# that holds them all, so the targets built from a single backend do not have
+# an equivalent yet.
+if(ASTCENC_ISA_DISPATCH AND ASTCENC_SHAREDLIB)
+    message(FATAL_ERROR
+        "ASTCENC_ISA_DISPATCH does not support ASTCENC_SHAREDLIB yet.")
+endif()
+
+if(ASTCENC_ISA_DISPATCH AND ASTCENC_UNITTEST)
+    message(FATAL_ERROR
+        "ASTCENC_ISA_DISPATCH does not support ASTCENC_UNITTEST yet.")
+endif()
+
 # Preflight for some macOS-specific build options
 if("${CMAKE_SYSTEM_NAME}" STREQUAL "Darwin")
     option(ASTCENC_UNIVERSAL_BUILD "Enable universal multi-arch build" ON)
+
+    if(ASTCENC_ISA_DISPATCH AND ASTCENC_UNIVERSAL_BUILD)
+        message(FATAL_ERROR
+            "ASTCENC_ISA_DISPATCH and ASTCENC_UNIVERSAL_BUILD cannot be "
+            "enabled together; both decide which backend the binary runs.")
+    endif()
 
     if(${ASTCENC_UNIVERSAL_BUILD})
         set(ASTCENC_ISA_SSE41 ON)

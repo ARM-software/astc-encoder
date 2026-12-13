@@ -92,7 +92,7 @@ if(ASTCENC_CLI OR (ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR))
         ESCAPE_QUOTES @ONLY)
 endif()
 
-if(${ASTCENC_CLI})
+if(${ASTCENC_CLI} AND NOT ${ASTCENC_ISA_DISPATCH})
     # Veneer is compiled without any extended ISA so we can safely do
     # ISA compatability checks without triggering a SIGILL
     add_library(${ASTCENC_TARGET}-veneer1
@@ -213,6 +213,29 @@ set_source_files_properties(astcenccli_image_external.cpp
 astcenc_set_properties(${ASTCENC_TARGET}-static OFF)
 astcenc_set_namespace(${ASTCENC_TARGET}-static)
 
+# The table of entry points this variant exports, for dispatch to select from.
+if(${ASTCENC_ISA_DISPATCH})
+    add_library(${ASTCENC_TARGET}-dispatch
+        STATIC
+            astcenc_dispatch_variant.cpp)
+
+    target_link_libraries(${ASTCENC_TARGET}-dispatch
+        PUBLIC
+            ${ASTCENC_TARGET}-static)
+
+    target_compile_definitions(${ASTCENC_TARGET}-dispatch
+        PRIVATE
+            ASTCENC_DISPATCH_NAME="${ASTCENC_ISA_SIMD}"
+            ASTCENC_DISPATCH_ISA=${ASTCENC_DISPATCH_ISA})
+
+    astcenc_set_properties(${ASTCENC_TARGET}-dispatch 1)
+    astcenc_set_namespace(${ASTCENC_TARGET}-dispatch)
+
+    target_compile_options(${ASTCENC_TARGET}-dispatch
+        PRIVATE
+            $<${is_msvc_fe}:/W4>)
+endif()
+
 if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
     set(ASTCENC_IMAGE_TEST_TARGET astc_test_image-${ASTCENC_ISA_SIMD})
 
@@ -271,7 +294,7 @@ if(${ASTCENC_SHAREDLIB})
     endif()
 endif()
 
-if(${ASTCENC_CLI})
+if(${ASTCENC_CLI} AND NOT ${ASTCENC_ISA_DISPATCH})
     astcenc_set_properties(${ASTCENC_TARGET}-veneer1 1)
     astcenc_set_properties(${ASTCENC_TARGET}-veneer2 2)
     astcenc_set_properties(${ASTCENC_TARGET} 0)
