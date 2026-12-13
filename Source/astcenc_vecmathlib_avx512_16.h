@@ -1176,12 +1176,23 @@ ASTCENC_SIMD_INLINE float hmax_s(vfloat16 a)
  */
 ASTCENC_SIMD_INLINE float hadd_s(vfloat16 a)
 {
-	// Reduce each 4-wide chunk, then combine pairs of chunk sums
-	vfloat4 q0(_mm512_extractf32x4_ps(a.m, 0));
-	vfloat4 q1(_mm512_extractf32x4_ps(a.m, 1));
-	vfloat4 q2(_mm512_extractf32x4_ps(a.m, 2));
-	vfloat4 q3(_mm512_extractf32x4_ps(a.m, 3));
-	return (hadd_s(q0) + hadd_s(q1)) + (hadd_s(q2) + hadd_s(q3));
+	// Reduce within each quad, then combine pairs of chunk sums.
+	// (Matching reduction order inside 4-wide hadd_s)
+
+	// Start by adding top and bottom halves.
+	vfloat16 reduce0 = a + swizzle_quads<2, 3, 0, 1>(a);
+
+	// Then add adjacent pairs
+	vfloat16 reduce1 = reduce0 + swizzle_quads<1, 0, 3, 2>(reduce0);
+
+	// Finally, sequentially add the four quads to maintain invariance with 4-wide code
+	vfloat4 q0(_mm512_extractf32x4_ps(reduce1.m, 0));
+	vfloat4 q1(_mm512_extractf32x4_ps(reduce1.m, 1));
+	vfloat4 q2(_mm512_extractf32x4_ps(reduce1.m, 2));
+	vfloat4 q3(_mm512_extractf32x4_ps(reduce1.m, 3));
+
+	vfloat4 summed = ((q0 + q1) + q2) + q3;
+	return summed.lane<0>();
 }
 
 /**
