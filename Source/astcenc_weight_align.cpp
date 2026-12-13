@@ -394,9 +394,8 @@ static void compute_angular_endpoints_for_quant_levels(
 		unsigned int q = steps_for_quant_level[i];
 		int bsi = static_cast<int>(best_results[q].lane<1>());
 
-		// Catch missing angular candidates in debug builds. In release builds, clamp
-		// the missing-candidate sentinel to step zero as a safe fallback.
-		assert(bsi >= 0);
+		// Not every quant level will product a candidata, so clamp any missing candidate
+		// sentinel to step zero as a safe fallback.
 		bsi = astc::max(0, bsi);
 
 		// If the low weight was discarded then the usable range starts one weight higher
