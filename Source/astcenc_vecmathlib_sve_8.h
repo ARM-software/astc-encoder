@@ -36,6 +36,8 @@
 
 #include <cstdio>
 
+ASTCENC_NS_BEGIN
+
 typedef svbool_t svbool_8_t __attribute__((arm_sve_vector_bits(256)));
 typedef svuint8_t svuint8_8_t __attribute__((arm_sve_vector_bits(256)));
 typedef svuint16_t svuint16_8_t __attribute__((arm_sve_vector_bits(256)));
@@ -1504,5 +1506,7 @@ ASTCENC_SIMD_INLINE void store_lanes_masked(uint8_t* base, vint8 data, vmask8 ma
 {
 	svst1_s32(mask.m, reinterpret_cast<int32_t*>(base), data.m);
 }
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_SVE_8_H_INCLUDED

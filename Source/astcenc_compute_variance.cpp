@@ -29,9 +29,11 @@
  * numerical stability allowing us to use floats rather than doubles.
  */
 
+#include <cassert>
+
 #include "astcenc_internal.h"
 
-#include <cassert>
+ASTCENC_NS_BEGIN
 
 /**
  * @brief Generate a prefix-sum array using the Brent-Kung algorithm.
@@ -562,5 +564,7 @@ size_t init_compute_averages(
 	size_t tasks_y = astc::get_block_count_safe(size_y, max_blk_size_xy);
 	return tasks_z * tasks_y;
 }
+
+ASTCENC_NS_END
 
 #endif

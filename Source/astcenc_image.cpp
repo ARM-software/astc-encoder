@@ -24,6 +24,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Loader pipeline function type for data fetch from memory.
  */
@@ -587,3 +589,5 @@ void store_image_block(
 		}
 	}
 }
+
+ASTCENC_NS_END

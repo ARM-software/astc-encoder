@@ -23,6 +23,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 /**
  * @brief Structure containing packed percentile metadata.
@@ -1249,3 +1251,5 @@ bool is_legal_3d_block_size(
 
 	return false;
 }
+
+ASTCENC_NS_END

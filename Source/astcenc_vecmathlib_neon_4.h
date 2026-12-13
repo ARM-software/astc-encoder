@@ -40,6 +40,8 @@
 #include <cstdio>
 #include <cstring>
 
+ASTCENC_NS_BEGIN
+
 // ============================================================================
 // vfloat4 data type
 // ============================================================================
@@ -1608,5 +1610,7 @@ ASTCENC_SIMD_INLINE void store_lanes_masked(uint8_t* base, vint4 data, vmask4 ma
 		store_lane(base + 0, data.lane<0>());
 	}
 }
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_NEON_4_H_INCLUDED

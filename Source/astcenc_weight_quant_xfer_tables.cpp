@@ -21,6 +21,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 #define _ 0  // Using _ to indicate an entry that will not be used
 
 const quant_and_transfer_table quant_and_xfer_tables[12] {
@@ -145,3 +147,5 @@ const quant_and_transfer_table quant_and_xfer_tables[12] {
 		 0x403c,_,0x403e}
 	}
 };
+
+ASTCENC_NS_END

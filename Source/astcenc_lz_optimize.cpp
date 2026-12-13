@@ -49,8 +49,11 @@
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 
-#include "astcenc_internal_entry.h"
 #include <cstring>
+
+#include "astcenc_internal_entry.h"
+
+ASTCENC_NS_BEGIN
 
 /** @brief Size of an ASTC block in bytes. */
 static constexpr unsigned int ASTC_BLOCK_BYTES{16};
@@ -2519,5 +2522,6 @@ void lz_rdo_optimize(
 	);
 }
 
-#endif
+ASTCENC_NS_END
 
+#endif

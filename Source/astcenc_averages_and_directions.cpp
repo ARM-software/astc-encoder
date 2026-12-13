@@ -20,9 +20,11 @@
  */
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 
+#include <cassert>
+
 #include "astcenc_internal.h"
 
-#include <cassert>
+ASTCENC_NS_BEGIN
 
 /**
  * @brief Compute the average RGB color of each partition.
@@ -2175,5 +2177,7 @@ void compute_partition_errors_rgba_batch_unweighted(
 }
 
 #endif
+
+ASTCENC_NS_END
 
 #endif

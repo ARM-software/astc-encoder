@@ -37,13 +37,15 @@
  * we should then actually try them and see what happens.
  */
 
-#include "astcenc_internal.h"
-#include "astcenc_vecmathlib.h"
-
 #include <cassert>
 #include <cstring>
 #include <cfloat>
 #include <mutex>
+
+#include "astcenc_internal.h"
+#include "astcenc_vecmathlib.h"
+
+ASTCENC_NS_BEGIN
 
 static constexpr unsigned int ANGULAR_STEPS { 32 };
 
@@ -557,5 +559,7 @@ void compute_angular_endpoints_2planes(
 		}
 	}
 }
+
+ASTCENC_NS_END
 
 #endif

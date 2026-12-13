@@ -55,10 +55,12 @@
  */
 
 
+#include <assert.h>
+
 #include "astcenc_internal.h"
 #include "astcenc_vecmathlib.h"
 
-#include <assert.h>
+ASTCENC_NS_BEGIN
 
 /**
  * @brief The best endpoint encoding for one bit budget in the current partition search.
@@ -1856,5 +1858,7 @@ unsigned int compute_ideal_endpoint_formats(
 
 	return tune_candidate_limit;
 }
+
+ASTCENC_NS_END
 
 #endif

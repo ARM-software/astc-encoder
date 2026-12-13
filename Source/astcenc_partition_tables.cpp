@@ -23,6 +23,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 /** @brief The number of 64-bit words needed to represent a canonical partition bit pattern. */
 #define BIT_PATTERN_WORDS (((ASTCENC_BLOCK_MAX_TEXELS * 2) + 63) / 64)
 
@@ -694,3 +696,5 @@ bool init_partition_tables(
 
 	return true;
 }
+
+ASTCENC_NS_END

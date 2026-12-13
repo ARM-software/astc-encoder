@@ -40,6 +40,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Compute the error of an LDR RGB or RGBA encoding.
  *
@@ -2143,5 +2145,7 @@ uint8_t pack_color_endpoints(
 
 	return retval;
 }
+
+ASTCENC_NS_END
 
 #endif

@@ -19,9 +19,11 @@
  * @brief Functions and data tables for numeric quantization..
  */
 
+#include <array>
+
 #include "astcenc_internal.h"
 
-#include <array>
+ASTCENC_NS_BEGIN
 
 #if !defined(ASTCENC_DECOMPRESS_ONLY)
 
@@ -961,3 +963,5 @@ const int8_t quant_mode_table[10][128] {
 		 14, 14, 15, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 17, 17
 	}
 };
+
+ASTCENC_NS_END

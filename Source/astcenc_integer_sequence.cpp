@@ -19,9 +19,11 @@
  * @brief Functions for encoding/decoding Bounded Integer Sequence Encoding.
  */
 
+#include <array>
+
 #include "astcenc_internal.h"
 
-#include <array>
+ASTCENC_NS_BEGIN
 
 /** @brief Unpacked quint triplets <low,middle,high> for each packed value. */
 static constexpr uint8_t quints_of_integer[128][3] {
@@ -1041,3 +1043,5 @@ void decode_ise(
 }
 
 #endif
+
+ASTCENC_NS_END

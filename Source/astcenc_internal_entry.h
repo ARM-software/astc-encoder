@@ -32,6 +32,10 @@
 
 #include "astcenc_internal.h"
 
+#include "astcenc_ns.h"
+
+ASTCENC_NS_BEGIN
+
 /* ============================================================================
   Parallel execution control
 ============================================================================ */
@@ -397,5 +401,7 @@ struct astcenc_context
 	/** @brief The parallel manager for decompression. */
 	ParallelManager manage_decompress;
 };
+
+ASTCENC_NS_END
 
 #endif

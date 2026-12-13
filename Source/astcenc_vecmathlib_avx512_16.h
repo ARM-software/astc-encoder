@@ -44,6 +44,8 @@
 #include <cstring>
 #include <limits>
 
+ASTCENC_NS_BEGIN
+
 // ============================================================================
 // vfloat16 data type
 // ============================================================================
@@ -1862,5 +1864,7 @@ ASTCENC_SIMD_INLINE void print(vmask16 a)
 {
 	print(select(vint16(0), vint16(1), a));
 }
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_AVX512_16_H_INCLUDED

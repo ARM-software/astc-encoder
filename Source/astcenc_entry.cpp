@@ -30,6 +30,8 @@
 #include "astcenc_mathlib.h"
 #include "astcenc_preset_configs.h"
 
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Validate image storage and resolve the default row stride.
  *
@@ -1658,3 +1660,4 @@ const char* astcenc_get_error_string(
 	}
 }
 
+ASTCENC_NS_END

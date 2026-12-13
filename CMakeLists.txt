@@ -46,6 +46,7 @@ option(ASTCENC_ISA_NEON "Enable astcenc builds for NEON SIMD")
 option(ASTCENC_NEON_DOTPROD "Target the Arm dot-product extension in NEON builds" ON)
 option(ASTCENC_ISA_NONE "Enable astcenc builds for no SIMD")
 option(ASTCENC_ISA_NATIVE "Enable astcenc builds for native SIMD")
+option(ASTCENC_ISA_DISPATCH "Build codec variants for runtime ISA selection")
 option(ASTCENC_DECOMPRESSOR "Enable astcenc builds for decompression only")
 option(ASTCENC_SHAREDLIB "Enable astcenc builds with core library shared objects")
 option(ASTCENC_BIG_ENDIAN "Enable astcenc big-endian support")
@@ -68,6 +69,12 @@ endif()
 
 if(ASTCENC_ASAN AND ASTCENC_TSAN)
     message(FATAL_ERROR "ASTCENC_ASAN and ASTCENC_TSAN cannot be enabled together.")
+endif()
+
+if(ASTCENC_ISA_DISPATCH AND NOT ASTCENC_INVARIANCE)
+    message(FATAL_ERROR
+        "ASTCENC_ISA_DISPATCH requires ASTCENC_INVARIANCE; without it the "
+        "selected backend would change the compressed output.")
 endif()
 
 # Preflight for some macOS-specific build options
@@ -159,6 +166,7 @@ printopt("Use native gathers " ${ASTCENC_X86_GATHERS})
 message(STATUS "Agnostic backend options")
 printopt("NONE backend       " ${ASTCENC_ISA_NONE})
 printopt("NATIVE backend     " ${ASTCENC_ISA_NATIVE})
+printopt("Runtime dispatch   " ${ASTCENC_ISA_DISPATCH})
 message(STATUS "Build options")
 if("${CMAKE_SYSTEM_NAME}" STREQUAL "Darwin")
     printopt("Universal bin      " ${ASTCENC_UNIVERSAL_BUILD})

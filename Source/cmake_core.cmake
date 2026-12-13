@@ -138,6 +138,19 @@ if(${ASTCENC_CLI})
     endif()
 endif()
 
+# Place the codec in a per-variant namespace so that several ISA builds can be
+# linked into one binary without colliding. Internal types are padded and
+# aligned to the vector width of the build, so the copies are ABI-incompatible
+# and must stay isolated. See astcenc_ns.h.
+function(astcenc_set_namespace ASTCENC_TARGET_NAME)
+    if(${ASTCENC_ISA_DISPATCH})
+        string(REPLACE "." "_" ASTCENC_NS_NAME "astcenc_${ASTCENC_ISA_SIMD}")
+        target_compile_definitions(${ASTCENC_TARGET_NAME}
+            PRIVATE
+                ASTCENC_NS=${ASTCENC_NS_NAME})
+    endif()
+endfunction()
+
 macro(astcenc_set_properties ASTCENC_TARGET_NAME ASTCENC_VENEER_TYPE)
 
     if(${ASTCENC_DECOMPRESSOR})
@@ -198,6 +211,7 @@ set_source_files_properties(astcenccli_image_external.cpp
         COMPILE_FLAGS ${EXTERNAL_CXX_FLAGS})
 
 astcenc_set_properties(${ASTCENC_TARGET}-static OFF)
+astcenc_set_namespace(${ASTCENC_TARGET}-static)
 
 if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
     set(ASTCENC_IMAGE_TEST_TARGET astc_test_image-${ASTCENC_ISA_SIMD})
@@ -241,6 +255,7 @@ target_compile_options(${ASTCENC_TARGET}-static
 
 if(${ASTCENC_SHAREDLIB})
     astcenc_set_properties(${ASTCENC_TARGET}-shared OFF)
+    astcenc_set_namespace(${ASTCENC_TARGET}-shared)
 
     target_compile_definitions(${ASTCENC_TARGET}-shared
         PRIVATE

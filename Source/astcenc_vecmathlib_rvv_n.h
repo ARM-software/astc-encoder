@@ -37,6 +37,8 @@
 
 #include <cstdio>
 
+ASTCENC_NS_BEGIN
+
 #define ASTCENC_SIMD_WIDTH  (__riscv_v_fixed_vlen/32)
 
 typedef vbool32_t    vbool_t   __attribute__((riscv_rvv_vector_bits(ASTCENC_SIMD_WIDTH)));
@@ -1740,5 +1742,7 @@ ASTCENC_SIMD_INLINE void print(vmask a)
 {
 	print(select(vint(0), vint(1), a));
 }
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_RVV_N_H_INCLUDED

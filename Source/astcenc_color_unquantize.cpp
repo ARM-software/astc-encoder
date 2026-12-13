@@ -23,6 +23,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Un-blue-contract a color.
  *
@@ -1035,3 +1037,5 @@ bool unpack_color_endpoints(
 
 	return is_valid;
 }
+
+ASTCENC_NS_END

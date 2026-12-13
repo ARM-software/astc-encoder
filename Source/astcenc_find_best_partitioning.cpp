@@ -50,7 +50,10 @@
 #include <cmath>
 #include <limits>
 #include <numeric>
+
 #include "astcenc_internal.h"
+
+ASTCENC_NS_BEGIN
 
 /**
  * @brief Pick some initial kmeans cluster centers.
@@ -1354,5 +1357,7 @@ unsigned int find_best_partition_candidates(
 
 	return emitted;
 }
+
+ASTCENC_NS_END
 
 #endif

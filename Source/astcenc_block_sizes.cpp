@@ -21,6 +21,8 @@
 
 #include "astcenc_internal.h"
 
+ASTCENC_NS_BEGIN
+
 /* See header for documentation. */
 void* block_size_descriptor::operator new(size_t size) noexcept
 {
@@ -1210,3 +1212,5 @@ bool init_block_size_descriptor(
 
 	return true;
 }
+
+ASTCENC_NS_END

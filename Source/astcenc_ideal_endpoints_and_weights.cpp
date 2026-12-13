@@ -26,6 +26,8 @@
 #include "astcenc_internal.h"
 #include "astcenc_vecmathlib.h"
 
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Compute raw interpolation sums for N texel indices in a decimated grid.
  *
@@ -1836,5 +1838,7 @@ void recompute_ideal_colors_2planes(
 		}
 	}
 }
+
+ASTCENC_NS_END
 
 #endif

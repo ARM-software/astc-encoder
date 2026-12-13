@@ -34,6 +34,8 @@
 #include <cstring>
 #include <limits>
 
+ASTCENC_NS_BEGIN
+
 // ============================================================================
 // vmask4 operators and functions
 // ============================================================================
@@ -816,5 +818,7 @@ ASTCENC_SIMD_INLINE void store_nbytes(vint4 a, uint8_t* p, unsigned int count)
 	}
 }
 #endif
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_COMMON_4_H_INCLUDED

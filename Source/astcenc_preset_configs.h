@@ -32,6 +32,10 @@
 
 #include "astcenc.h"
 
+#include "astcenc_ns.h"
+
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Record of the quality tuning parameter values.
  *
@@ -703,5 +707,7 @@ static const std::array<astcenc_preset_config, 6> preset_configs_low {{
 		.tune_lz_rdo_num_passes                  = 2,
 	}
 }};
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTCENC_PRESET_CONFIGS_INCLUDED

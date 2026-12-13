@@ -19,10 +19,12 @@
  * @brief Functions to decompress a symbolic block.
  */
 
-#include "astcenc_internal.h"
-
 #include <stdio.h>
 #include <assert.h>
+
+#include "astcenc_internal.h"
+
+ASTCENC_NS_BEGIN
 
 /**
  * @brief Compute the integer linear interpolation of two color endpoints.
@@ -1657,3 +1659,5 @@ float compute_symbolic_block_difference_1plane_1partition_weighted(
 }
 
 #endif
+
+ASTCENC_NS_END

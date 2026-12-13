@@ -40,6 +40,8 @@
 #include <cstdio>
 #include <cstring>
 
+ASTCENC_NS_BEGIN
+
 // ============================================================================
 // vfloat4 data type
 // ============================================================================
@@ -1702,5 +1704,7 @@ ASTCENC_SIMD_INLINE vfloat4 dot3(vfloat4 a, vfloat4 b)
 }
 
 #endif  // #if defined(ASTCENC_NO_INVARIANCE)
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_SSE_4_H_INCLUDED

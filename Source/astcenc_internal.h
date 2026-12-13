@@ -36,6 +36,10 @@
 #include "astcenc_mathlib.h"
 #include "astcenc_vecmathlib.h"
 
+#include "astcenc_ns.h"
+
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Make a promise to the compiler's optimizer.
  *
@@ -2904,5 +2908,7 @@ void lz_rdo_optimize(
 	float init_pct,
 	uint8_t* data
 );
+
+ASTCENC_NS_END
 
 #endif

@@ -21,9 +21,11 @@
  * @brief Functions to compress a symbolic block.
  */
 
+#include <cassert>
+
 #include "astcenc_internal.h"
 
-#include <cassert>
+ASTCENC_NS_BEGIN
 
 /**
  * @brief Merge two planes of endpoints into a single vector.
@@ -2308,5 +2310,7 @@ END_OF_TESTS:
 
 	symbolic_to_physical(bsd, results.get_result(0), pcb);
 }
+
+ASTCENC_NS_END
 
 #endif

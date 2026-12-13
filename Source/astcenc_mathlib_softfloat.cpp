@@ -22,6 +22,8 @@
 
 #include "astcenc_mathlib.h"
 
+ASTCENC_NS_BEGIN
+
 /*	sized soft-float types. These are mapped to the sized integer
     types of C99, instead of C's floating-point types; this is because
     the library needs to maintain exact, bit-level control on all
@@ -381,5 +383,7 @@ uint16_t float_to_sf16(float p)
 	unsigned int ip = std::bit_cast<unsigned int>(p);
 	return sf32_to_sf16(ip, SF_NEARESTEVEN);
 }
+
+ASTCENC_NS_END
 
 #endif

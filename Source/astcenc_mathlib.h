@@ -29,6 +29,10 @@
 #include <cmath>
 #include <cstring>
 
+#include "astcenc_ns.h"
+
+ASTCENC_NS_BEGIN
+
 #if !defined(ASTCENC_POPCNT)
   #if defined(__POPCNT__)
     #define ASTCENC_POPCNT 1
@@ -129,7 +133,9 @@
 #endif
 
 #if ASTCENC_SSE != 0 || ASTCENC_AVX != 0 || ASTCENC_POPCNT != 0
+ASTCENC_NS_END
 	#include <immintrin.h>
+ASTCENC_NS_BEGIN
 #endif
 
 /* ============================================================================
@@ -529,7 +535,9 @@ uint64_t rand(uint64_t state[2]);
 /*********************************
   Vector library
 *********************************/
+ASTCENC_NS_END
 #include "astcenc_vecmathlib.h"
+ASTCENC_NS_BEGIN
 
 /*********************************
   Declaration of line types
@@ -593,5 +601,7 @@ struct processed_line4
 	/** @brief The unit-length line direction vector. */
 	vfloat4 bs;
 };
+
+ASTCENC_NS_END
 
 #endif

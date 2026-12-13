@@ -83,6 +83,10 @@
 	#define ASTCENC_NO_INLINE __attribute__ ((noinline))
 #endif
 
+#include "astcenc_ns.h"
+
+ASTCENC_NS_BEGIN
+
 /**
  * @brief Gather float values using byte-sized indices.
  *
@@ -97,9 +101,11 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 
 #if ASTCENC_AVX >= 3
 	// If we have AVX-512, expose 16-wide VLA and 4-wide fixed width
+ASTCENC_NS_END
 	#include "astcenc_vecmathlib_sse_4.h"
 	#include "astcenc_vecmathlib_common_4.h"
 	#include "astcenc_vecmathlib_avx512_16.h"
+ASTCENC_NS_BEGIN
 
 	#define ASTCENC_SIMD_WIDTH 16u
 
@@ -124,10 +130,12 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 
 #elif ASTCENC_AVX >= 2
 	// If we have AVX2, expose 8-wide VLA and 4-wide fixed width
+ASTCENC_NS_END
 	#include "astcenc_vecmathlib_sse_4.h"
 	#include "astcenc_vecmathlib_common_4.h"
 	#include "astcenc_vecmathlib_avx2_8.h"
 	#include "astcenc_vecmathlib_common_8.h"
+ASTCENC_NS_BEGIN
 
 	#define ASTCENC_SIMD_WIDTH 8u
 
@@ -152,8 +160,10 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 
 #elif ASTCENC_SSE >= 41
 	// If we have SSE, expose 4-wide VLA and 4-wide fixed width
+ASTCENC_NS_END
 	#include "astcenc_vecmathlib_sse_4.h"
 	#include "astcenc_vecmathlib_common_4.h"
+ASTCENC_NS_BEGIN
 
 	#define ASTCENC_SIMD_WIDTH 4u
 
@@ -177,10 +187,12 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 	#endif
 
 	// If we have 256-bit SVE, expose 8-wide VLA and 4-wide fixed width
+ASTCENC_NS_END
 	#include "astcenc_vecmathlib_sve_4.h"
 	#include "astcenc_vecmathlib_common_4.h"
 	#include "astcenc_vecmathlib_sve_8.h"
 	#include "astcenc_vecmathlib_common_8.h"
+ASTCENC_NS_BEGIN
 
 	#define ASTCENC_SIMD_WIDTH 8u
 
@@ -206,11 +218,17 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 #elif ASTCENC_NEON > 0
 	// Expose 4-wide VLA and 4-wide fixed width, using SVE enhancements when available
 	#if ASTCENC_SVE_WIDTH == 4
+ASTCENC_NS_END
 		#include "astcenc_vecmathlib_sve_4.h"
+ASTCENC_NS_BEGIN
 	#else
+ASTCENC_NS_END
 		#include "astcenc_vecmathlib_neon_4.h"
+ASTCENC_NS_BEGIN
 	#endif
+ASTCENC_NS_END
 	#include "astcenc_vecmathlib_common_4.h"
+ASTCENC_NS_BEGIN
 
 	#define ASTCENC_SIMD_WIDTH 4u
 
@@ -229,10 +247,13 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 
 #elif defined(__riscv_v_fixed_vlen) && (__riscv_v_fixed_vlen == 256)
 	// If we have 256-bit RVV, expose 8-wide VLA and 4-wide fixed width
+ASTCENC_NS_END
 	#include <riscv_vector.h>
+
 	#include "astcenc_vecmathlib_none_4.h"
 	#include "astcenc_vecmathlib_common_4.h"
 	#include "astcenc_vecmathlib_rvv_n.h"
+ASTCENC_NS_BEGIN
 
 	#if defined(ASTCENC_NO_INVARIANCE)
 		using vfloatacc = vfloat;
@@ -264,8 +285,10 @@ template<typename T> T gatherf_byte_inds(const float* base, const uint8_t* indic
 	//
 	// These are algebraically equivalent, but floating-point reassociation can change the result
 
+ASTCENC_NS_END
 	#include "astcenc_vecmathlib_none_4.h"
 	#include "astcenc_vecmathlib_common_4.h"
+ASTCENC_NS_BEGIN
 
 	#define ASTCENC_SIMD_WIDTH 4u
 
@@ -1189,5 +1212,7 @@ static ASTCENC_SIMD_INLINE float pow(float x, float y)
 }
 
 }
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_H_INCLUDED

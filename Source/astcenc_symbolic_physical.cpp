@@ -19,9 +19,11 @@
  * @brief Functions for converting between symbolic and physical encodings.
  */
 
+#include <cassert>
+
 #include "astcenc_internal.h"
 
-#include <cassert>
+ASTCENC_NS_BEGIN
 
 /**
  * @brief Reverse bits in a byte.
@@ -551,3 +553,5 @@ void physical_to_symbolic(
 		scb.plane2_component = static_cast<int8_t>(read_bits(2, below_weights_pos - 2, pcb));
 	}
 }
+
+ASTCENC_NS_END

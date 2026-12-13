@@ -183,7 +183,14 @@
 	#define ASTCENC_EXTERN_C
 #endif
 
-#if defined(ASTCENC_DYNAMIC_LIBRARY)
+#include "astcenc_ns.h"
+
+#if defined(ASTCENC_NS)
+	/* In a variant build the entry points are ordinary namespaced C++ symbols,
+	 * so each ISA copy gets a distinct mangled name. The runtime dispatch shim
+	 * supplies the public C ABI and forwards to the selected copy. */
+	#define ASTCENC_PUBLIC
+#elif defined(ASTCENC_DYNAMIC_LIBRARY)
 	#if defined(_MSC_VER)
 		#define ASTCENC_PUBLIC ASTCENC_EXTERN_C __declspec(dllexport)
 	#else
@@ -199,8 +206,14 @@
 
 /**
  * @brief An opaque structure; see astcenc_internal.h for definition.
+ *
+ * In a variant build this handle lives in the codec namespace, because its
+ * definition is padded and aligned to the vector width of that variant. The
+ * dispatch shim keeps its own global handle for the public C ABI.
  */
+ASTCENC_NS_BEGIN
 struct astcenc_context;
+ASTCENC_NS_END
 
 /**
  * @brief A codec API error code.
@@ -906,6 +919,8 @@ struct astcenc_block_info
 	uint8_t partition_assignment[216];
 };
 
+ASTCENC_NS_BEGIN
+
 /**
  * Populate a codec config based on default settings.
  *
@@ -1102,5 +1117,7 @@ ASTCENC_PUBLIC enum astcenc_error astcenc_get_block_info(
  */
 ASTCENC_PUBLIC const char* astcenc_get_error_string(
 	enum astcenc_error status);
+
+ASTCENC_NS_END
 
 #endif

@@ -17,6 +17,8 @@
 
 #include "astcenc_mathlib.h"
 
+ASTCENC_NS_BEGIN
+
 /* See header for documentation. */
 void astc::rand_init(uint64_t state[2])
 {
@@ -35,3 +37,5 @@ uint64_t astc::rand(uint64_t state[2])
 	state[1] = std::rotl(s1, 37);
 	return res;
 }
+
+ASTCENC_NS_END

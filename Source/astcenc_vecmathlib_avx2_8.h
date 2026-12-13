@@ -36,6 +36,8 @@
 
 #include <cstdio>
 
+ASTCENC_NS_BEGIN
+
 // Define convenience intrinsics that are missing on older compilers
 /**
  * @brief Combine two 128-bit integer vectors into one 256-bit vector.
@@ -1555,5 +1557,7 @@ ASTCENC_SIMD_INLINE void store_lanes_masked(uint8_t* base, vint8 data, vmask8 ma
 {
 	_mm256_maskstore_epi32(reinterpret_cast<int*>(base), _mm256_castps_si256(mask.m), data.m);
 }
+
+ASTCENC_NS_END
 
 #endif  // #ifndef ASTC_VECMATHLIB_AVX2_8_H_INCLUDED
