@@ -854,7 +854,7 @@ void compute_ideal_weights_for_decimation(
 		etab = vgatherf_load(ei.weight_error_scale, texel_count);
 	}
 
-	// Full SIMD loads are safe because decimation table tails are initialized
+	// End padding keeps full SIMD loads in bounds even when they span packed rows
 	ASTCENC_ALIGNAS uint8_t dec_weight_rounded[BLOCK_MAX_WEIGHTS];
 	for (unsigned int i = 0; i < weight_count; i += ASTCENC_SIMD_WIDTH)
 	{
@@ -886,6 +886,9 @@ void compute_ideal_weights_for_decimation(
 			initial_weight += gatherf(wtab, texel) * contrib_weight;
 		}
 
+		// Inactive lanes can read contributions from the next row
+		vmask is_active = (vint(i) + vint::lane_id()) < vint(weight_count);
+		initial_weight = select(vfloat::zero(), initial_weight, is_active);
 		initial_weight = initial_weight / (weight_weight + vfloat(1e-10f));
 		storea(initial_weight, dec_weight_ideal_value + i);
 
@@ -950,6 +953,9 @@ void compute_ideal_weights_for_decimation(
 			error_change1 += weight_diff * scale;
 		}
 
+		// Keep the inactive weight lanes zero through refinement
+		vmask is_active = (vint(i) + vint::lane_id()) < vint(weight_count);
+		error_change1 = select(vfloat::zero(), error_change1, is_active);
 		vfloat step = (error_change1 * chd_scale) / (error_change0 + vfloat(1e-10f));
 		step = clamp(-stepsize, stepsize, step);
 
