@@ -473,6 +473,52 @@ ASTCENC_SIMD_INLINE vint broadcast_quad(vint4 a)
 
 #endif
 
+#if !defined(ASTCENC_HAS_NATIVE_HADDN)
+
+/**
+ * @brief Compute two simultaneous horizontal adds.
+ *
+ * @param a   The first vector being added horizontally.
+ * @param b   The second vector being added horizontally.
+ *
+ * @return A vector with the horizontal sum of a in lane 0, b in lane 1, and 0 in lanes 2 and 3.
+ */
+ASTCENC_SIMD_INLINE vfloat4 hadd2(vfloat a, vfloat b)
+{
+	return vfloat4(hadd_s(a), hadd_s(b), 0.0f, 0.0f);
+}
+
+/**
+ * @brief Compute three simultaneous horizontal adds.
+ *
+ * @param a   The first vector being added horizontally.
+ * @param b   The second vector being added horizontally.
+ * @param c   The third vector being added horizontally.
+ *
+ * @return A vector with the horizontal sum of a in lane 0, b in lane 1, c in lane 2, and 0 in lane 3.
+ */
+ASTCENC_SIMD_INLINE vfloat4 hadd3(vfloat a, vfloat b, vfloat c)
+{
+	return vfloat4(hadd_s(a), hadd_s(b), hadd_s(c), 0.0f);
+}
+
+/**
+ * @brief Compute four simultaneous horizontal adds.
+ *
+ * @param a   The first vector being added horizontally.
+ * @param b   The second vector being added horizontally.
+ * @param c   The third vector being added horizontally.
+ * @param d   The fourth vector being added horizontally.
+ *
+ * @return A vector with the horizontal sum of a in lane 0, b in lane 1, c in lane 2, and d in lane 3.
+ */
+ASTCENC_SIMD_INLINE vfloat4 hadd4(vfloat a, vfloat b, vfloat c, vfloat d)
+{
+	return vfloat4(hadd_s(a), hadd_s(b), hadd_s(c), hadd_s(d));
+}
+
+#endif
+
 /**
  * @brief Replicate a four-lane mask into every quad.
  *

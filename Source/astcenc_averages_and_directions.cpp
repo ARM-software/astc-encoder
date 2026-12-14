@@ -61,7 +61,7 @@ static void compute_partition_averages_rgb(
 	// For 2 partitions scan results for partition 0, compute partition 1
 	else if (partition_count == 2)
 	{
-		vfloatacc pp_avg_rgb[3] {};
+		vfloat pp_avg_rgb[3] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -74,21 +74,18 @@ static void compute_partition_averages_rgb(
 			vmask p0_mask = lane_mask & (texel_partition == vint(0));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_rgb[0], data_r, p0_mask);
+			pp_avg_rgb[0] += select(vfloat::zero(), data_r, p0_mask);
 
 			vfloat data_g = loada(blk.data_g + i);
-			haccumulate(pp_avg_rgb[1], data_g, p0_mask);
+			pp_avg_rgb[1] += select(vfloat::zero(), data_g, p0_mask);
 
 			vfloat data_b = loada(blk.data_b + i);
-			haccumulate(pp_avg_rgb[2], data_b, p0_mask);
+			pp_avg_rgb[2] += select(vfloat::zero(), data_b, p0_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean.swz<0, 1, 2>() * static_cast<float>(blk.texel_count);
 
-		vfloat4 p0_total = vfloat3(hadd_s(pp_avg_rgb[0]),
-		                           hadd_s(pp_avg_rgb[1]),
-		                           hadd_s(pp_avg_rgb[2]));
-
+		vfloat4 p0_total = hadd3(pp_avg_rgb[0], pp_avg_rgb[1], pp_avg_rgb[2]);
 		vfloat4 p1_total = block_total - p0_total;
 
 		averages[0] = p0_total / static_cast<float>(pi.partition_texel_count[0]);
@@ -97,7 +94,7 @@ static void compute_partition_averages_rgb(
 	// For 3 partitions scan results for partition 0/1, compute partition 2
 	else if (partition_count == 3)
 	{
-		vfloatacc pp_avg_rgb[2][3] {};
+		vfloat pp_avg_rgb[2][3] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -111,27 +108,22 @@ static void compute_partition_averages_rgb(
 			vmask p1_mask = lane_mask & (texel_partition == vint(1));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_rgb[0][0], data_r, p0_mask);
-			haccumulate(pp_avg_rgb[1][0], data_r, p1_mask);
+			pp_avg_rgb[0][0] += select(vfloat::zero(), data_r, p0_mask);
+			pp_avg_rgb[1][0] += select(vfloat::zero(), data_r, p1_mask);
 
 			vfloat data_g = loada(blk.data_g + i);
-			haccumulate(pp_avg_rgb[0][1], data_g, p0_mask);
-			haccumulate(pp_avg_rgb[1][1], data_g, p1_mask);
+			pp_avg_rgb[0][1] += select(vfloat::zero(), data_g, p0_mask);
+			pp_avg_rgb[1][1] += select(vfloat::zero(), data_g, p1_mask);
 
 			vfloat data_b = loada(blk.data_b + i);
-			haccumulate(pp_avg_rgb[0][2], data_b, p0_mask);
-			haccumulate(pp_avg_rgb[1][2], data_b, p1_mask);
+			pp_avg_rgb[0][2] += select(vfloat::zero(), data_b, p0_mask);
+			pp_avg_rgb[1][2] += select(vfloat::zero(), data_b, p1_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean.swz<0, 1, 2>() * static_cast<float>(blk.texel_count);
 
-		vfloat4 p0_total = vfloat3(hadd_s(pp_avg_rgb[0][0]),
-		                           hadd_s(pp_avg_rgb[0][1]),
-		                           hadd_s(pp_avg_rgb[0][2]));
-
-		vfloat4 p1_total = vfloat3(hadd_s(pp_avg_rgb[1][0]),
-		                           hadd_s(pp_avg_rgb[1][1]),
-		                           hadd_s(pp_avg_rgb[1][2]));
+		vfloat4 p0_total = hadd3(pp_avg_rgb[0][0], pp_avg_rgb[0][1], pp_avg_rgb[0][2]);
+		vfloat4 p1_total = hadd3(pp_avg_rgb[1][0], pp_avg_rgb[1][1], pp_avg_rgb[1][2]);
 
 		vfloat4 p2_total = block_total - p0_total - p1_total;
 
@@ -142,7 +134,7 @@ static void compute_partition_averages_rgb(
 	else
 	{
 		// For 4 partitions scan results for partition 0/1/2, compute partition 3
-		vfloatacc pp_avg_rgb[3][3] {};
+		vfloat pp_avg_rgb[3][3] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -157,34 +149,26 @@ static void compute_partition_averages_rgb(
 			vmask p2_mask = lane_mask & (texel_partition == vint(2));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_rgb[0][0], data_r, p0_mask);
-			haccumulate(pp_avg_rgb[1][0], data_r, p1_mask);
-			haccumulate(pp_avg_rgb[2][0], data_r, p2_mask);
+			pp_avg_rgb[0][0] += select(vfloat::zero(), data_r, p0_mask);
+			pp_avg_rgb[1][0] += select(vfloat::zero(), data_r, p1_mask);
+			pp_avg_rgb[2][0] += select(vfloat::zero(), data_r, p2_mask);
 
 			vfloat data_g = loada(blk.data_g + i);
-			haccumulate(pp_avg_rgb[0][1], data_g, p0_mask);
-			haccumulate(pp_avg_rgb[1][1], data_g, p1_mask);
-			haccumulate(pp_avg_rgb[2][1], data_g, p2_mask);
+			pp_avg_rgb[0][1] += select(vfloat::zero(), data_g, p0_mask);
+			pp_avg_rgb[1][1] += select(vfloat::zero(), data_g, p1_mask);
+			pp_avg_rgb[2][1] += select(vfloat::zero(), data_g, p2_mask);
 
 			vfloat data_b = loada(blk.data_b + i);
-			haccumulate(pp_avg_rgb[0][2], data_b, p0_mask);
-			haccumulate(pp_avg_rgb[1][2], data_b, p1_mask);
-			haccumulate(pp_avg_rgb[2][2], data_b, p2_mask);
+			pp_avg_rgb[0][2] += select(vfloat::zero(), data_b, p0_mask);
+			pp_avg_rgb[1][2] += select(vfloat::zero(), data_b, p1_mask);
+			pp_avg_rgb[2][2] += select(vfloat::zero(), data_b, p2_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean.swz<0, 1, 2>() * static_cast<float>(blk.texel_count);
 
-		vfloat4 p0_total = vfloat3(hadd_s(pp_avg_rgb[0][0]),
-		                           hadd_s(pp_avg_rgb[0][1]),
-		                           hadd_s(pp_avg_rgb[0][2]));
-
-		vfloat4 p1_total = vfloat3(hadd_s(pp_avg_rgb[1][0]),
-		                           hadd_s(pp_avg_rgb[1][1]),
-		                           hadd_s(pp_avg_rgb[1][2]));
-
-		vfloat4 p2_total = vfloat3(hadd_s(pp_avg_rgb[2][0]),
-		                           hadd_s(pp_avg_rgb[2][1]),
-		                           hadd_s(pp_avg_rgb[2][2]));
+		vfloat4 p0_total = hadd3(pp_avg_rgb[0][0], pp_avg_rgb[0][1], pp_avg_rgb[0][2]);
+		vfloat4 p1_total = hadd3(pp_avg_rgb[1][0], pp_avg_rgb[1][1], pp_avg_rgb[1][2]);
+		vfloat4 p2_total = hadd3(pp_avg_rgb[2][0], pp_avg_rgb[2][1], pp_avg_rgb[2][2]);
 
 		vfloat4 p3_total = block_total - p0_total - p1_total- p2_total;
 
@@ -232,7 +216,7 @@ static void compute_partition_averages_rgba(
 	// For 2 partitions scan results for partition 0, compute partition 1
 	else if (partition_count == 2)
 	{
-		vfloat4 pp_avg_rgba[4] {};
+		vfloat pp_avg_rgba[4] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -245,24 +229,21 @@ static void compute_partition_averages_rgba(
 			vmask p0_mask = lane_mask & (texel_partition == vint(0));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_rgba[0], data_r, p0_mask);
+			pp_avg_rgba[0] += select(vfloat::zero(), data_r, p0_mask);
 
 			vfloat data_g = loada(blk.data_g + i);
-			haccumulate(pp_avg_rgba[1], data_g, p0_mask);
+			pp_avg_rgba[1] += select(vfloat::zero(), data_g, p0_mask);
 
 			vfloat data_b = loada(blk.data_b + i);
-			haccumulate(pp_avg_rgba[2], data_b, p0_mask);
+			pp_avg_rgba[2] += select(vfloat::zero(), data_b, p0_mask);
 
 			vfloat data_a = loada(blk.data_a + i);
-			haccumulate(pp_avg_rgba[3], data_a, p0_mask);
+			pp_avg_rgba[3] += select(vfloat::zero(), data_a, p0_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean * static_cast<float>(blk.texel_count);
 
-		vfloat4 p0_total = vfloat4(hadd_s(pp_avg_rgba[0]),
-		                           hadd_s(pp_avg_rgba[1]),
-		                           hadd_s(pp_avg_rgba[2]),
-		                           hadd_s(pp_avg_rgba[3]));
+		vfloat4 p0_total = hadd4(pp_avg_rgba[0], pp_avg_rgba[1], pp_avg_rgba[2], pp_avg_rgba[3]);
 
 		vfloat4 p1_total = block_total - p0_total;
 
@@ -272,7 +253,7 @@ static void compute_partition_averages_rgba(
 	// For 3 partitions scan results for partition 0/1, compute partition 2
 	else if (partition_count == 3)
 	{
-		vfloat4 pp_avg_rgba[2][4] {};
+		vfloat pp_avg_rgba[2][4] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -286,33 +267,26 @@ static void compute_partition_averages_rgba(
 			vmask p1_mask = lane_mask & (texel_partition == vint(1));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_rgba[0][0], data_r, p0_mask);
-			haccumulate(pp_avg_rgba[1][0], data_r, p1_mask);
+			pp_avg_rgba[0][0] += select(vfloat::zero(), data_r, p0_mask);
+			pp_avg_rgba[1][0] += select(vfloat::zero(), data_r, p1_mask);
 
 			vfloat data_g = loada(blk.data_g + i);
-			haccumulate(pp_avg_rgba[0][1], data_g, p0_mask);
-			haccumulate(pp_avg_rgba[1][1], data_g, p1_mask);
+			pp_avg_rgba[0][1] += select(vfloat::zero(), data_g, p0_mask);
+			pp_avg_rgba[1][1] += select(vfloat::zero(), data_g, p1_mask);
 
 			vfloat data_b = loada(blk.data_b + i);
-			haccumulate(pp_avg_rgba[0][2], data_b, p0_mask);
-			haccumulate(pp_avg_rgba[1][2], data_b, p1_mask);
+			pp_avg_rgba[0][2] += select(vfloat::zero(), data_b, p0_mask);
+			pp_avg_rgba[1][2] += select(vfloat::zero(), data_b, p1_mask);
 
 			vfloat data_a = loada(blk.data_a + i);
-			haccumulate(pp_avg_rgba[0][3], data_a, p0_mask);
-			haccumulate(pp_avg_rgba[1][3], data_a, p1_mask);
+			pp_avg_rgba[0][3] += select(vfloat::zero(), data_a, p0_mask);
+			pp_avg_rgba[1][3] += select(vfloat::zero(), data_a, p1_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean * static_cast<float>(blk.texel_count);
 
-		vfloat4 p0_total = vfloat4(hadd_s(pp_avg_rgba[0][0]),
-		                           hadd_s(pp_avg_rgba[0][1]),
-		                           hadd_s(pp_avg_rgba[0][2]),
-		                           hadd_s(pp_avg_rgba[0][3]));
-
-		vfloat4 p1_total = vfloat4(hadd_s(pp_avg_rgba[1][0]),
-		                           hadd_s(pp_avg_rgba[1][1]),
-		                           hadd_s(pp_avg_rgba[1][2]),
-		                           hadd_s(pp_avg_rgba[1][3]));
+		vfloat4 p0_total = hadd4(pp_avg_rgba[0][0], pp_avg_rgba[0][1], pp_avg_rgba[0][2], pp_avg_rgba[0][3]);
+		vfloat4 p1_total = hadd4(pp_avg_rgba[1][0], pp_avg_rgba[1][1], pp_avg_rgba[1][2], pp_avg_rgba[1][3]);
 
 		vfloat4 p2_total = block_total - p0_total - p1_total;
 
@@ -323,7 +297,7 @@ static void compute_partition_averages_rgba(
 	else
 	{
 		// For 4 partitions scan results for partition 0/1/2, compute partition 3
-		vfloat4 pp_avg_rgba[3][4] {};
+		vfloat pp_avg_rgba[3][4] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -338,42 +312,31 @@ static void compute_partition_averages_rgba(
 			vmask p2_mask = lane_mask & (texel_partition == vint(2));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_rgba[0][0], data_r, p0_mask);
-			haccumulate(pp_avg_rgba[1][0], data_r, p1_mask);
-			haccumulate(pp_avg_rgba[2][0], data_r, p2_mask);
+			pp_avg_rgba[0][0] += select(vfloat::zero(), data_r, p0_mask);
+			pp_avg_rgba[1][0] += select(vfloat::zero(), data_r, p1_mask);
+			pp_avg_rgba[2][0] += select(vfloat::zero(), data_r, p2_mask);
 
 			vfloat data_g = loada(blk.data_g + i);
-			haccumulate(pp_avg_rgba[0][1], data_g, p0_mask);
-			haccumulate(pp_avg_rgba[1][1], data_g, p1_mask);
-			haccumulate(pp_avg_rgba[2][1], data_g, p2_mask);
+			pp_avg_rgba[0][1] += select(vfloat::zero(), data_g, p0_mask);
+			pp_avg_rgba[1][1] += select(vfloat::zero(), data_g, p1_mask);
+			pp_avg_rgba[2][1] += select(vfloat::zero(), data_g, p2_mask);
 
 			vfloat data_b = loada(blk.data_b + i);
-			haccumulate(pp_avg_rgba[0][2], data_b, p0_mask);
-			haccumulate(pp_avg_rgba[1][2], data_b, p1_mask);
-			haccumulate(pp_avg_rgba[2][2], data_b, p2_mask);
+			pp_avg_rgba[0][2] += select(vfloat::zero(), data_b, p0_mask);
+			pp_avg_rgba[1][2] += select(vfloat::zero(), data_b, p1_mask);
+			pp_avg_rgba[2][2] += select(vfloat::zero(), data_b, p2_mask);
 
 			vfloat data_a = loada(blk.data_a + i);
-			haccumulate(pp_avg_rgba[0][3], data_a, p0_mask);
-			haccumulate(pp_avg_rgba[1][3], data_a, p1_mask);
-			haccumulate(pp_avg_rgba[2][3], data_a, p2_mask);
+			pp_avg_rgba[0][3] += select(vfloat::zero(), data_a, p0_mask);
+			pp_avg_rgba[1][3] += select(vfloat::zero(), data_a, p1_mask);
+			pp_avg_rgba[2][3] += select(vfloat::zero(), data_a, p2_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean * static_cast<float>(blk.texel_count);
 
-		vfloat4 p0_total = vfloat4(hadd_s(pp_avg_rgba[0][0]),
-		                           hadd_s(pp_avg_rgba[0][1]),
-		                           hadd_s(pp_avg_rgba[0][2]),
-		                           hadd_s(pp_avg_rgba[0][3]));
-
-		vfloat4 p1_total = vfloat4(hadd_s(pp_avg_rgba[1][0]),
-		                           hadd_s(pp_avg_rgba[1][1]),
-		                           hadd_s(pp_avg_rgba[1][2]),
-		                           hadd_s(pp_avg_rgba[1][3]));
-
-		vfloat4 p2_total = vfloat4(hadd_s(pp_avg_rgba[2][0]),
-		                           hadd_s(pp_avg_rgba[2][1]),
-		                           hadd_s(pp_avg_rgba[2][2]),
-		                           hadd_s(pp_avg_rgba[2][3]));
+		vfloat4 p0_total = hadd4(pp_avg_rgba[0][0], pp_avg_rgba[0][1], pp_avg_rgba[0][2], pp_avg_rgba[0][3]);
+		vfloat4 p1_total = hadd4(pp_avg_rgba[1][0], pp_avg_rgba[1][1], pp_avg_rgba[1][2], pp_avg_rgba[1][3]);
+		vfloat4 p2_total = hadd4(pp_avg_rgba[2][0], pp_avg_rgba[2][1], pp_avg_rgba[2][2], pp_avg_rgba[2][3]);
 
 		vfloat4 p3_total = block_total - p0_total - p1_total- p2_total;
 
@@ -411,7 +374,7 @@ static void compute_partition_averages_rgba_grayscale(
 	// For 2 partitions scan results for partition 0, compute partition 1
 	else if (partition_count == 2)
 	{
-		vfloat4 pp_avg_ra[2] {};
+		vfloat pp_avg_ra[2] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -424,16 +387,15 @@ static void compute_partition_averages_rgba_grayscale(
 			vmask p0_mask = lane_mask & (texel_partition == vint(0));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_ra[0], data_r, p0_mask);
+			pp_avg_ra[0] += select(vfloat::zero(), data_r, p0_mask);
 
 			vfloat data_a = loada(blk.data_a + i);
-			haccumulate(pp_avg_ra[1], data_a, p0_mask);
+			pp_avg_ra[1] += select(vfloat::zero(), data_a, p0_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean * static_cast<float>(blk.texel_count);
 
-		float p0_r = hadd_s(pp_avg_ra[0]);
-		vfloat4 p0_total(p0_r, p0_r, p0_r, hadd_s(pp_avg_ra[1]));
+		vfloat4 p0_total = hadd2(pp_avg_ra[0], pp_avg_ra[1]).swz<0, 0, 0, 1>();
 
 		vfloat4 p1_total = block_total - p0_total;
 
@@ -443,7 +405,7 @@ static void compute_partition_averages_rgba_grayscale(
 	// For 3 partitions scan results for partition 0/1, compute partition 2
 	else if (partition_count == 3)
 	{
-		vfloat4 pp_avg_ra[2][2] {};
+		vfloat pp_avg_ra[2][2] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -457,21 +419,18 @@ static void compute_partition_averages_rgba_grayscale(
 			vmask p1_mask = lane_mask & (texel_partition == vint(1));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_ra[0][0], data_r, p0_mask);
-			haccumulate(pp_avg_ra[1][0], data_r, p1_mask);
+			pp_avg_ra[0][0] += select(vfloat::zero(), data_r, p0_mask);
+			pp_avg_ra[1][0] += select(vfloat::zero(), data_r, p1_mask);
 
 			vfloat data_a = loada(blk.data_a + i);
-			haccumulate(pp_avg_ra[0][1], data_a, p0_mask);
-			haccumulate(pp_avg_ra[1][1], data_a, p1_mask);
+			pp_avg_ra[0][1] += select(vfloat::zero(), data_a, p0_mask);
+			pp_avg_ra[1][1] += select(vfloat::zero(), data_a, p1_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean * static_cast<float>(blk.texel_count);
 
-		float p0_r = hadd_s(pp_avg_ra[0][0]);
-		vfloat4 p0_total(p0_r, p0_r, p0_r, hadd_s(pp_avg_ra[0][1]));
-
-		float p1_r = hadd_s(pp_avg_ra[1][0]);
-		vfloat4 p1_total(p1_r, p1_r, p1_r, hadd_s(pp_avg_ra[1][1]));
+		vfloat4 p0_total = hadd2(pp_avg_ra[0][0], pp_avg_ra[0][1]).swz<0, 0, 0, 1>();
+		vfloat4 p1_total = hadd2(pp_avg_ra[1][0], pp_avg_ra[1][1]).swz<0, 0, 0, 1>();
 
 		vfloat4 p2_total = block_total - p0_total - p1_total;
 
@@ -482,7 +441,7 @@ static void compute_partition_averages_rgba_grayscale(
 	else
 	{
 		// For 4 partitions scan results for partition 0/1/2, compute partition 3
-		vfloat4 pp_avg_ra[3][2] {};
+		vfloat pp_avg_ra[3][2] {};
 
 		vint lane_id = vint::lane_id();
 		for (size_t i = 0; i < texel_count; i += ASTCENC_SIMD_WIDTH)
@@ -497,26 +456,21 @@ static void compute_partition_averages_rgba_grayscale(
 			vmask p2_mask = lane_mask & (texel_partition == vint(2));
 
 			vfloat data_r = loada(blk.data_r + i);
-			haccumulate(pp_avg_ra[0][0], data_r, p0_mask);
-			haccumulate(pp_avg_ra[1][0], data_r, p1_mask);
-			haccumulate(pp_avg_ra[2][0], data_r, p2_mask);
+			pp_avg_ra[0][0] += select(vfloat::zero(), data_r, p0_mask);
+			pp_avg_ra[1][0] += select(vfloat::zero(), data_r, p1_mask);
+			pp_avg_ra[2][0] += select(vfloat::zero(), data_r, p2_mask);
 
 			vfloat data_a = loada(blk.data_a + i);
-			haccumulate(pp_avg_ra[0][1], data_a, p0_mask);
-			haccumulate(pp_avg_ra[1][1], data_a, p1_mask);
-			haccumulate(pp_avg_ra[2][1], data_a, p2_mask);
+			pp_avg_ra[0][1] += select(vfloat::zero(), data_a, p0_mask);
+			pp_avg_ra[1][1] += select(vfloat::zero(), data_a, p1_mask);
+			pp_avg_ra[2][1] += select(vfloat::zero(), data_a, p2_mask);
 		}
 
 		vfloat4 block_total = blk.data_mean * static_cast<float>(blk.texel_count);
 
-		float p0_r = hadd_s(pp_avg_ra[0][0]);
-		vfloat4 p0_total(p0_r, p0_r, p0_r, hadd_s(pp_avg_ra[0][1]));
-
-		float p1_r = hadd_s(pp_avg_ra[1][0]);
-		vfloat4 p1_total(p1_r, p1_r, p1_r, hadd_s(pp_avg_ra[1][1]));
-
-		float p2_r = hadd_s(pp_avg_ra[2][0]);
-		vfloat4 p2_total(p2_r, p2_r, p2_r, hadd_s(pp_avg_ra[2][1]));
+		vfloat4 p0_total = hadd2(pp_avg_ra[0][0], pp_avg_ra[0][1]).swz<0, 0, 0, 1>();
+		vfloat4 p1_total = hadd2(pp_avg_ra[1][0], pp_avg_ra[1][1]).swz<0, 0, 0, 1>();
+		vfloat4 p2_total = hadd2(pp_avg_ra[2][0], pp_avg_ra[2][1]).swz<0, 0, 0, 1>();
 
 		vfloat4 p3_total = block_total - p0_total - p1_total- p2_total;
 
