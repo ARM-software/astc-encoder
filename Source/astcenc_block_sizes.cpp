@@ -286,7 +286,7 @@ static void init_decimation_info_2d(
 	unsigned int weights_x,
 	unsigned int weights_y,
 	decimation_info& di,
-	decimation_workspace& ws
+	[[maybe_unused]] decimation_workspace& ws
 ) {
 	unsigned int texels_per_block = texels_x * texels_y;
 	unsigned int weights_per_block = weights_x * weights_y;
@@ -393,7 +393,7 @@ static void init_decimation_info_2d(
 		for (unsigned int j = 0; j < max_texel_count_of_weight; j++)
 		{
 			unsigned int k = j * weights_per_block + i;
-			
+
 			if (j < texel_count_wt)
 			{
 				di.weight_texels_tr[k] = ws.weight_texels_tr[j][i];
@@ -463,7 +463,7 @@ static void init_decimation_info_3d(
 	unsigned int weights_y,
 	unsigned int weights_z,
 	decimation_info& di,
-	decimation_workspace& ws
+	[[maybe_unused]] decimation_workspace& ws
 ) {
 	unsigned int texels_per_block = texels_x * texels_y * texels_z;
 	unsigned int weights_per_block = weights_x * weights_y * weights_z;
@@ -640,7 +640,7 @@ static void init_decimation_info_3d(
 		for (unsigned int j = 0; j < max_texel_count_of_weight; j++)
 		{
 			unsigned int k = j * weights_per_block + i;
-			
+
 			if (j < texel_count_wt)
 			{
 				di.weight_texels_tr[k] = ws.weight_texels_tr[j][i];
@@ -976,6 +976,7 @@ static bool construct_block_size_descriptor_2d(
 		return false;
 	}
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Workspace doesn't actually need to be aligned, but all our other allocations
 	// are aligned and it's easier to keep it uniform.
 	aligned_unique_ptr<decimation_workspace> workspace(aligned_malloc<decimation_workspace>(sizeof(decimation_workspace), ASTCENC_VECALIGN));
@@ -984,13 +985,18 @@ static bool construct_block_size_descriptor_2d(
 		return false;
 	}
 
+	decimation_workspace& ws = workspace[0];
+#else
+	decimation_workspace ws;
+#endif
+
 	for (unsigned int i = 0; i < MAX_DMI; i++)
 	{
 		int index = decimation_mode_index[i];
 		if (index >= 0)
 		{
 			// Recover grid dimensions from the lookup key weights_y * 16 + weights_x
-			init_decimation_info_2d(texels_x, texels_y, i % 16, i / 16, bsd.decimation_tables[index], workspace[0]);
+			init_decimation_info_2d(texels_x, texels_y, i % 16, i / 16, bsd.decimation_tables[index], ws);
 		}
 	}
 
@@ -1115,6 +1121,7 @@ static bool construct_block_size_descriptor_3d(
 		return false;
 	}
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
 	// Workspace doesn't actually need to be aligned, but all our other allocations
 	// are aligned and it's easier to keep it uniform.
 	aligned_unique_ptr<decimation_workspace> workspace(aligned_malloc<decimation_workspace>(sizeof(decimation_workspace), ASTCENC_VECALIGN));
@@ -1122,6 +1129,11 @@ static bool construct_block_size_descriptor_3d(
 	{
 		return false;
 	}
+
+	decimation_workspace& ws = workspace[0];
+#else
+	decimation_workspace ws;
+#endif
 
 	for (unsigned int i = 0; i < MAX_DMI; i++)
 	{
@@ -1131,8 +1143,7 @@ static bool construct_block_size_descriptor_3d(
 			// Recover grid dimensions from lookup key weights_z * 64 + weights_y * 8 + weights_x
 			init_decimation_info_3d(texels_x, texels_y, texels_z,
 			                        i % 8, (i / 8) % 8, i / 64,
-			                        bsd.decimation_tables[index],
-			                    	workspace[0]);
+			                        bsd.decimation_tables[index], ws);
 		}
 	}
 
