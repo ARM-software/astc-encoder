@@ -248,6 +248,10 @@ void load_image_block(
 				datav = swizzler(datav, swz);
 				datav = converter(datav, lns_mask);
 
+				// Round to integer, which lets us do add reductions for pixel sums in any
+				// order because the sums in questions are always machine numbers
+				datav = round(datav);
+
 				// Compute block metadata
 				data_min = min(data_min, datav);
 				data_mean += datav * data_mean_scale;
@@ -325,6 +329,10 @@ void load_image_block_fast_ldr(
 
 			vint4 datavi = vint4(plane + (row_stride * yi) + (4 * xi));
 			vfloat4 datav = int_to_float(datavi) * (65535.0f / 255.0f);
+
+			// Round to integer, which lets us do add reductions for pixel sums in any
+			// order because the sums in questions are always machine numbers
+			datav = round(datav);
 
 			// Compute block metadata
 			data_min = min(data_min, datav);

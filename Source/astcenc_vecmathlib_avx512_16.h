@@ -1195,6 +1195,90 @@ ASTCENC_SIMD_INLINE float hadd_s(vfloat16 a)
 	return summed.lane<0>();
 }
 
+#define ASTCENC_HAS_NATIVE_HADDN
+
+/**
+ * @brief Compute two simultaneous horizontal adds.
+ *
+ * @param a   The first vector being added horizontally.
+ * @param b   The second vector being added horizontally.
+ *
+ * @return A vector with the horizontal sum of a in lane 0, b in lane 1, and 0 in lanes 2 and 3.
+ */
+ASTCENC_SIMD_INLINE vfloat4 hadd2(vfloat16 a, vfloat16 b)
+{
+	// Add top and bottom halves of quads within the vector
+	vfloat16 ab_lo(_mm512_shuffle_ps(a.m, b.m, _MM_SHUFFLE(1,0,1,0)));
+	vfloat16 ab_hi(_mm512_shuffle_ps(a.m, b.m, _MM_SHUFFLE(3,2,3,2)));
+	
+	vfloat16 reduce0 = ab_lo + ab_hi; // (a[0] + a[2], a[1] + a[3], b[0] + b[2], b[1] + b[3])
+	vfloat16 zero = vfloat16::zero();
+
+	// Then add even/odd pairs within quads
+	vfloat16 evn(_mm512_shuffle_ps(reduce0.m, zero.m, _MM_SHUFFLE(2,0,2,0)));
+	vfloat16 odd(_mm512_shuffle_ps(reduce0.m, zero.m, _MM_SHUFFLE(3,1,3,1)));
+
+	vfloat16 reduce1 = evn + odd;
+
+	// Finally, sequentially add the four quads to maintain invariance with 4-wide code
+	vfloat4 q0(_mm512_extractf32x4_ps(reduce1.m, 0));
+	vfloat4 q1(_mm512_extractf32x4_ps(reduce1.m, 1));
+	vfloat4 q2(_mm512_extractf32x4_ps(reduce1.m, 2));
+	vfloat4 q3(_mm512_extractf32x4_ps(reduce1.m, 3));
+
+	return ((q0 + q1) + q2) + q3;
+}
+
+/**
+ * @brief Compute four simultaneous horizontal adds.
+ *
+ * @param a   The first vector being added horizontally.
+ * @param b   The second vector being added horizontally.
+ * @param c   The third vector being added horizontally.
+ * @param d   The fourth vector being added horizontally.
+ *
+ * @return A vector with the horizontal sum of a in lane 0, b in lane 1, c in lane 2, and d in lane 3.
+ */
+ASTCENC_SIMD_INLINE vfloat4 hadd4(vfloat16 a, vfloat16 b, vfloat16 c, vfloat16 d)
+{
+	// Add top and bottom halves of quads within the vector
+	vfloat16 ab_lo(_mm512_shuffle_ps(a.m, b.m, _MM_SHUFFLE(1,0,1,0)));
+	vfloat16 ab_hi(_mm512_shuffle_ps(a.m, b.m, _MM_SHUFFLE(3,2,3,2)));
+	vfloat16 cd_lo(_mm512_shuffle_ps(c.m, d.m, _MM_SHUFFLE(1,0,1,0)));
+	vfloat16 cd_hi(_mm512_shuffle_ps(c.m, d.m, _MM_SHUFFLE(3,2,3,2)));
+	
+	vfloat16 reduce0ab = ab_lo + ab_hi; // (a[0] + a[2], a[1] + a[3], b[0] + b[2], b[1] + b[3])
+	vfloat16 reduce0cd = cd_lo + cd_hi;
+
+	// Then add even/odd pairs within quads
+	vfloat16 abcd_evn(_mm512_shuffle_ps(reduce0ab.m, reduce0cd.m, _MM_SHUFFLE(2,0,2,0)));
+	vfloat16 abcd_odd(_mm512_shuffle_ps(reduce0ab.m, reduce0cd.m, _MM_SHUFFLE(3,1,3,1)));
+
+	vfloat16 reduce1 = abcd_evn + abcd_odd; // ((a[0] + a[2]) + (a[1] + a[3]), (b[0] + b[2]) + (b[1] + b[3]), ...)
+
+	// Finally, sequentially add the four quads to maintain invariance with 4-wide code
+	vfloat4 q0(_mm512_extractf32x4_ps(reduce1.m, 0));
+	vfloat4 q1(_mm512_extractf32x4_ps(reduce1.m, 1));
+	vfloat4 q2(_mm512_extractf32x4_ps(reduce1.m, 2));
+	vfloat4 q3(_mm512_extractf32x4_ps(reduce1.m, 3));
+
+	return ((q0 + q1) + q2) + q3;
+}
+
+/**
+ * @brief Compute three simultaneous horizontal adds.
+ *
+ * @param a   The first vector being added horizontally.
+ * @param b   The second vector being added horizontally.
+ * @param c   The third vector being added horizontally.
+ *
+ * @return A vector with the horizontal sum of a in lane 0, b in lane 1, c in lane 2, and 0 in lane 3.
+ */
+ASTCENC_SIMD_INLINE vfloat4 hadd3(vfloat16 a, vfloat16 b, vfloat16 c)
+{
+	return hadd4(a, b, c, vfloat16::zero());
+}
+
 /**
  * @brief Return the sqrt of the lanes in the vector.
  *
