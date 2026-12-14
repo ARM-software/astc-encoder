@@ -1330,15 +1330,15 @@ void compute_partition_errors_luminance_batch(
 
 		for (unsigned int i = 0; i < max_count; i += 4)
 		{
-			vint4 indices[ASTCENC_SIMD_BATCH_WIDTH];
+			ASTCENC_ALIGNAS uint8_t texels[ASTCENC_SIMD_WIDTH];
 
 			for (unsigned int c = 0; c < ASTCENC_SIMD_BATCH_WIDTH; c++)
 			{
 				// Padded tails repeat an existing texel, preserving the partition range
-				indices[c] = vint4(candidates[c]->texels_of_partition[p] + i);
+				std::memcpy(texels + c * 4, candidates[c]->texels_of_partition[p] + i, 4);
 			}
 
-			vfloat data_r = gatherf(tr, pack_quads(indices));
+			vfloat data_r = gatherf(tr, texels);
 			low = min(data_r, low);
 			high = max(data_r, high);
 		}
@@ -1485,15 +1485,14 @@ static ASTCENC_SIMD_INLINE void compute_partition_errors_luminance_alpha_batch_i
 
 		for (unsigned int i = 0; i < max_count; i += 4)
 		{
-			vint4 indices[ASTCENC_SIMD_BATCH_WIDTH];
+			ASTCENC_ALIGNAS uint8_t texels[ASTCENC_SIMD_WIDTH];
 
 			for (unsigned int c = 0; c < ASTCENC_SIMD_BATCH_WIDTH; c++)
 			{
 				// Padded tails repeat an existing texel, preserving the partition range
-				indices[c] = vint4(candidates[c]->texels_of_partition[p] + i);
+				std::memcpy(texels + c * 4, candidates[c]->texels_of_partition[p] + i, 4);
 			}
 
-			vint texels = pack_quads(indices);
 			vmask active = lane_ids < countv;
 			lane_ids += vfloat(4.0f);
 
@@ -1761,15 +1760,14 @@ static ASTCENC_SIMD_INLINE void compute_partition_errors_rgb_batch_impl(
 
 		for (unsigned int i = 0; i < max_count; i += 4)
 		{
-			vint4 indices[ASTCENC_SIMD_BATCH_WIDTH];
+			ASTCENC_ALIGNAS uint8_t texels[ASTCENC_SIMD_WIDTH];
 
 			for (unsigned int c = 0; c < ASTCENC_SIMD_BATCH_WIDTH; c++)
 			{
 				// Padded tails repeat an existing texel, preserving the partition range
-				indices[c] = vint4(candidates[c]->texels_of_partition[p] + i);
+				std::memcpy(texels + c * 4, candidates[c]->texels_of_partition[p] + i, 4);
 			}
 
-			vint texels = pack_quads(indices);
 			vmask active = lane_ids < countv;
 			lane_ids += vfloat(4.0f);
 
@@ -2037,15 +2035,14 @@ static ASTCENC_SIMD_INLINE void compute_partition_errors_rgba_batch_impl(
 
 		for (unsigned int i = 0; i < max_count; i += 4)
 		{
-			vint4 indices[ASTCENC_SIMD_BATCH_WIDTH];
+			ASTCENC_ALIGNAS uint8_t texels[ASTCENC_SIMD_WIDTH];
 
 			for (unsigned int c = 0; c < ASTCENC_SIMD_BATCH_WIDTH; c++)
 			{
 				// Padded tails repeat an existing texel, preserving the partition range
-				indices[c] = vint4(candidates[c]->texels_of_partition[p] + i);
+				std::memcpy(texels + c * 4, candidates[c]->texels_of_partition[p] + i, 4);
 			}
 
-			vint texels = pack_quads(indices);
 			vmask active = lane_ids < countv;
 			lane_ids += vfloat(4.0f);
 
