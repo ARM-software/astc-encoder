@@ -441,13 +441,20 @@ static bool realign_weights_decimated(
 			vfloat4 error_quadraticv = vfloat4::zero();
 
 			// Interpolate the colors to create the diffs
-			unsigned int texels_to_evaluate = di.weight_texel_count[we_idx];
+			unsigned int texels_to_evaluate = di.max_weight_texel_count_simd[we_idx / ASTCENC_SIMD_WIDTH];
 			promise(texels_to_evaluate > 0);
 			for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
 			{
-				unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
+				unsigned int contrib_idx = te_idx * weight_count + we_idx;
+				unsigned int texel = di.weight_texels_tr[contrib_idx];
+				uint8_t tw_int = di.weights_texel_contribs_tr[contrib_idx];
+				if (!tw_int)
+				{
+					// All non-zero weights come first, can break once we reach this.
+					break;
+				}
 
-				float tw_base = static_cast<float>(di.weights_texel_contribs_tr[te_idx][we_idx]);
+				float tw_base = static_cast<float>(tw_int);
 
 				float weight_base = infilled_weights[texel];
 
@@ -513,8 +520,9 @@ static bool realign_weights_decimated(
 				// Integer weights and interpolation coefficients make this update exact
 				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
 				{
-					unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
-					float contrib = static_cast<float>(di.weights_texel_contribs_tr[te_idx][we_idx]);
+					unsigned int contrib_idx = te_idx * weight_count + we_idx;
+					unsigned int texel = di.weight_texels_tr[contrib_idx];
+					float contrib = static_cast<float>(di.weights_texel_contribs_tr[contrib_idx]);
 					infilled_weights[texel] += weight_delta * contrib;
 				}
 			}

@@ -569,6 +569,7 @@ bool realign_final_weights_unorm8(
 	vint4 u8_control = prepare_unorm8_rounding(true);
 	vmask4 plane_mask = vint4::lane_id() == vint4(scb.plane2_component);
 	bool is_adjusted = false;
+	unsigned int weight_count = di.weight_count;
 
 	for (unsigned int pl_idx = 0; pl_idx <= bm.is_dual_plane; pl_idx++)
 	{
@@ -589,7 +590,7 @@ bool realign_final_weights_unorm8(
 			}
 		}
 
-		for (unsigned int we_idx = 0; we_idx < di.weight_count; we_idx++)
+		for (unsigned int we_idx = 0; we_idx < weight_count; we_idx++)
 		{
 			int uqw = dec_weights_uquant[we_idx];
 			int prev_and_next = qat.prev_next_values[uqw];
@@ -597,12 +598,20 @@ bool realign_final_weights_unorm8(
 				0, (prev_and_next & 0xFF) - uqw, ((prev_and_next >> 8) & 0xFF) - uqw
 			};
 			vfloat4 error_sums[3] { vfloat4::zero(), vfloat4::zero(), vfloat4::zero() };
-			unsigned int texels_to_evaluate = di.weight_texel_count[we_idx];
-			for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
+			unsigned int max_texel_count = di.max_weight_texel_count_simd[we_idx / ASTCENC_SIMD_WIDTH];
+			unsigned int texels_evaluated = 0;
+			for (; texels_evaluated < max_texel_count; texels_evaluated++)
 			{
-				unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
+				unsigned int contrib_idx = texels_evaluated * weight_count + we_idx;
+				int contrib = di.weights_texel_contribs_tr[contrib_idx];
+				if (contrib == 0)
+				{
+					// Zero contributions mark the start of padding for this weight
+					break;
+				}
+
+				unsigned int texel = di.weight_texels_tr[contrib_idx];
 				unsigned int partition = pi.partition_of_texel[texel];
-				int contrib = di.weights_texel_contribs_tr[te_idx][we_idx];
 				vfloat4 orig_color = blk.texel(texel);
 				for (unsigned int trial = 0; trial < 3; trial++)
 				{
@@ -630,11 +639,12 @@ bool realign_final_weights_unorm8(
 			{
 				is_adjusted = true;
 				dec_weights_uquant[we_idx] = static_cast<uint8_t>(uqw + uqw_diffs[best_trial]);
-				for (unsigned int te_idx = 0; te_idx < texels_to_evaluate; te_idx++)
+				for (unsigned int te_idx = 0; te_idx < texels_evaluated; te_idx++)
 				{
-					unsigned int texel = di.weight_texels_tr[te_idx][we_idx];
+					unsigned int contrib_idx = te_idx * weight_count + we_idx;
+					unsigned int texel = di.weight_texels_tr[contrib_idx];
 					infilled_weights[texel] += uqw_diffs[best_trial] *
-					                           di.weights_texel_contribs_tr[te_idx][we_idx];
+					                           di.weights_texel_contribs_tr[contrib_idx];
 				}
 			}
 		}
