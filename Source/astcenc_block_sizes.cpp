@@ -309,11 +309,6 @@ static void init_decimation_info_2d(
 		di.weight_contrib_sums[i] = 0.0f;
 		di.weight_contrib_squared_sums[i] = 0.0f;
 	}
-
-	for (unsigned int i = 0; i < weights_per_block; i++)
-	{
-		weight_texel_count[i] = 0;
-	}
 #endif
 
 	uint8_t max_texel_weight_count = 0;
@@ -483,11 +478,6 @@ static void init_decimation_info_3d(
 	{
 		di.weight_contrib_sums[i] = 0.0f;
 		di.weight_contrib_squared_sums[i] = 0.0f;
-	}
-
-	for (unsigned int i = 0; i < weights_per_block; i++)
-	{
-		weight_texel_count[i] = 0;
 	}
 #endif
 
