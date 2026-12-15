@@ -57,7 +57,7 @@
 
 // Declare the table accessor exported by every variant linked in
 #define ASTCENC_DISPATCH_VARIANT(vns, vname, visa) \
-	extern "C" const astcenc_dispatch *ASTCENC_DISPATCH_GET(vns)();
+	extern "C" const astcenc_dispatch* ASTCENC_DISPATCH_GET(vns)();
 ASTCENC_DISPATCH_VARIANTS
 #undef ASTCENC_DISPATCH_VARIANT
 
@@ -244,14 +244,14 @@ namespace
 	 * @return The selected variant, or @c nullptr if no linked variant can run on
 	 *         this host.
 	 */
-	const astcenc_dispatch *select_variant()
+	const astcenc_dispatch* select_variant()
 	{
 		astcenc_dispatch_isa host_isa = detect_host_isa();
-		const astcenc_dispatch *best = nullptr;
+		const astcenc_dispatch* best = nullptr;
 
 #define ASTCENC_DISPATCH_VARIANT(vns, vname, visa)                       \
 	{                                                                    \
-		const astcenc_dispatch *candidate = ASTCENC_DISPATCH_GET(vns)(); \
+		const astcenc_dispatch* candidate = ASTCENC_DISPATCH_GET(vns)(); \
 		if ((candidate->isa <= host_isa) &&                              \
 			((best == nullptr) || (candidate->isa > best->isa)))         \
 		{                                                                \
@@ -269,18 +269,18 @@ namespace
 	 *
 	 * @return The selected variant, or @c nullptr if no linked variant can run.
 	 */
-	const astcenc_dispatch *variant()
+	const astcenc_dispatch* variant()
 	{
 		// Thread-safe initialization on first use, guaranteed by the language
-		static const astcenc_dispatch *selected = select_variant();
+		static const astcenc_dispatch* selected = select_variant();
 		return selected;
 	}
 
 }
 
-extern "C" const char *astcenc_dispatch_isa_name()
+extern "C" const char* astcenc_dispatch_isa_name()
 {
-	const astcenc_dispatch *dispatch = variant();
+	const astcenc_dispatch* dispatch = variant();
 	return dispatch ? dispatch->isa_name : "none supported";
 }
 
@@ -291,9 +291,9 @@ astcenc_error astcenc_config_init(
 	unsigned int block_z,
 	float quality,
 	unsigned int flags,
-	astcenc_config *config)
-{
-	const astcenc_dispatch *dispatch = variant();
+	astcenc_config* config
+) {
+	const astcenc_dispatch* dispatch = variant();
 	if (!dispatch)
 	{
 		return ASTCENC_ERR_NOT_IMPLEMENTED;
@@ -303,84 +303,84 @@ astcenc_error astcenc_config_init(
 }
 
 astcenc_error astcenc_context_alloc(
-	const astcenc_config *config,
+	const astcenc_config* config,
 	size_t thread_count,
-	astcenc_context **context,
-	const astcenc_context *parent_context)
-{
-	const astcenc_dispatch *dispatch = variant();
+	astcenc_context** context,
+	const astcenc_context* parent_context
+) {
+	const astcenc_dispatch* dispatch = variant();
 	if (!dispatch)
 	{
 		return ASTCENC_ERR_NOT_IMPLEMENTED;
 	}
 
-	void *allocated = nullptr;
+	void* allocated = nullptr;
 	astcenc_error status = dispatch->context_alloc(
 		config, thread_count, &allocated, parent_context);
 
-	*context = reinterpret_cast<astcenc_context *>(allocated);
+	*context = reinterpret_cast<astcenc_context*>(allocated);
 	return status;
 }
 
 astcenc_error astcenc_compress_image(
-	astcenc_context *context,
-	astcenc_image *image,
-	const astcenc_swizzle *swizzle,
-	uint8_t *data_out,
+	astcenc_context* context,
+	astcenc_image* image,
+	const astcenc_swizzle* swizzle,
+	uint8_t* data_out,
 	size_t data_len,
-	size_t thread_index)
-{
+	size_t thread_index
+) {
 	return variant()->compress_image(context, image, swizzle, data_out, data_len, thread_index);
 }
 
 astcenc_error astcenc_compress_reset(
-	astcenc_context *context)
-{
+	astcenc_context* context
+) {
 	return variant()->compress_reset(context);
 }
 
 astcenc_error astcenc_compress_cancel(
-	astcenc_context *context)
-{
+	astcenc_context* context
+) {
 	return variant()->compress_cancel(context);
 }
 
 astcenc_error astcenc_decompress_image(
-	astcenc_context *context,
-	const uint8_t *data,
+	astcenc_context* context,
+	const uint8_t* data,
 	size_t data_len,
-	astcenc_image *image_out,
-	const astcenc_swizzle *swizzle,
-	size_t thread_index)
-{
+	astcenc_image* image_out,
+	const astcenc_swizzle* swizzle,
+	size_t thread_index
+) {
 	return variant()->decompress_image(
 		context, data, data_len, image_out, swizzle, thread_index);
 }
 
 astcenc_error astcenc_decompress_reset(
-	astcenc_context *context)
-{
+	astcenc_context* context
+) {
 	return variant()->decompress_reset(context);
 }
 
 void astcenc_context_free(
-	astcenc_context *context)
-{
+	astcenc_context* context
+) {
 	variant()->context_free(context);
 }
 
 astcenc_error astcenc_get_block_info(
-	astcenc_context *context,
+	astcenc_context* context,
 	const uint8_t data[16],
-	astcenc_block_info *info)
-{
+	astcenc_block_info* info
+) {
 	return variant()->get_block_info(context, data, info);
 }
 
-const char *astcenc_get_error_string(
-	astcenc_error status)
-{
-	const astcenc_dispatch *dispatch = variant();
+const char* astcenc_get_error_string(
+	astcenc_error status
+) {
+	const astcenc_dispatch* dispatch = variant();
 	if (!dispatch)
 	{
 		return "ASTCENC_ERR_NOT_IMPLEMENTED";

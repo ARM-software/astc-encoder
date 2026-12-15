@@ -156,6 +156,12 @@ endif()
 
 # If nothing more specific is set then fall back on the compiler's defaults
 if(("${ASTCENC_ARM64_ISA_COUNT}" EQUAL 0) AND ("${ASTCENC_X64_ISA_COUNT}" EQUAL 0) AND (NOT "${ASTCENC_ISA_NONE}"))
+    if(${ASTCENC_ISA_DISPATCH})
+        message(FATAL_ERROR
+            "ASTCENC_ISA_DISPATCH requires at least one backend to select "
+            "between. Dispatch supports none, neon, sse4.1, avx2, and avx512.")
+    endif()
+
     set(ASTCENC_ISA_NATIVE ON)
 endif()
 
