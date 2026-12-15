@@ -183,7 +183,23 @@
 	#define ASTCENC_EXTERN_C
 #endif
 
-#include "astcenc_ns.h"
+/* Namespace control for multi-variant builds, duplicated from astcenc_ns.h
+ * under the same include guard, so that this header stays self-contained for
+ * integrations that vendor it into their own tree. */
+#if !defined(ASTCENC_NS_INCLUDED)
+#define ASTCENC_NS_INCLUDED
+
+#if defined(ASTCENC_NS)
+#define ASTCENC_NS_BEGIN \
+	namespace ASTCENC_NS \
+	{
+#define ASTCENC_NS_END }
+#else
+#define ASTCENC_NS_BEGIN
+#define ASTCENC_NS_END
+#endif
+
+#endif
 
 #if defined(ASTCENC_NS)
 	/* In a variant build the entry points are ordinary namespaced C++ symbols,
