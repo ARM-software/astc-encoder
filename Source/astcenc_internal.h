@@ -34,9 +34,8 @@
 
 #include "astcenc.h"
 #include "astcenc_mathlib.h"
-#include "astcenc_vecmathlib.h"
-
 #include "astcenc_ns.h"
+#include "astcenc_vecmathlib.h"
 
 ASTCENC_NS_BEGIN
 

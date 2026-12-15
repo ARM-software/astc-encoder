@@ -15,7 +15,9 @@
 // under the License.
 // ----------------------------------------------------------------------------
 
-/*
+/**
+ * @brief Application entry point for a runtime dispatch build.
+ *
  * This module contains the command line entry point of a runtime dispatch
  * build. The ISA check veneers used by a single-backend build are not needed,
  * because dispatch only selects a backend that the host can run.
@@ -43,7 +45,7 @@ int astcenc_main(
  */
 int main(
 	int argc,
-	char **argv)
-{
+	char **argv
+) {
 	return astcenc_main(argc, argv);
 }

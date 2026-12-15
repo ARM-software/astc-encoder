@@ -22,8 +22,8 @@
  * for several SIMD ISAs can be linked into one binary without colliding.
  */
 
-#if !defined(ASTCENC_NS_H_INCLUDED)
-#define ASTCENC_NS_H_INCLUDED
+#if !defined(ASTCENC_NS_INCLUDED)
+#define ASTCENC_NS_INCLUDED
 
 #if defined(ASTCENC_NS)
 #define ASTCENC_NS_BEGIN \

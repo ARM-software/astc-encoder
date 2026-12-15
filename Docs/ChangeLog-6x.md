@@ -69,6 +69,10 @@ header from the same release to avoid compatibility issues.
     enabled backend into a single binary and selects one at startup based on
     the SIMD support of the host CPU. Invariance means that the backend which
     is selected does not change the compressed output.
+  * **API Change:** The public `astcenc.h` header now includes a companion
+    header, `astcenc_ns.h`, which holds the namespace control macros used to
+    isolate the backends in a dispatch build. Integrations that vendor the
+    public header into their own tree must copy both files.
 * **Codec library updates:**
   * **Bug fix:** Disable dual-plane encoding at a zero correlation cutoff.
   * **Bug fix:** Preserve HDR endpoint mode bits when quantization rounds down

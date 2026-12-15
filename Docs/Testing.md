@@ -160,8 +160,10 @@ python3 ./Test/astc_test_symbol_isolation.py \
 ```
 
 To check that dispatch returns the results of the backend it selected, compare
-it against the single-backend binaries. Reference binaries can come from any
-build, including one for another architecture, because output is invariant.
+it against the single-backend binaries. Because output is invariant, any
+backend is a valid reference, not just the one that dispatch selects. The
+reference binaries must still run on this host, so build them for the host
+architecture.
 
 ```shell
 python3 ./Test/astc_test_dispatch.py --dispatch build_disp/Source/astcenc \
@@ -169,7 +171,8 @@ python3 ./Test/astc_test_dispatch.py --dispatch build_disp/Source/astcenc \
 ```
 
 Reference binaries that the host cannot run are skipped, so a machine without
-AVX-512 can still test the backends that it does support.
+AVX-512 can still test the backends that it does support. The test fails if
+none of the references can run, rather than passing with nothing compared.
 
 # Running the threading monkey test
 

@@ -31,7 +31,6 @@
 #include <mutex>
 
 #include "astcenc_internal.h"
-
 #include "astcenc_ns.h"
 
 ASTCENC_NS_BEGIN

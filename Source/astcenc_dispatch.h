@@ -15,7 +15,9 @@
 // under the License.
 // ----------------------------------------------------------------------------
 
-/*
+/**
+ * @brief Entry point table declarations for runtime ISA dispatch.
+ *
  * This module declares the table of codec entry points that one namespaced
  * build of the codec exports, and the ISA that a host must support to run it.
  */

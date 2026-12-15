@@ -15,7 +15,9 @@
 // under the License.
 // ----------------------------------------------------------------------------
 
-/*
+/**
+ * @brief Entry point table export for one codec variant.
+ *
  * This module exports the entry point table of one namespaced build of the
  * codec. It is compiled once per variant, with that variant's namespace.
  *

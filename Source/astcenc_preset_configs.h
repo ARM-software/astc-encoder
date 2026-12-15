@@ -31,7 +31,6 @@
 #include <array>
 
 #include "astcenc.h"
-
 #include "astcenc_ns.h"
 
 ASTCENC_NS_BEGIN
