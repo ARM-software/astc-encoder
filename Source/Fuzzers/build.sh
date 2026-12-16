@@ -36,7 +36,7 @@ for source in ./*.cpp; do
       -DASTCENC_SSE=0 \
       -DASTCENC_AVX=0 \
       -DASTCENC_POPCNT=0 \
-      -I. -std=c++17 -mfpmath=sse -msse2 -fno-strict-aliasing -g \
+      -I. -std=c++20 -mfpmath=sse -msse2 -fno-strict-aliasing -g \
       $source \
       -o ${BASE}.o
 done
@@ -49,7 +49,7 @@ for fuzzer in ./Fuzzers/fuzz_*.cpp; do
       -DASTCENC_SSE=0 \
       -DASTCENC_AVX=0 \
       -DASTCENC_POPCNT=0 \
-      -I. -std=c++17 $fuzzer $LIB_FUZZING_ENGINE ./libastcenc.a \
+      -I. -std=c++20 $fuzzer $LIB_FUZZING_ENGINE ./libastcenc.a \
       -o $OUT/$(basename -s .cpp $fuzzer)
 done
 
