@@ -191,7 +191,9 @@ ASTC luminance+alpha endpoint. We can sample this in shader code using the
     vec3 nml;
     nml.xy = texture(...).ga;                // Load normals (range 0 to 1)
     nml.xy = nml.xy * 2.0 - 1.0;             // Unpack normals (range -1 to +1)
-    nml.z = sqrt(1 - dot(nml.xy, nml.xy));   // Compute Z, given unit length
+    float zsq = 1.0 - dot(nml.xy, nml.xy)    // Compute Z^2 (range 0 to 1)
+    nml.z = sqrt(max(zsq, 0.0));             // Compute Z, avoiding negatives
+    nml = normalize(nml)                     // Renormalize the vector
 
 The encoding swizzle and appropriate component weighting is enabled by using
 the `-normal` command line option. If you wish to use a different pair of
