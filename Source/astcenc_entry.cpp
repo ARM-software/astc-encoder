@@ -1501,6 +1501,31 @@ astcenc_error astcenc_decompress_reset(
 	return ASTCENC_SUCCESS;
 }
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
+/**
+ * @brief Reset a block info structure to its baseline header fields.
+ *
+ * @param      ctx    The codec context.
+ * @param      bsd    The block size descriptor.
+ * @param[out] info   The block info structure to reset.
+ */
+static void reset_block_info(
+	const astcenc_contexti& ctx,
+	const block_size_descriptor& bsd,
+	astcenc_block_info* info
+) {
+	std::memset(info, 0, sizeof(*info));
+
+	// Basic info we can always populate
+	info->profile = ctx.config.profile;
+
+	info->block_x = ctx.config.block_x;
+	info->block_y = ctx.config.block_y;
+	info->block_z = ctx.config.block_z;
+	info->texel_count = bsd.texel_count;
+}
+#endif
+
 /* See header for documentation. */
 astcenc_error astcenc_get_block_info(
 	astcenc_context* ctxo,
@@ -1523,18 +1548,11 @@ astcenc_error astcenc_get_block_info(
 	const block_size_descriptor& bsd = *ctx->bsd;
 
 	// Start from a clean slate
-	memset(info, 0, sizeof(*info));
+	reset_block_info(*ctx, bsd, info);
 
-	// Basic info we can always populate
-	info->profile = ctx->config.profile;
-
-	info->block_x = ctx->config.block_x;
-	info->block_y = ctx->config.block_y;
-	info->block_z = ctx->config.block_z;
-	info->texel_count = bsd.texel_count;
-
-	// Check for error blocks first
-	info->is_error_block = scb.block_type == SYM_BTYPE_ERROR;
+	// Check for error blocks first; FP16 constant color blocks are invalid in LDR profiles
+	bool is_ldr_const_f16 = (scb.block_type == SYM_BTYPE_CONST_F16) && ctx->config.is_ldr();
+	info->is_error_block = (scb.block_type == SYM_BTYPE_ERROR) || is_ldr_const_f16;
 	if (info->is_error_block)
 	{
 		return ASTCENC_SUCCESS;
@@ -1546,6 +1564,41 @@ astcenc_error astcenc_get_block_info(
 	if (info->is_constant_block)
 	{
 		return ASTCENC_SUCCESS;
+	}
+
+	// Unpack color endpoints for each active partition before populating remaining metadata,
+	// as HDR endpoints in an LDR profile make the entire block an error block
+	for (size_t i = 0; i < scb.partition_count; i++)
+	{
+		bool rgb_hdr;
+		bool a_hdr;
+		vint4 endpnt[2];
+
+		bool is_partition_valid = unpack_color_endpoints(ctx->config.profile,
+		                                                 scb.color_formats[i],
+		                                                 scb.color_values[i],
+		                                                 &rgb_hdr, &a_hdr,
+		                                                 endpnt[0], endpnt[1]);
+		if (!is_partition_valid)
+		{
+			reset_block_info(*ctx, bsd, info);
+			info->is_error_block = true;
+			return ASTCENC_SUCCESS;
+		}
+
+		// Store the color endpoint mode info
+		info->color_endpoint_modes[i] = scb.color_formats[i];
+		info->is_hdr_block = info->is_hdr_block || rgb_hdr || a_hdr;
+
+		// Store the unpacked and decoded color endpoint
+		vmask4 hdr_mask(rgb_hdr, rgb_hdr, rgb_hdr, a_hdr);
+		for (size_t j = 0; j < 2; j++)
+		{
+			vint4 color_lns = lns_to_sf16(endpnt[j]);
+			vint4 color_unorm = unorm16_to_sf16(endpnt[j]);
+			vint4 datai = select(color_unorm, color_lns, hdr_mask);
+			store(float16_to_float(datai), info->color_endpoints[i][j]);
+		}
 	}
 
 	// Otherwise handle a full block ; known to be valid after conditions above have been checked
@@ -1567,34 +1620,6 @@ astcenc_error astcenc_get_block_info(
 
 	info->color_level_count = get_quant_level(scb.get_color_quant_mode());
 	info->weight_level_count = get_quant_level(bm.get_weight_quant_mode());
-
-	// Unpack color endpoints for each active partition
-	for (size_t i = 0; i < scb.partition_count; i++)
-	{
-		bool rgb_hdr;
-		bool a_hdr;
-		vint4 endpnt[2];
-
-		unpack_color_endpoints(ctx->config.profile,
-		                       scb.color_formats[i],
-		                       scb.color_values[i],
-		                       &rgb_hdr, &a_hdr,
-		                       endpnt[0], endpnt[1]);
-
-		// Store the color endpoint mode info
-		info->color_endpoint_modes[i] = scb.color_formats[i];
-		info->is_hdr_block = info->is_hdr_block || rgb_hdr || a_hdr;
-
-		// Store the unpacked and decoded color endpoint
-		vmask4 hdr_mask(rgb_hdr, rgb_hdr, rgb_hdr, a_hdr);
-		for (size_t j = 0; j < 2; j++)
-		{
-			vint4 color_lns = lns_to_sf16(endpnt[j]);
-			vint4 color_unorm = unorm16_to_sf16(endpnt[j]);
-			vint4 datai = select(color_unorm, color_lns, hdr_mask);
-			store(float16_to_float(datai), info->color_endpoints[i][j]);
-		}
-	}
 
 	// Unpack weights for each texel
 	int weight_plane1[BLOCK_MAX_TEXELS];

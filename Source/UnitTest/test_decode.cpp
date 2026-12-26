@@ -22,6 +22,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
+#include <iterator>
 #include <limits>
 #include <thread>
 
@@ -541,6 +543,162 @@ TEST(decompress, unsupported_hdr_encodings)
 		{
 			status = astcenc_decompress_image(context, block, sizeof(block), &image, &swizzle, 0);
 			EXPECT_EQ(status, expected);
+		}
+
+		astcenc_context_free(context);
+	}
+}
+
+/**
+ * @brief Verify that an error block report zeroes every non-header field.
+ *
+ * @param info      The populated block info structure to verify.
+ * @param profile   The expected decoding color profile.
+ */
+static void expect_error_block_info(
+	const astcenc_block_info& info,
+	astcenc_profile profile
+) {
+	EXPECT_EQ(info.profile, profile);
+	EXPECT_EQ(info.block_x, 4u);
+	EXPECT_EQ(info.block_y, 4u);
+	EXPECT_EQ(info.block_z, 1u);
+	EXPECT_EQ(info.texel_count, 16u);
+	EXPECT_TRUE(info.is_error_block);
+	EXPECT_FALSE(info.is_constant_block);
+	EXPECT_FALSE(info.is_hdr_block);
+	EXPECT_FALSE(info.is_dual_plane_block);
+	EXPECT_EQ(info.partition_count, 0u);
+	EXPECT_EQ(info.partition_index, 0u);
+	EXPECT_EQ(info.dual_plane_component, 0u);
+	EXPECT_EQ(info.color_level_count, 0u);
+	EXPECT_EQ(info.weight_level_count, 0u);
+	EXPECT_EQ(info.weight_x, 0u);
+	EXPECT_EQ(info.weight_y, 0u);
+	EXPECT_EQ(info.weight_z, 0u);
+
+	for (size_t p = 0; p < std::size(info.color_endpoint_modes); p++)
+	{
+		EXPECT_EQ(info.color_endpoint_modes[p], 0u);
+		for (size_t e = 0; e < std::size(info.color_endpoints[p]); e++)
+		{
+			for (size_t c = 0; c < std::size(info.color_endpoints[p][e]); c++)
+			{
+				EXPECT_EQ(info.color_endpoints[p][e][c], 0.0f);
+			}
+		}
+	}
+
+	for (size_t i = 0; i < std::size(info.weight_values_plane1); i++)
+	{
+		EXPECT_EQ(info.weight_values_plane1[i], 0.0f);
+		EXPECT_EQ(info.weight_values_plane2[i], 0.0f);
+		EXPECT_EQ(info.partition_assignment[i], 0u);
+	}
+}
+
+/** @brief Report HDR blocks as errors in astcenc_get_block_info for LDR profiles. */
+TEST(decompress, block_info_unsupported_hdr_encodings)
+{
+	struct block_case
+	{
+		const char* name;
+		uint8_t bytes[16];
+		bool expect_constant;
+		bool expect_hdr;
+		unsigned int expect_partitions;
+		unsigned int expect_cem0;
+		unsigned int expect_cem1;
+	};
+
+	const block_case cases[] {
+		{
+			"const_f16",
+			{ 0xFC, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+			  0x80, 0x3E, 0x60, 0x3F, 0x40, 0x40, 0x00, 0x3C },
+			true, false, 0u, 0u, 0u
+		},
+		{
+			"single_partition_hdr",
+			{ 0x53, 0xE2, 0xAC, 0x61, 0x81, 0x9B, 0x69, 0xF5,
+			  0x34, 0xDA, 0x1D, 0x23, 0xBF, 0xF3, 0xC1, 0xB8 },
+			false, true, 1u, 7u, 0u
+		},
+		{
+			// Partition 0: FMT_LUMINANCE (0); partition 1: FMT_HDR_LUMINANCE_LARGE_RANGE (2).
+			"mixed_ldr_hdr_two_partition",
+			{ 0x42, 0x08, 0x80, 0x00, 0x04, 0x10, 0x04, 0x10,
+			  0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00 },
+			false, true, 2u, 0u, 2u
+		}
+	};
+
+	const astcenc_swizzle swizzle {
+		ASTCENC_SWZ_R, ASTCENC_SWZ_G, ASTCENC_SWZ_B, ASTCENC_SWZ_A
+	};
+
+	const astcenc_profile profiles[] {
+		ASTCENC_PRF_LDR, ASTCENC_PRF_LDR_SRGB, ASTCENC_PRF_HDR_RGB_LDR_A, ASTCENC_PRF_HDR
+	};
+
+	for (auto profile : profiles)
+	{
+		astcenc_config config;
+		astcenc_error status = astcenc_config_init(profile, 4, 4, 1, ASTCENC_PRE_FASTEST,
+		                                           ASTCENC_FLG_DECOMPRESS_ONLY, &config);
+		ASSERT_EQ(status, ASTCENC_SUCCESS);
+
+		astcenc_context* context;
+		status = astcenc_context_alloc(&config, 1, &context, nullptr);
+		ASSERT_EQ(status, ASTCENC_SUCCESS);
+
+		bool is_ldr = (profile == ASTCENC_PRF_LDR) || (profile == ASTCENC_PRF_LDR_SRGB);
+		astcenc_error expected_decode = is_ldr ? ASTCENC_ERR_BAD_BLOCK : ASTCENC_SUCCESS;
+
+		float output[4 * 4 * 4];
+		void* slice = output;
+		astcenc_image image {
+			.dim_x = 4,
+			.dim_y = 4,
+			.dim_z = 1,
+			.data_type = ASTCENC_TYPE_F32,
+			.data = &slice,
+			.row_stride = 0
+		};
+
+		for (const auto& test_case : cases)
+		{
+			SCOPED_TRACE(::testing::Message() << "profile=" << profile << " case=" << test_case.name);
+
+			astcenc_block_info info;
+			std::memset(&info, 0xA5, sizeof(info));
+			status = astcenc_get_block_info(context, test_case.bytes, &info);
+			EXPECT_EQ(status, ASTCENC_SUCCESS);
+
+			astcenc_error decode_status = astcenc_decompress_image(
+				context, test_case.bytes, sizeof(test_case.bytes), &image, &swizzle, 0);
+			EXPECT_EQ(decode_status, expected_decode);
+			EXPECT_EQ(info.is_error_block, decode_status == ASTCENC_ERR_BAD_BLOCK);
+
+			if (is_ldr)
+			{
+				expect_error_block_info(info, profile);
+			}
+			else
+			{
+				EXPECT_FALSE(info.is_error_block);
+				EXPECT_EQ(info.is_constant_block, test_case.expect_constant);
+				EXPECT_EQ(info.is_hdr_block, test_case.expect_hdr);
+				EXPECT_EQ(info.partition_count, test_case.expect_partitions);
+				if (test_case.expect_partitions >= 1u)
+				{
+					EXPECT_EQ(info.color_endpoint_modes[0], test_case.expect_cem0);
+				}
+				if (test_case.expect_partitions >= 2u)
+				{
+					EXPECT_EQ(info.color_endpoint_modes[1], test_case.expect_cem1);
+				}
+			}
 		}
 
 		astcenc_context_free(context);
