@@ -1501,6 +1501,123 @@ astcenc_error astcenc_decompress_reset(
 	return ASTCENC_SUCCESS;
 }
 
+#if !defined(ASTCENC_DECOMPRESS_ONLY)
+/**
+ * @brief Populate encoding metadata for a block in the configured profile.
+ *
+ * @param      config   The codec configuration.
+ * @param      bsd      The block size descriptor.
+ * @param      scb      The decoded block.
+ * @param[out] info     The zero-initialized block metadata to populate.
+ *
+ * @return @c true if the encoding can be described using the current config, @c false otherwise.
+ */
+static bool get_block_encoding_info(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const symbolic_compressed_block& scb,
+	astcenc_block_info& info
+) {
+	if (scb.block_type == SYM_BTYPE_ERROR)
+	{
+		return false;
+	}
+
+	if ((scb.block_type == SYM_BTYPE_CONST_F16) ||
+	    (scb.block_type == SYM_BTYPE_CONST_U16))
+	{
+		if ((scb.block_type == SYM_BTYPE_CONST_F16) && config.is_ldr())
+		{
+			return false;
+		}
+
+		info.is_constant_block = true;
+		return true;
+	}
+
+	unsigned int partition_count = scb.partition_count;
+	const auto& pi = bsd.get_partition_info(partition_count, scb.partition_index);
+
+	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
+	const decimation_info& di = bsd.get_decimation_info(bm.decimation_mode);
+
+	info.weight_x = di.weight_x;
+	info.weight_y = di.weight_y;
+	info.weight_z = di.weight_z;
+
+	info.is_dual_plane_block = bm.is_dual_plane != 0;
+
+	info.partition_count = scb.partition_count;
+	info.partition_index = scb.partition_index;
+	info.dual_plane_component = scb.plane2_component;
+
+	info.color_level_count = get_quant_level(scb.get_color_quant_mode());
+	info.weight_level_count = get_quant_level(bm.get_weight_quant_mode());
+
+	// Unpack color endpoints for each active partition
+	for (size_t i = 0; i < scb.partition_count; i++)
+	{
+		bool rgb_hdr;
+		bool a_hdr;
+		vint4 endpnt[2];
+
+		bool is_partition_valid = unpack_color_endpoints(config.profile,
+		                                                 scb.color_formats[i],
+		                                                 scb.color_values[i],
+		                                                 &rgb_hdr, &a_hdr,
+		                                                 endpnt[0], endpnt[1]);
+
+		info.color_endpoint_modes[i] = scb.color_formats[i];
+
+		// Endpoint decoding fails only for HDR endpoints in an LDR profile, so replace
+		// only this partition's endpoints with the LDR error color
+		if (!is_partition_valid)
+		{
+			info.is_error_block = true;
+			vfloat4 color(1.0f, 0.0f, 1.0f, 1.0f);
+			store(color, info.color_endpoints[i][0]);
+			store(color, info.color_endpoints[i][1]);
+			continue;
+		}
+
+		// Store the decoded endpoint type
+		info.is_hdr_block = info.is_hdr_block || rgb_hdr || a_hdr;
+
+		// Store the unpacked and decoded color endpoint
+		vmask4 hdr_mask(rgb_hdr, rgb_hdr, rgb_hdr, a_hdr);
+		for (size_t j = 0; j < 2; j++)
+		{
+			vint4 color_lns = lns_to_sf16(endpnt[j]);
+			vint4 color_unorm = unorm16_to_sf16(endpnt[j]);
+			vint4 datai = select(color_unorm, color_lns, hdr_mask);
+			store(float16_to_float(datai), info.color_endpoints[i][j]);
+		}
+	}
+
+	// Unpack weights for each texel
+	int weight_plane1[BLOCK_MAX_TEXELS];
+	int weight_plane2[BLOCK_MAX_TEXELS];
+
+	unpack_weights(bsd, scb, di, bm.is_dual_plane, weight_plane1, weight_plane2);
+	for (size_t i = 0; i < bsd.texel_count; i++)
+	{
+		info.weight_values_plane1[i] = static_cast<float>(weight_plane1[i]) * (1.0f / WEIGHTS_TEXEL_SUM);
+		if (info.is_dual_plane_block)
+		{
+			info.weight_values_plane2[i] = static_cast<float>(weight_plane2[i]) * (1.0f / WEIGHTS_TEXEL_SUM);
+		}
+	}
+
+	// Unpack partition assignments for each texel
+	for (size_t i = 0; i < bsd.texel_count; i++)
+	{
+		info.partition_assignment[i] = pi.partition_of_texel[i];
+	}
+
+	return true;
+}
+#endif
+
 /* See header for documentation. */
 astcenc_error astcenc_get_block_info(
 	astcenc_context* ctxo,
@@ -1513,107 +1630,42 @@ astcenc_error astcenc_get_block_info(
 	(void)info;
 	return ASTCENC_ERR_BAD_CONTEXT;
 #else
-	astcenc_contexti* ctx = &ctxo->context;
+	const astcenc_contexti& ctx = ctxo->context;
+	const block_size_descriptor& bsd = *ctx.bsd;
+	const astcenc_config& config = ctx.config;
 
-	// Decode the compressed data into a symbolic form
 	symbolic_compressed_block scb;
-	physical_to_symbolic(*ctx->bsd, data, scb);
+	physical_to_symbolic(bsd, data, scb);
 
-	// Fetch the appropriate partition and decimation tables
-	const block_size_descriptor& bsd = *ctx->bsd;
+	std::memset(info, 0, sizeof(*info));
 
-	// Start from a clean slate
-	memset(info, 0, sizeof(*info));
+	bool is_encodable = get_block_encoding_info(config, bsd, scb, *info);
+	if (!is_encodable)
+	{
+		// Represent invalid encodings as a constant error color
+		info->is_error_block = true;
+		info->is_constant_block = true;
+		info->is_hdr_block = config.is_hdr();
 
-	// Basic info we can always populate
-	info->profile = ctx->config.profile;
+		vfloat4 color(1.0f, 0.0f, 1.0f, 1.0f);
+		if (info->is_hdr_block)
+		{
+			color = vfloat4(error_color_nan());
+		}
 
-	info->block_x = ctx->config.block_x;
-	info->block_y = ctx->config.block_y;
-	info->block_z = ctx->config.block_z;
+		store(color, info->color_endpoints[0][0]);
+		store(color, info->color_endpoints[0][1]);
+	}
+
+	info->profile = config.profile;
+	info->block_x = config.block_x;
+	info->block_y = config.block_y;
+	info->block_z = config.block_z;
 	info->texel_count = bsd.texel_count;
 
-	// Check for error blocks first
-	info->is_error_block = scb.block_type == SYM_BTYPE_ERROR;
 	if (info->is_error_block)
 	{
-		return ASTCENC_SUCCESS;
-	}
-
-	// Check for constant color blocks second
-	info->is_constant_block = scb.block_type == SYM_BTYPE_CONST_F16 ||
-	                          scb.block_type == SYM_BTYPE_CONST_U16;
-	if (info->is_constant_block)
-	{
-		return ASTCENC_SUCCESS;
-	}
-
-	// Otherwise handle a full block ; known to be valid after conditions above have been checked
-	unsigned int partition_count = scb.partition_count;
-	const auto& pi = bsd.get_partition_info(partition_count, scb.partition_index);
-
-	const block_mode& bm = bsd.get_block_mode(scb.block_mode);
-	const decimation_info& di = bsd.get_decimation_info(bm.decimation_mode);
-
-	info->weight_x = di.weight_x;
-	info->weight_y = di.weight_y;
-	info->weight_z = di.weight_z;
-
-	info->is_dual_plane_block = bm.is_dual_plane != 0;
-
-	info->partition_count = scb.partition_count;
-	info->partition_index = scb.partition_index;
-	info->dual_plane_component = scb.plane2_component;
-
-	info->color_level_count = get_quant_level(scb.get_color_quant_mode());
-	info->weight_level_count = get_quant_level(bm.get_weight_quant_mode());
-
-	// Unpack color endpoints for each active partition
-	for (size_t i = 0; i < scb.partition_count; i++)
-	{
-		bool rgb_hdr;
-		bool a_hdr;
-		vint4 endpnt[2];
-
-		unpack_color_endpoints(ctx->config.profile,
-		                       scb.color_formats[i],
-		                       scb.color_values[i],
-		                       &rgb_hdr, &a_hdr,
-		                       endpnt[0], endpnt[1]);
-
-		// Store the color endpoint mode info
-		info->color_endpoint_modes[i] = scb.color_formats[i];
-		info->is_hdr_block = info->is_hdr_block || rgb_hdr || a_hdr;
-
-		// Store the unpacked and decoded color endpoint
-		vmask4 hdr_mask(rgb_hdr, rgb_hdr, rgb_hdr, a_hdr);
-		for (size_t j = 0; j < 2; j++)
-		{
-			vint4 color_lns = lns_to_sf16(endpnt[j]);
-			vint4 color_unorm = unorm16_to_sf16(endpnt[j]);
-			vint4 datai = select(color_unorm, color_lns, hdr_mask);
-			store(float16_to_float(datai), info->color_endpoints[i][j]);
-		}
-	}
-
-	// Unpack weights for each texel
-	int weight_plane1[BLOCK_MAX_TEXELS];
-	int weight_plane2[BLOCK_MAX_TEXELS];
-
-	unpack_weights(bsd, scb, di, bm.is_dual_plane, weight_plane1, weight_plane2);
-	for (size_t i = 0; i < bsd.texel_count; i++)
-	{
-		info->weight_values_plane1[i] = static_cast<float>(weight_plane1[i]) * (1.0f / WEIGHTS_TEXEL_SUM);
-		if (info->is_dual_plane_block)
-		{
-			info->weight_values_plane2[i] = static_cast<float>(weight_plane2[i]) * (1.0f / WEIGHTS_TEXEL_SUM);
-		}
-	}
-
-	// Unpack partition assignments for each texel
-	for (size_t i = 0; i < bsd.texel_count; i++)
-	{
-		info->partition_assignment[i] = pi.partition_of_texel[i];
+		return ASTCENC_ERR_BAD_BLOCK;
 	}
 
 	return ASTCENC_SUCCESS;
