@@ -2020,8 +2020,18 @@ static void apply_1d_convolution_3d(
 	int direction
 ) {
 	int radius = filter.radius;
+	int num_taps = 2 * radius + 1;
 	size_t radius_u = filter.radius;
 	const float* coeffs = filter.coeffs + radius;
+	constexpr int max_filter_taps = static_cast<int>(sizeof(filter_kernel::coeffs) / sizeof(filter_kernel::coeffs[0]));
+	assert(radius >= 0 && num_taps <= max_filter_taps);
+
+	// Pre-broadcast kernel weights once for all rows and slices.
+	vfloat vweights[max_filter_taps];
+	for (int t = 0; t < num_taps; t++)
+	{
+		vweights[t] = vfloat(filter.coeffs[t]);
+	}
 
 	if (direction == 0)
 	{
@@ -2037,55 +2047,102 @@ static void apply_1d_convolution_3d(
 
 		// From this, compute safe region width (clamps at 0).
 		size_t safe_width = xdim - astc::min(excluded_region_width, xdim);
+		size_t safe_end = radius_u + safe_width;
+		size_t num_rows = ydim * zdim;
 
 		// Can process Y and Z in one loop, we only care about horizontal scan lines.
-		for (size_t yz = 0; yz < ydim * zdim; yz++)
+		for (size_t yz = 0; yz < num_rows; yz++)
 		{
-			// NOTE: no x++ (intentional!) - see inside of loop
-			for (size_t x = 0; x < xdim; )
+			size_t row_base = yz * xdim;
+			const float* row_in = input + row_base;
+			float* row_out = output + row_base;
+			size_t x = 0;
+
+			if (safe_width > 0)
 			{
-				size_t pixel_index = yz * xdim + x;
-
-				// Unsigned subtract makes one-sided test work:
-				if ((x - radius_u) < safe_width)
+				// Left border: sx = x + k is in [0, x + radius], always < xdim.
+				for (; x < radius_u; x++)
 				{
-					// We're in the safe region, can process ASTCENC_SIMD_WIDTH pixels
-					// at once and don't need to worry about re-normalizing
-					vfloat sum = vfloat::zero();
-					for (int k = -radius; k <= radius; k++)
-					{
-						vfloat weight(coeffs[k]);
-						sum += weight * vfloat(input + (pixel_index + k));
-					}
-
-					store(sum, output + pixel_index);
-					x += ASTCENC_SIMD_WIDTH;
-				}
-				else
-				{
-					// Near boundary, work one pixel at a time.
 					float sum = 0.0f;
 					float weight_sum = 0.0f;
 
-					for (int k = -radius; k <= radius; k++)
+					for (int k = -static_cast<int>(x); k <= radius; k++)
 					{
-						// Compute displaced position. Negatives wrap around,
-						// which shows up as >=width below.
-						size_t sx = x + k;
-
-						if (sx < xdim)
-						{
-							float weight = coeffs[k];
-							weight_sum += weight;
-							sum += weight * input[pixel_index + k];
-						}
+						float weight = coeffs[k];
+						weight_sum += weight;
+						sum += weight * row_in[x + k];
 					}
 
-					// Normalize by the actual sum of kernel weights used
-					sum /= weight_sum;
-					output[pixel_index] = sum;
+					row_out[x] = sum / weight_sum;
+				}
 
-					x++;
+				// Interior branchless SIMD region.
+				for (; x < safe_end; x += ASTCENC_SIMD_WIDTH)
+				{
+					vfloat sum = vfloat::zero();
+					const float* src = row_in + (x - radius_u);
+
+					for (int t = 0; t < num_taps; t++)
+					{
+						sum += vweights[t] * vfloat(src + t);
+					}
+
+					store(sum, row_out + x);
+				}
+
+				// Interior scalar tail before the right border (safe_end <= x < xdim - radius_u).
+				size_t right_border = xdim - radius_u;
+				for (; x < right_border; x++)
+				{
+					float sum = 0.0f;
+					float weight_sum = 0.0f;
+					const float* src = row_in + (x - radius_u);
+
+					for (int t = 0; t < num_taps; t++)
+					{
+						float weight = filter.coeffs[t];
+						weight_sum += weight;
+						sum += weight * src[t];
+					}
+
+					row_out[x] = sum / weight_sum;
+				}
+
+				// Right border: sx = x + k is in [x - radius, xdim - 1], always >= 0.
+				for (; x < xdim; x++)
+				{
+					float sum = 0.0f;
+					float weight_sum = 0.0f;
+					int k_max = static_cast<int>(xdim - 1 - x);
+
+					for (int k = -radius; k <= k_max; k++)
+					{
+						float weight = coeffs[k];
+						weight_sum += weight;
+						sum += weight * row_in[x + k];
+					}
+
+					row_out[x] = sum / weight_sum;
+				}
+			}
+			else
+			{
+				// Narrow row: entire row uses clamped scalar boundary handling.
+				for (; x < xdim; x++)
+				{
+					float sum = 0.0f;
+					float weight_sum = 0.0f;
+					int k_min = -static_cast<int>(astc::min(x, radius_u));
+					int k_max = static_cast<int>(astc::min(xdim - 1 - x, radius_u));
+
+					for (int k = k_min; k <= k_max; k++)
+					{
+						float weight = coeffs[k];
+						weight_sum += weight;
+						sum += weight * row_in[x + k];
+					}
+
+					row_out[x] = sum / weight_sum;
 				}
 			}
 		}
@@ -2093,7 +2150,7 @@ static void apply_1d_convolution_3d(
 	else
 	{
 		// Direction is Y or Z
-		intptr_t stride = (direction == 1) ? xdim : xdim * ydim;
+		intptr_t stride = (direction == 1) ? static_cast<intptr_t>(xdim) : static_cast<intptr_t>(xdim * ydim);
 		size_t max_in_dir = (direction == 1) ? (ydim - 1) : (zdim - 1);
 
 		// Clear input padding
@@ -2110,34 +2167,58 @@ static void apply_1d_convolution_3d(
 				int k0 = -static_cast<int>(astc::min(pos_in_dir, radius_u));
 				int k1 = static_cast<int>(astc::min(max_in_dir - pos_in_dir, radius_u));
 
-				// If we cut off pixels, determine normalization factor
-				vfloat overall_scale(1.0f);
-				if (k0 != -radius || k1 != radius)
+				// Process the pixels
+				// this runs off the ends of scan lines but input != output and both
+				// have padding (that we just initialized to zero), so this is OK.
+				size_t row_index = (z * ydim + y) * xdim;
+				const float* base_src = input + row_index + k0 * stride;
+				float* row_out = output + row_index;
+
+				if (k0 == -radius && k1 == radius)
+				{
+					// Unclipped interior slice: omit multiplying by 1.0f.
+					// Peel the last tap so src never steps past the end of the buffer.
+					for (size_t x = 0; x < xdim; x += ASTCENC_SIMD_WIDTH)
+					{
+						vfloat sum = vfloat::zero();
+						const float* src = base_src + x;
+
+						for (int t = 0; t < num_taps - 1; t++)
+						{
+							sum = sum + vweights[t] * vfloat(src);
+							src += stride;
+						}
+
+						sum = sum + vweights[num_taps - 1] * vfloat(src);
+						store(sum, row_out + x);
+					}
+				}
+				else
 				{
 					float kernel_sum = 0.0f;
 					for (int k = k0; k <= k1; k++)
 					{
 						kernel_sum += coeffs[k];
 					}
-					overall_scale = vfloat(1.0f / kernel_sum);
-				}
+					vfloat overall_scale(1.0f / kernel_sum);
+					int t0 = k0 + radius;
+					int t1 = k1 + radius;
 
-				// Process the pixels
-				// this runs off the ends of scan lines but input != output and both
-				// have padding (that we just initialized to zero), so this is OK.
-				size_t row_index = (z * ydim + y) * xdim;
-				for (size_t x = 0; x < xdim; x += ASTCENC_SIMD_WIDTH)
-				{
-					vfloat sum = vfloat::zero();
-					size_t pixel_index = row_index + x;
-
-					for (int k = k0; k <= k1; k++)
+					// Peel the last tap so src never steps past the end of the buffer.
+					for (size_t x = 0; x < xdim; x += ASTCENC_SIMD_WIDTH)
 					{
-						vfloat weight(coeffs[k]);
-						sum = sum + weight * vfloat(input + pixel_index + k * stride);
-					}
+						vfloat sum = vfloat::zero();
+						const float* src = base_src + x;
 
-					store(overall_scale * sum, output + pixel_index);
+						for (int t = t0; t < t1; t++)
+						{
+							sum = sum + vweights[t] * vfloat(src);
+							src += stride;
+						}
+
+						sum = sum + vweights[t1] * vfloat(src);
+						store(overall_scale * sum, row_out + x);
+					}
 				}
 			}
 		}
