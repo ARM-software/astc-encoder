@@ -744,8 +744,8 @@ static void decompress_symbolic_block_raw(
 
 	if (scb.block_type != SYM_BTYPE_NONCONST)
 	{
-		// Error and constant blocks output the same value for every texel
-		// for error and SYM_BTYPE_CONST_F16 blocks (which are not legal in the profiles this
+		// Error and constant blocks output the same value for every texel for error
+		// and SYM_BTYPE_CONST_F16 blocks (which are not legal in the profiles this
 		// module supports), produce values far outside the nominal [0,65535] range.
 		vfloat4 color(-65536.0f);
 
