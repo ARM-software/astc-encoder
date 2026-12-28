@@ -2084,7 +2084,24 @@ void compress_block(
 		else
 		{
 			symbolic_compressed_block scb;
-			scb.block_type = SYM_BTYPE_ERROR;
+			vfloat4 color = clamp(0.0f, 65535.0f, blk.data_mean);
+			if (ctx.config.is_hdr())
+			{
+				vint4 color_f16 = lns_to_sf16(float_to_int(color));
+				if (decode_mode == ASTCENC_PRF_HDR_RGB_LDR_A)
+				{
+					vint4 alpha_f16 = float_to_float16(color / 65535.0f);
+					color_f16.set_lane<3>(alpha_f16.lane<3>());
+				}
+				scb.block_type = SYM_BTYPE_CONST_F16;
+				store(color_f16, scb.constant_color);
+			}
+			else
+			{
+				scb.block_type = SYM_BTYPE_CONST_U16;
+				vint4 color_u16 = float_to_int_rtn(color);
+				store(color_u16, scb.constant_color);
+			}
 			symbolic_to_physical(bsd, scb, restricted_pcb);
 		}
 	}
