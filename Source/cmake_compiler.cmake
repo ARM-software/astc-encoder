@@ -95,6 +95,21 @@ function(astcenc_set_compiler_options ASTCENC_TARGET_NAME ASTCENC_ISA_SIMD ASTCE
             # Use pthreads on Linux/macOS
             $<$<PLATFORM_ID:Linux,Darwin>:-pthread>)
 
+    # Exploit mitigations for Linux builds, which load untrusted image files.
+    # Not used with sanitizers, and Fortify needs an optimized build.
+    set(is_hardened "$<AND:$<PLATFORM_ID:Linux>,${is_gnu_fe},$<NOT:$<BOOL:${ASTCENC_ASAN}>>,$<NOT:$<BOOL:${ASTCENC_TSAN}>>>")
+    set(is_fortified "$<AND:${is_hardened},$<CONFIG:Release,RelWithDebInfo,MinSizeRel>>")
+
+    target_compile_options(${ASTCENC_TARGET_NAME}
+        PRIVATE
+            $<${is_hardened}:-fstack-protector-strong>
+            $<${is_fortified}:-U_FORTIFY_SOURCE>
+            $<${is_fortified}:-D_FORTIFY_SOURCE=3>)
+
+    target_link_options(${ASTCENC_TARGET_NAME}
+        PRIVATE
+            $<${is_hardened}:-Wl,-z,relro,-z,now>)
+
     if(${ASTCENC_ASAN})
         target_compile_options(${ASTCENC_TARGET_NAME}
             PRIVATE
