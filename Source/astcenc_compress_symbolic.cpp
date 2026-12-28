@@ -1950,6 +1950,46 @@ static ASTCENC_NO_INLINE void realign_final_block(
 	}
 }
 
+/**
+ * @brief Encode a constant-color block from the mean in the compression color space.
+ *
+ * @param      config   The compressor configuration.
+ * @param      bsd      The block size descriptor.
+ * @param      blk      The source image block.
+ * @param[out] pcb      The physical compressed block output.
+ */
+static void encode_average_color_block(
+	const astcenc_config& config,
+	const block_size_descriptor& bsd,
+	const image_block& blk,
+	uint8_t pcb[16]
+) {
+	symbolic_compressed_block scb;
+	scb.partition_count = 0;
+	vfloat4 color = clamp(0.0f, 65535.0f, blk.data_mean);
+	if (config.is_hdr())
+	{
+		// Convert the LNS mean back to FP16, keeping LDR alpha in linear space
+		vint4 color_f16 = lns_to_sf16(float_to_int(color));
+		if (config.profile == ASTCENC_PRF_HDR_RGB_LDR_A)
+		{
+			vint4 alpha_f16 = float_to_float16(color / 65535.0f);
+			color_f16.set_lane<3>(alpha_f16.lane<3>());
+		}
+
+		scb.block_type = SYM_BTYPE_CONST_F16;
+		store(color_f16, scb.constant_color);
+	}
+	else
+	{
+		scb.block_type = SYM_BTYPE_CONST_U16;
+		vint4 color_u16 = float_to_int_rtn(color);
+		store(color_u16, scb.constant_color);
+	}
+
+	symbolic_to_physical(bsd, scb, pcb);
+}
+
 /* See header for documentation. */
 void compress_block(
 	const astcenc_contexti& ctx,
@@ -2083,9 +2123,7 @@ void compress_block(
 		}
 		else
 		{
-			symbolic_compressed_block scb;
-			scb.block_type = SYM_BTYPE_ERROR;
-			symbolic_to_physical(bsd, scb, restricted_pcb);
+			encode_average_color_block(ctx.config, bsd, blk, restricted_pcb);
 		}
 	}
 
@@ -2274,32 +2312,9 @@ void compress_block(
 	}
 
 END_OF_TESTS:
-	// Replace any remaining error block with the mean color in the compression color space
 	if (results.get_count() == 0)
 	{
-		symbolic_compressed_block scb;
-		vfloat4 color = clamp(0.0f, 65535.0f, blk.data_mean);
-		if (ctx.config.is_hdr())
-		{
-			// Convert the LNS mean back to FP16, keeping LDR alpha in linear space
-			vint4 color_f16 = lns_to_sf16(float_to_int(color));
-			if (decode_mode == ASTCENC_PRF_HDR_RGB_LDR_A)
-			{
-				vint4 alpha_f16 = float_to_float16(color / 65535.0f);
-				color_f16.set_lane<3>(alpha_f16.lane<3>());
-			}
-
-			scb.block_type = SYM_BTYPE_CONST_F16;
-			store(color_f16, scb.constant_color);
-		}
-		else
-		{
-			scb.block_type = SYM_BTYPE_CONST_U16;
-			vint4 color_u16 = float_to_int_rtn(color);
-			store(color_u16, scb.constant_color);
-		}
-
-		symbolic_to_physical(bsd, scb, pcb);
+		encode_average_color_block(ctx.config, bsd, blk, pcb);
 		return;
 	}
 
