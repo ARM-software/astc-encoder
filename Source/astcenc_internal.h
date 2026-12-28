@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -2563,6 +2564,18 @@ void compress_block(
 	uint8_t pcb[16],
 	uint8_t* restricted_pcb,
 	compression_working_buffers& tmpbuf);
+
+/**
+ * @brief Return an FP32 NaN value for use in error colors.
+ *
+ * This NaN encoding will turn into 0xFFFF when converted to an FP16 NaN.
+ *
+ * @return The float color value.
+ */
+static inline float error_color_nan()
+{
+	return std::bit_cast<float>(0xFFFFE000u);
+}
 
 /**
  * @brief Decompress a symbolic block into an image block.

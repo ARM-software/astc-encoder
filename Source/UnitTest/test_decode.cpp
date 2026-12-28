@@ -400,7 +400,7 @@ TEST(decompress, self_decompress_unsupported_partition)
 	astcenc_context_free(context);
 }
 
-/** @brief Report malformed blocks without confusing valid magenta content with error colors. */
+/** @brief Report malformed blocks and populate their error colors. */
 TEST(decompress, invalid_blocks)
 {
 	const uint8_t invalid_data[][16] {
@@ -434,6 +434,40 @@ TEST(decompress, invalid_blocks)
 		astcenc_context* context;
 		status = astcenc_context_alloc(&config, 1, &context, nullptr);
 		ASSERT_EQ(status, ASTCENC_SUCCESS);
+
+		for (const auto& data : invalid_data)
+		{
+			astcenc_block_info info;
+			status = astcenc_get_block_info(context, data, &info);
+			EXPECT_EQ(status, ASTCENC_ERR_BAD_BLOCK);
+			EXPECT_EQ(info.profile, profile);
+			EXPECT_EQ(info.block_x, 4u);
+			EXPECT_EQ(info.block_y, 4u);
+			EXPECT_EQ(info.block_z, 1u);
+			EXPECT_EQ(info.texel_count, 16u);
+			EXPECT_TRUE(info.is_error_block);
+			EXPECT_TRUE(info.is_constant_block);
+			EXPECT_EQ(info.partition_count, 0u);
+
+			bool is_hdr = config.is_hdr();
+			EXPECT_EQ(info.is_hdr_block, is_hdr);
+			const float magenta[] { 1.0f, 0.0f, 1.0f, 1.0f };
+			for (const auto& endpoint : info.color_endpoints[0])
+			{
+				for (size_t i = 0; i < 4; i++)
+				{
+					if (is_hdr)
+					{
+						bool is_nan = std::isnan(endpoint[i]);
+						EXPECT_TRUE(is_nan);
+					}
+					else
+					{
+						EXPECT_EQ(endpoint[i], magenta[i]);
+					}
+				}
+			}
+		}
 
 		uint8_t output_u8[4 * 4 * 4];
 		uint16_t output_f16[4 * 4 * 4];
@@ -541,9 +575,63 @@ TEST(decompress, unsupported_hdr_encodings)
 		{
 			status = astcenc_decompress_image(context, block, sizeof(block), &image, &swizzle, 0);
 			EXPECT_EQ(status, expected);
+
+			astcenc_block_info info;
+			status = astcenc_get_block_info(context, block, &info);
+			EXPECT_EQ(status, expected);
+			bool is_error = config.is_ldr();
+			EXPECT_EQ(info.is_error_block, is_error);
+
+			if (is_error)
+			{
+				const float magenta[] { 1.0f, 0.0f, 1.0f, 1.0f };
+				for (const auto& endpoint : info.color_endpoints[0])
+				{
+					for (size_t i = 0; i < 4; i++)
+					{
+						EXPECT_EQ(endpoint[i], magenta[i]);
+					}
+				}
+			}
 		}
 
 		astcenc_context_free(context);
+	}
+}
+
+/** @brief Preserve the valid partition when an LDR profile rejects the other partition. */
+TEST(decompress, block_info_mixed_endpoint_profiles)
+{
+	// Two partitions with HDR luminance and LDR luminance endpoints, respectively
+	const uint8_t data[16] { 0x13, 0x08, 0x80, 0x10 };
+
+	astcenc_config config;
+	astcenc_error status = astcenc_config_init(ASTCENC_PRF_LDR, 4, 4, 1, ASTCENC_PRE_FASTEST,
+	                                           ASTCENC_FLG_DECOMPRESS_ONLY, &config);
+	ASSERT_EQ(status, ASTCENC_SUCCESS);
+
+	astcenc_context* context;
+	status = astcenc_context_alloc(&config, 1, &context, nullptr);
+	ASSERT_EQ(status, ASTCENC_SUCCESS);
+
+	astcenc_block_info info;
+	status = astcenc_get_block_info(context, data, &info);
+	astcenc_context_free(context);
+
+	EXPECT_EQ(status, ASTCENC_ERR_BAD_BLOCK);
+	EXPECT_TRUE(info.is_error_block);
+	EXPECT_FALSE(info.is_constant_block);
+	EXPECT_EQ(info.partition_count, 2u);
+
+	const float magenta[] { 1.0f, 0.0f, 1.0f, 1.0f };
+	const float black[] { 0.0f, 0.0f, 0.0f, 1.0f };
+	for (size_t endpoint = 0; endpoint < 2; endpoint++)
+	{
+		for (size_t i = 0; i < 4; i++)
+		{
+			EXPECT_EQ(info.color_endpoints[0][endpoint][i], magenta[i]);
+			EXPECT_EQ(info.color_endpoints[1][endpoint][i], black[i]);
+		}
 	}
 }
 

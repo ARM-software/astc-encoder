@@ -147,18 +147,6 @@ void unpack_weights(
 	}
 }
 
-/**
- * @brief Return an FP32 NaN value for use in error colors.
- *
- * This NaN encoding will turn into 0xFFFF when converted to an FP16 NaN.
- *
- * @return The float color value.
- */
-static float error_color_nan()
-{
-	return std::bit_cast<float>(0xFFFFE000u);
-}
-
 /* See header for documentation. */
 bool decompress_symbolic_block(
 	astcenc_profile decode_mode,

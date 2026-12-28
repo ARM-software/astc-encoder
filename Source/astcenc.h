@@ -834,8 +834,13 @@ struct astcenc_image
 /**
  * @brief A block encoding metadata query result.
  *
- * If the block is an error block or a constant color block or an error block all fields other than
- * the profile, block dimensions, and error/constant indicator will be zero.
+ * For a valid constant color block, only the profile, block dimensions, texel count, and constant
+ * indicator are populated. When an encoding cannot be described, the result describes a constant
+ * error color and both the error and constant indicators are set. Both endpoints in slot zero
+ * contain opaque magenta for LDR profiles or NaNs for HDR profiles.
+ *
+ * When the block layout is valid but a partition uses an unsupported endpoint encoding, the
+ * block retains its layout and the affected partition's endpoints contain the error color.
  */
 struct astcenc_block_info
 {
@@ -1084,9 +1089,9 @@ ASTCENC_PUBLIC void astcenc_context_free(
  * @param      data      One block of compressed ASTC data.
  * @param[out] info      The output info structure to populate.
  *
- * @return @c ASTCENC_SUCCESS if the block was decoded, or an error otherwise. Note that this
- *         function will return success even if the block itself was an error block encoding, as the
- *         decode was correctly handled.
+ * @return @c ASTCENC_SUCCESS if the block is valid in the configured profile.
+ *         @c ASTCENC_ERR_BAD_BLOCK if the block contains an invalid encoding for the current
+ *         codec configuration or color profile. Other errors do not populate the result.
  */
 ASTCENC_PUBLIC enum astcenc_error astcenc_get_block_info(
 	struct astcenc_context* context,
