@@ -62,6 +62,43 @@ static uint32_t reverse_bytes_u32(
 }
 
 /**
+ * @brief Check that a file actually contains a claimed number of bytes.
+ *
+ * Image headers declare their payload size independently of the real file
+ * size, so a truncated file can claim a multi-gigabyte payload. Checking
+ * the remaining file length before allocating the payload buffer stops a
+ * tiny corrupt file from forcing a huge zero-filled allocation that is
+ * only rejected when the subsequent read fails.
+ *
+ * @param file    The open file, positioned at the start of the payload.
+ * @param bytes   The claimed payload size in bytes.
+ *
+ * @return @c true if at least @p bytes remain in the file.
+ */
+static bool file_has_remaining_bytes(
+	std::ifstream& file,
+	size_t bytes
+) {
+	std::streampos pos = file.tellg();
+	if (pos < 0)
+	{
+		return false;
+	}
+
+	file.seekg(0, std::ios::end);
+	std::streampos end = file.tellg();
+	file.seekg(pos);
+
+	if (file.fail() || end < pos)
+	{
+		return false;
+	}
+
+	std::streamoff remaining = end - pos;
+	return static_cast<size_t>(remaining) >= bytes;
+}
+
+/**
  * @brief Determine the output file name to use for a sliced image write.
  *
  * @param img        The source data for the image.
@@ -1283,6 +1320,12 @@ static astcenc_image_ptr load_ktx_uncompressed_image(
 		return nullptr;
 	}
 
+	if (!file_has_remaining_bytes(file, bytes_per_image))
+	{
+		print_error("ERROR: File read failed '%s'\n", filename);
+		return nullptr;
+	}
+
 	std::unique_ptr<uint8_t[]> buf;
 	try
 	{
@@ -1462,6 +1505,12 @@ bool load_ktx_compressed_image(
 	if (overflow || data_len < size_needed)
 	{
 		print_error("ERROR: Image header corrupt '%s'\n", filename);
+		return true;
+	}
+
+	if (!file_has_remaining_bytes(file, data_len))
+	{
+		print_error("ERROR: File read failed '%s'\n", filename);
 		return true;
 	}
 
@@ -2160,6 +2209,12 @@ static astcenc_image_ptr load_dds_uncompressed_image(
 		return nullptr;
 	}
 
+	if (!file_has_remaining_bytes(file, bytes_per_image))
+	{
+		print_error("ERROR: File read failed '%s'\n", filename);
+		return nullptr;
+	}
+
 	std::unique_ptr<uint8_t[]> buf;
 	try
 	{
@@ -2733,6 +2788,12 @@ bool load_cimage(
 	if (overflow)
 	{
 		print_error("ERROR: Image header corrupt '%s'\n", filename);
+		return true;
+	}
+
+	if (!file_has_remaining_bytes(file, data_size))
+	{
+		print_error("ERROR: File read failed '%s'\n", filename);
 		return true;
 	}
 
