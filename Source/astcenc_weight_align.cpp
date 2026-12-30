@@ -40,29 +40,41 @@
 #include "astcenc_internal.h"
 #include "astcenc_vecmathlib.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <cfloat>
 #include <mutex>
 
-static constexpr unsigned int ANGULAR_STEPS { 32 };
+/** @brief Map each weight quantization level to its number of discrete steps. */
+static constexpr uint8_t steps_for_quant_level[12] {
+	2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32
+};
+
+/** @brief Maximum number of steps evaluated by the angular search. */
+static constexpr unsigned int MAX_ANGULAR_STEPS {
+	steps_for_quant_level[TUNE_MAX_ANGULAR_QUANT]
+};
+
+/** @brief Padded stride of the angular tables and scratch arrays. */
+static constexpr unsigned int ANGULAR_STEPS { std::max(16u, ASTCENC_SIMD_WIDTH) };
 
 static_assert((ANGULAR_STEPS % ASTCENC_SIMD_WIDTH) == 0,
               "ANGULAR_STEPS must be multiple of ASTCENC_SIMD_WIDTH");
 
-static_assert(ANGULAR_STEPS >= 32,
-              "ANGULAR_STEPS must be at least max(steps_for_quant_level)");
+static_assert(ANGULAR_STEPS >= MAX_ANGULAR_STEPS,
+              "ANGULAR_STEPS must be at least TUNE_MAX_ANGULAR_QUANT");
 
 // Store a reduced sin/cos table for 64 possible weight values; this causes slight quality loss
 // compared to using sin() and cos() directly. Must be 2^N.
 static constexpr unsigned int SINCOS_STEPS { 64 };
 
-static const uint8_t steps_for_quant_level[12] {
-	2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32
-};
-
-/** @brief Packed Q9 cosine and biased sine values for integer angle accumulation. */
-ASTCENC_ALIGNAS static int32_t sincos_table[SINCOS_STEPS][ANGULAR_STEPS];
+/**
+ * @brief Packed Q9 cosine and biased sine values for integer angle accumulation.
+ *
+ * Aligned so each subtable fits into a single cache line.
+ */
+alignas(64) static int32_t sincos_table[SINCOS_STEPS][ANGULAR_STEPS];
 
 /** @brief Initialize the angular alignment lookup tables. */
 static void fill_angular_tables()
