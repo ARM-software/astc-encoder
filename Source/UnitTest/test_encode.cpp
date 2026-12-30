@@ -876,4 +876,325 @@ TEST(ise, quant_levels)
 	}
 }
 
+/** @brief Scalar reference for angular weight endpoint selection matching astcenc_weight_align.cpp. */
+static void ref_angular_endpoints(
+	unsigned int weight_count,
+	const float* dec_weight_ideal_value,
+	unsigned int max_quant_level,
+	float low_value[TUNE_MAX_ANGULAR_QUANT + 1],
+	float high_value[TUNE_MAX_ANGULAR_QUANT + 1]
+) {
+	static constexpr unsigned int SINCOS_STEPS = 64;
+	static constexpr uint8_t steps_for_quant_level[12] {
+		2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32
+	};
+
+	unsigned int max_steps = steps_for_quant_level[max_quant_level];
+
+	int isample[BLOCK_MAX_WEIGHTS];
+	float min_w = std::numeric_limits<float>::max();
+	float max_w = -std::numeric_limits<float>::max();
+	for (unsigned int i = 0; i < weight_count; i++)
+	{
+		float w = dec_weight_ideal_value[i];
+		min_w = astc::min(w, min_w);
+		max_w = astc::max(w, max_w);
+		float clamped = astc::clamp(w, 0.0f, 1.0f);
+		isample[i] = astc::flt2int_rtn(clamped * (SINCOS_STEPS - 1.0f));
+	}
+
+	float angular_offsets[32] {};
+	float lowest_weight[32] {};
+	int weight_span[32] {};
+	float error[32] {};
+	float cut_low_err[32] {};
+	float cut_high_err[32] {};
+
+	for (unsigned int s = 0; s < max_steps; s++)
+	{
+		float angle_step = static_cast<float>(s + 1);
+		int32_t anglesum_cos = 0;
+		int32_t anglesum_sin = 0;
+		for (unsigned int j = 0; j < weight_count; j++)
+		{
+			float angle = (2.0f * astc::PI / (SINCOS_STEPS - 1.0f)) * angle_step * static_cast<float>(isample[j]);
+			int sin_value = astc::flt2int_rtn((sinf(angle) + 1.0f) * 511.0f);
+			int cos_value = astc::flt2int_rtn((cosf(angle) + 1.0f) * 511.0f) - 511;
+			anglesum_cos += cos_value;
+			anglesum_sin += sin_value;
+		}
+
+		float ax = static_cast<float>(anglesum_cos);
+		float ay = static_cast<float>(anglesum_sin - static_cast<int32_t>(511 * weight_count));
+		ASTCENC_ALIGNAS float angle_buf[ASTCENC_SIMD_WIDTH];
+		storea(atan2_bounded(vfloat(ay), vfloat(ax)), angle_buf);
+		float angle = angle_buf[0];
+		if (angle != angle)
+		{
+			angle = 0.0f;
+		}
+		angular_offsets[s] = angle * (1.0f / (2.0f * astc::PI));
+
+		float rcp_step = angle_step;
+		float ofs = angular_offsets[s];
+		float minidx = round(vfloat4(min_w * rcp_step - ofs)).lane<0>();
+		float maxidx = round(vfloat4(max_w * rcp_step - ofs)).lane<0>();
+
+		float err_even = 0.0f, low_even = 0.0f, high_even = 0.0f;
+		float err_odd = 0.0f, low_odd = 0.0f, high_odd = 0.0f;
+		for (unsigned int j = 0; j < weight_count; j++)
+		{
+			float sval = dec_weight_ideal_value[j] * rcp_step - ofs;
+			float svalrte = round(vfloat4(sval)).lane<0>();
+			float diff = sval - svalrte;
+			float& e = (j & 1u) ? err_odd : err_even;
+			float& cl = (j & 1u) ? low_odd : low_even;
+			float& ch = (j & 1u) ? high_odd : high_even;
+			e += diff * diff;
+			if (svalrte == minidx)
+			{
+				cl += 0.5f - diff;
+			}
+			if (svalrte == maxidx)
+			{
+				ch += 0.5f + diff;
+			}
+		}
+
+		float errval = err_even + err_odd;
+		float cl_err = (low_even + low_odd) * 2.0f;
+		float ch_err = (high_even + high_odd) * 2.0f;
+		int span = static_cast<int>(maxidx - minidx + 1.0f);
+		span = astc::min(span, static_cast<int>(max_steps + 3));
+		span = astc::max(span, 2);
+
+		float ssize = 1.0f / rcp_step;
+		float errscale = ssize * ssize;
+		lowest_weight[s] = minidx;
+		weight_span[s] = span;
+		error[s] = errval * errscale;
+		cut_low_err[s] = cl_err * errscale;
+		cut_high_err[s] = ch_err * errscale;
+	}
+
+	float best_err[36];
+	int best_step[36];
+	float best_cut[36];
+	for (unsigned int i = 0; i < max_steps + 4; i++)
+	{
+		best_err[i] = ERROR_CALC_DEFAULT;
+		best_step[i] = -1;
+		best_cut[i] = 0.0f;
+	}
+
+	for (unsigned int i = 0; i < max_steps; i++)
+	{
+		int idx = weight_span[i];
+		float e_keep = error[i];
+		float e_low = e_keep + cut_low_err[i];
+		float e_high = e_keep + cut_high_err[i];
+		float e_both = e_low + cut_high_err[i];
+		float e_cut = astc::min(e_low, e_high);
+		float cut_low_flag = (e_cut == e_low) ? 1.0f : 0.0f;
+
+		if (best_err[idx] > e_keep)
+		{
+			best_err[idx] = e_keep;
+			best_step[idx] = static_cast<int>(i);
+			best_cut[idx] = 0.0f;
+		}
+		if (best_err[idx - 1] > e_cut)
+		{
+			best_err[idx - 1] = e_cut;
+			best_step[idx - 1] = static_cast<int>(i);
+			best_cut[idx - 1] = cut_low_flag;
+		}
+		if (best_err[idx - 2] > e_both)
+		{
+			best_err[idx - 2] = e_both;
+			best_step[idx - 2] = static_cast<int>(i);
+			best_cut[idx - 2] = 1.0f;
+		}
+	}
+
+	for (unsigned int i = 0; i <= max_quant_level; i++)
+	{
+		unsigned int q = steps_for_quant_level[i];
+		int bsi = astc::max(0, best_step[q]);
+		float lwi = lowest_weight[bsi] + best_cut[q];
+		float hwi = lwi + static_cast<float>(q) - 1.0f;
+		float stepsize = 1.0f / (1.0f + static_cast<float>(bsi));
+		low_value[i] = (angular_offsets[bsi] + lwi) * stepsize;
+		high_value[i] = (angular_offsets[bsi] + hwi) * stepsize;
+	}
+}
+
+/** @brief Angular endpoint search matches scalar reference across quant levels and edge cases. */
+TEST(weight_align, angular_endpoints_parity)
+{
+	prepare_angular_tables();
+
+	auto bsd = std::make_unique<block_size_descriptor>();
+	ASSERT_TRUE(init_block_size_descriptor(8, 8, 1, true, 1, 1.0f, *bsd));
+
+	auto tmpbuf = std::make_unique<compression_working_buffers>();
+	float (&ideal)[WEIGHTS_MAX_DECIMATION_MODES * BLOCK_MAX_WEIGHTS] = tmpbuf->dec_weights_ideal;
+
+	// Populate distinct patterns across decimation modes:
+	// constant, symmetric (exact cut-low/cut-high ties), tight cluster (missing spans),
+	// out-of-range weights, and deterministic gradients across even and odd weight counts.
+	for (unsigned int dm_idx = 0; dm_idx < bsd->decimation_mode_count_selected; dm_idx++)
+	{
+		unsigned int wcnt = bsd->get_decimation_info(dm_idx).weight_count;
+		float* dst1 = ideal + dm_idx * BLOCK_MAX_WEIGHTS;
+		float* dst2 = dst1 + WEIGHTS_PLANE2_OFFSET;
+
+		for (unsigned int j = 0; j < BLOCK_MAX_WEIGHTS; j++)
+		{
+			dst1[j] = 0.0f;
+		}
+
+		for (unsigned int j = 0; j < wcnt; j++)
+		{
+			unsigned int pattern = dm_idx % 6u;
+			float v1 = 0.0f;
+			if (pattern == 0)
+			{
+				v1 = 0.5f;
+			}
+			else if (pattern == 1)
+			{
+				// Symmetric extremes with paired 25/63 and 38/63 interior weights keep
+				// anglesum_y == 0 (offset == 0) so cut-low and cut-high tie exactly at step 1.
+				if (j == 0)
+				{
+					v1 = 0.0f;
+				}
+				else if (j == 1)
+				{
+					v1 = 1.0f;
+				}
+				else
+				{
+					v1 = (j & 1u) ? (25.0f / 63.0f) : (38.0f / 63.0f);
+				}
+			}
+			else if (pattern == 2)
+			{
+				v1 = 0.48f + 0.04f * (static_cast<float>(j) / static_cast<float>(astc::max(wcnt - 1u, 1u)));
+			}
+			else if (pattern == 3)
+			{
+				v1 = -0.25f + 1.6f * (static_cast<float>(j) / static_cast<float>(astc::max(wcnt - 1u, 1u)));
+			}
+			else if (pattern == 4)
+			{
+				v1 = (j & 1u) ? 0.8f : 0.2f;
+			}
+			else
+			{
+				unsigned int hash = (dm_idx * 131u + j * 37u + 17u) & 255u;
+				v1 = static_cast<float>(hash) / 255.0f;
+			}
+
+			dst1[j] = v1;
+			if (wcnt <= BLOCK_MAX_WEIGHTS_2PLANE)
+			{
+				dst2[j] = 1.0f - v1;
+			}
+		}
+	}
+
+	const unsigned int quant_limits[] {
+		QUANT_2, QUANT_3, QUANT_4, QUANT_5, QUANT_6, QUANT_8, QUANT_10, QUANT_12, QUANT_32
+	};
+
+	for (unsigned int max_quant : quant_limits)
+	{
+		compute_angular_endpoints_1plane(false, *bsd, ideal, max_quant, *tmpbuf);
+
+		unsigned int max_ang_quant = astc::min(max_quant, TUNE_MAX_ANGULAR_QUANT);
+		float ref_low[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1] {};
+		float ref_high[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1] {};
+		for (unsigned int i = 0; i < bsd->decimation_mode_count_selected; i++)
+		{
+			const decimation_mode& dm = bsd->decimation_modes[i];
+			if (!dm.is_ref_1plane(static_cast<quant_method>(max_ang_quant)))
+			{
+				continue;
+			}
+			unsigned int max_prec = astc::min(static_cast<unsigned int>(dm.maxprec_1plane), max_ang_quant);
+			ref_angular_endpoints(
+				bsd->get_decimation_info(i).weight_count,
+				ideal + i * BLOCK_MAX_WEIGHTS,
+				max_prec, ref_low[i], ref_high[i]);
+		}
+
+		for (unsigned int i = 0; i < bsd->block_mode_count_1plane_selected; i++)
+		{
+			const block_mode& bm = bsd->block_modes[i];
+			if (bm.quant_mode > max_quant)
+			{
+				continue;
+			}
+
+			float exp_lo = (bm.quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+			             ? ref_low[bm.decimation_mode][bm.quant_mode] : 0.0f;
+			float exp_hi = (bm.quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+			             ? ref_high[bm.decimation_mode][bm.quant_mode] : 1.0f;
+
+			EXPECT_EQ(tmpbuf->weight_low_value1[i], exp_lo)
+				<< "1plane low mismatch bm=" << i << " q=" << static_cast<int>(bm.quant_mode) << " max_q=" << max_quant;
+			EXPECT_EQ(tmpbuf->weight_high_value1[i], exp_hi)
+				<< "1plane high mismatch bm=" << i << " q=" << static_cast<int>(bm.quant_mode) << " max_q=" << max_quant;
+		}
+
+		compute_angular_endpoints_2planes(*bsd, ideal, max_quant, *tmpbuf);
+
+		float ref_low2[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1] {};
+		float ref_high2[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1] {};
+		for (unsigned int i = 0; i < bsd->decimation_mode_count_selected; i++)
+		{
+			const decimation_mode& dm = bsd->decimation_modes[i];
+			if (!dm.is_ref_2plane(static_cast<quant_method>(max_ang_quant)))
+			{
+				continue;
+			}
+			unsigned int max_prec = astc::min(static_cast<unsigned int>(dm.maxprec_2planes), max_ang_quant);
+			ref_angular_endpoints(
+				bsd->get_decimation_info(i).weight_count,
+				ideal + i * BLOCK_MAX_WEIGHTS,
+				max_prec, ref_low[i], ref_high[i]);
+			ref_angular_endpoints(
+				bsd->get_decimation_info(i).weight_count,
+				ideal + i * BLOCK_MAX_WEIGHTS + WEIGHTS_PLANE2_OFFSET,
+				max_prec, ref_low2[i], ref_high2[i]);
+		}
+
+		for (unsigned int i = bsd->block_mode_count_1plane_selected;
+		     i < bsd->block_mode_count_1plane_2plane_selected; i++)
+		{
+			const block_mode& bm = bsd->block_modes[i];
+			if (bm.quant_mode > max_quant)
+			{
+				continue;
+			}
+
+			float exp_lo1 = (bm.quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+			              ? ref_low[bm.decimation_mode][bm.quant_mode] : 0.0f;
+			float exp_hi1 = (bm.quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+			              ? ref_high[bm.decimation_mode][bm.quant_mode] : 1.0f;
+			float exp_lo2 = (bm.quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+			              ? ref_low2[bm.decimation_mode][bm.quant_mode] : 0.0f;
+			float exp_hi2 = (bm.quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+			              ? ref_high2[bm.decimation_mode][bm.quant_mode] : 1.0f;
+
+			EXPECT_EQ(tmpbuf->weight_low_value1[i], exp_lo1);
+			EXPECT_EQ(tmpbuf->weight_high_value1[i], exp_hi1);
+			EXPECT_EQ(tmpbuf->weight_low_value2[i], exp_lo2);
+			EXPECT_EQ(tmpbuf->weight_high_value2[i], exp_hi2);
+		}
+	}
+}
+
 }
