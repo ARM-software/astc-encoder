@@ -20,6 +20,11 @@
 /**
  * @brief Functions for angular-sum algorithm for weight alignment.
  *
+ * The angular endpoint search is used to find the min/max weight that should be used for a given
+ * quantization level. It is effective but expensive, so we only use it where it has the most value
+ * which is for low quant levels with wide spacing. It is used below TUNE_MAX_ANGULAR_QUANT
+ * (inclusive). Above this we assume the min weight is 0.0f, and the max weight is 1.0f.
+ *
  * This algorithm works as follows:
  * - we compute a complex number P as (cos s*i, sin s*i) for each weight,
  *   where i is the input value and s is a scaling factor based on the spacing between the weights.
@@ -423,6 +428,7 @@ void compute_angular_endpoints_1plane(
 	const block_size_descriptor& bsd,
 	const float* dec_weight_ideal_value,
 	unsigned int max_weight_quant,
+	unsigned int angular_search_limit,
 	compression_working_buffers& tmpbuf
 ) {
 	float (&low_value)[WEIGHTS_MAX_BLOCK_MODES] = tmpbuf.weight_low_value1;
@@ -432,7 +438,7 @@ void compute_angular_endpoints_1plane(
 	float (&high_values)[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1] = tmpbuf.weight_high_values1;
 
 	// Modes above the angular cutoff use fixed bounds and do not need a search
-	unsigned int max_angular_quant = astc::min(max_weight_quant, TUNE_MAX_ANGULAR_QUANT);
+	unsigned int max_angular_quant = astc::min(max_weight_quant, angular_search_limit);
 
 	unsigned int max_decimation_modes = only_always ? bsd.decimation_mode_count_always
 	                                                : bsd.decimation_mode_count_selected;
@@ -447,16 +453,8 @@ void compute_angular_endpoints_1plane(
 
 		unsigned int weight_count = bsd.get_decimation_info(i).weight_count;
 
-		unsigned int max_precision = dm.maxprec_1plane;
-		if (max_precision > TUNE_MAX_ANGULAR_QUANT)
-		{
-			max_precision = TUNE_MAX_ANGULAR_QUANT;
-		}
-
-		if (max_precision > max_weight_quant)
-		{
-			max_precision = max_weight_quant;
-		}
+		unsigned int max_precision = astc::min(static_cast<unsigned int>(dm.maxprec_1plane),
+		                                       max_angular_quant);
 
 		compute_angular_endpoints_for_quant_levels(
 		    weight_count,
@@ -475,7 +473,7 @@ void compute_angular_endpoints_1plane(
 		unsigned int quant_mode = bm.quant_mode;
 		unsigned int decim_mode = bm.decimation_mode;
 
-		if (quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+		if (quant_mode <= max_angular_quant)
 		{
 			low_value[i] = low_values[decim_mode][quant_mode];
 			high_value[i] = high_values[decim_mode][quant_mode];
@@ -493,6 +491,7 @@ void compute_angular_endpoints_2planes(
 	const block_size_descriptor& bsd,
 	const float* dec_weight_ideal_value,
 	unsigned int max_weight_quant,
+	unsigned int angular_search_limit,
 	compression_working_buffers& tmpbuf
 ) {
 	float (&low_value1)[WEIGHTS_MAX_BLOCK_MODES] = tmpbuf.weight_low_value1;
@@ -506,7 +505,7 @@ void compute_angular_endpoints_2planes(
 	float (&high_values2)[WEIGHTS_MAX_DECIMATION_MODES][TUNE_MAX_ANGULAR_QUANT + 1] = tmpbuf.weight_high_values2;
 
 	// Modes above the angular cutoff use fixed bounds and do not need a search
-	unsigned int max_angular_quant = astc::min(max_weight_quant, TUNE_MAX_ANGULAR_QUANT);
+	unsigned int max_angular_quant = astc::min(max_weight_quant, angular_search_limit);
 
 	promise(bsd.decimation_mode_count_selected > 0);
 	for (unsigned int i = 0; i < bsd.decimation_mode_count_selected; i++)
@@ -519,16 +518,8 @@ void compute_angular_endpoints_2planes(
 
 		unsigned int weight_count = bsd.get_decimation_info(i).weight_count;
 
-		unsigned int max_precision = dm.maxprec_2planes;
-		if (max_precision > TUNE_MAX_ANGULAR_QUANT)
-		{
-			max_precision = TUNE_MAX_ANGULAR_QUANT;
-		}
-
-		if (max_precision > max_weight_quant)
-		{
-			max_precision = max_weight_quant;
-		}
+		unsigned int max_precision = astc::min(static_cast<unsigned int>(dm.maxprec_2planes),
+		                                       max_angular_quant);
 
 		compute_angular_endpoints_for_quant_levels(
 		    weight_count,
@@ -549,7 +540,7 @@ void compute_angular_endpoints_2planes(
 		unsigned int quant_mode = bm.quant_mode;
 		unsigned int decim_mode = bm.decimation_mode;
 
-		if (quant_mode <= TUNE_MAX_ANGULAR_QUANT)
+		if (quant_mode <= max_angular_quant)
 		{
 			low_value1[i] = low_values1[decim_mode][quant_mode];
 			high_value1[i] = high_values1[decim_mode][quant_mode];

@@ -421,6 +421,7 @@ static astcenc_error validate_config(
 	config.tune_simple_block_partition_index_limit =
 	    astc::clamp(config.tune_simple_block_partition_index_limit, 1u, BLOCK_MAX_PARTITIONINGS);
 	config.tune_block_mode_limit = astc::clamp(config.tune_block_mode_limit, 1u, 100u);
+	config.tune_angular_search_limit = astc::min(config.tune_angular_search_limit, TUNE_MAX_ANGULAR_QUANT);
 	config.tune_refinement_limit = astc::max(config.tune_refinement_limit, 1u);
 	config.tune_final_refinement_limit = astc::min(config.tune_final_refinement_limit, 2u);
 	config.tune_final_candidate_limit = astc::clamp(
@@ -548,6 +549,7 @@ astcenc_error astcenc_config_init(
 		config.tune_simple_block_partition_index_limit =
 		    (*preset_configs)[start].tune_simple_block_partition_index_limit;
 		config.tune_block_mode_limit = (*preset_configs)[start].tune_block_mode_limit;
+		config.tune_angular_search_limit = (*preset_configs)[start].tune_angular_search_limit;
 		config.tune_refinement_limit = (*preset_configs)[start].tune_refinement_limit;
 		config.tune_final_refinement_limit = (*preset_configs)[start].tune_final_refinement_limit;
 		config.tune_refinement_entry_margin = (*preset_configs)[start].tune_refinement_entry_margin;
@@ -599,6 +601,7 @@ astcenc_error astcenc_config_init(
 		config.tune_4partition_index_limit = LERPI(tune_4partition_index_limit);
 		config.tune_simple_block_partition_index_limit = LERPUI(tune_simple_block_partition_index_limit);
 		config.tune_block_mode_limit = LERPI(tune_block_mode_limit);
+		config.tune_angular_search_limit = LERPUI(tune_angular_search_limit);
 		config.tune_refinement_limit = LERPI(tune_refinement_limit);
 		config.tune_final_refinement_limit = LERPUI(tune_final_refinement_limit);
 		config.tune_refinement_entry_margin = std::lerp(

@@ -167,21 +167,6 @@ static constexpr unsigned int TUNE_MAX_SCB_CANDIDATES { 8 };
  */
 static constexpr unsigned int TUNE_MAX_PARTITIONING_CANDIDATES { 8 };
 
-/**
- * @brief The maximum quant level using full angular endpoint search method.
- *
- * The angular endpoint search is used to find the min/max weight that should
- * be used for a given quantization level. It is effective but expensive, so
- * we only use it where it has the most value - low quant levels with wide
- * spacing. It is used below TUNE_MAX_ANGULAR_QUANT (inclusive). Above this we
- * assume the min weight is 0.0f, and the max weight is 1.0f.
- *
- * Note the angular algorithm is vectorized, and using QUANT_12 exactly fills
- * one 8-wide vector. Decreasing by one doesn't buy much performance, and
- * increasing by one is disproportionately expensive.
- */
-static constexpr unsigned int TUNE_MAX_ANGULAR_QUANT { 7 }; /* QUANT_12 */
-
 static_assert((BLOCK_MAX_TEXELS % ASTCENC_SIMD_WIDTH) == 0,
               "BLOCK_MAX_TEXELS must be multiple of ASTCENC_SIMD_WIDTH");
 
@@ -258,6 +243,9 @@ enum quant_method
 	QUANT_192 = 19,
 	QUANT_256 = 20
 };
+
+/** @brief The highest quantization index supported by the angular endpoint search. */
+static constexpr unsigned int TUNE_MAX_ANGULAR_QUANT { QUANT_12 };
 
 /**
  * @brief The number of levels use by an ASTC quantization method.
@@ -2522,6 +2510,7 @@ void prepare_angular_tables();
  * @param      bsd                      The block size descriptor for the current trial.
  * @param      dec_weight_ideal_value   The ideal decimated unquantized weight values.
  * @param      max_weight_quant         The maximum block mode weight quantization allowed.
+ * @param      angular_search_limit     The highest quantization index to search.
  * @param[out] tmpbuf                   Preallocated scratch buffers for the compressor.
  */
 void compute_angular_endpoints_1plane(
@@ -2529,6 +2518,7 @@ void compute_angular_endpoints_1plane(
 	const block_size_descriptor& bsd,
 	const float* dec_weight_ideal_value,
 	unsigned int max_weight_quant,
+	unsigned int angular_search_limit,
 	compression_working_buffers& tmpbuf);
 
 /**
@@ -2537,12 +2527,14 @@ void compute_angular_endpoints_1plane(
  * @param      bsd                      The block size descriptor for the current trial.
  * @param      dec_weight_ideal_value   The ideal decimated unquantized weight values.
  * @param      max_weight_quant         The maximum block mode weight quantization allowed.
+ * @param      angular_search_limit     The highest quantization index to search.
  * @param[out] tmpbuf                   Preallocated scratch buffers for the compressor.
  */
 void compute_angular_endpoints_2planes(
 	const block_size_descriptor& bsd,
 	const float* dec_weight_ideal_value,
 	unsigned int max_weight_quant,
+	unsigned int angular_search_limit,
 	compression_working_buffers& tmpbuf);
 
 /* ============================================================================

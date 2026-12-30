@@ -690,6 +690,14 @@ struct astcenc_config
 	 */
 	unsigned int tune_final_candidate_limit;
 
+	/**
+	 * @brief The highest weight quantization index using angular endpoint search.
+	 *
+	 * Indices 0 through 7 select 2, 3, 4, 5, 6, 8, 10, and 12 levels respectively. Higher indices
+	 * are clamped to 7. Block modes above the limit use fixed weight bounds of [0, 1].
+	 */
+	unsigned int tune_angular_search_limit;
+
 #if defined(__cplusplus)
 	/**
 	 * @brief Test if the profile uses LDR color.
