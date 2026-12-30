@@ -33,7 +33,7 @@ RGB PSNR. All measurements use LDR linear test mode (-tl) with UNORM8 output,
 regardless of the plot metrics.
 
 Curves connect every measured quality setting. Marker shapes identify the
-named presets at qualities 0, 20, 60, 95, 98, and 100 when those samples are
+named presets at qualities 0, 20, 40, 60, 80, and 100 when those samples are
 present. Separate legends show block size colors and preset marker shapes.
 
 Invocations run serially, with one warmup and up to ten measured runs per case.
@@ -85,9 +85,9 @@ DEFAULT_QUALITIES = (*range(0, 96, 5), *range(96, 101))
 PRESETS = {
     0: ('fastest', 'o'),
     20: ('fast', 'v'),
-    60: ('medium', '^'),
-    95: ('thorough', 's'),
-    98: ('verythorough', 'D'),
+    40: ('medium', '^'),
+    60: ('thorough', 's'),
+    80: ('verythorough', 'D'),
     100: ('exhaustive', 'P'),
 }
 PRESET_MARKER_SIZE = 8

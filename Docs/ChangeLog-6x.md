@@ -39,16 +39,10 @@ header from the same release to avoid compatibility issues.
     using the specified block error color for the ASTC profile in use. The
     command line tool will write the image, emit a warning, and exit with code
     2 for these failures. Functional errors continue to use exit code 1.
-  * **API Change:** Changed `ASTCENC_PRE_FAST` preset to map to numeric quality
-    20 (previously 10). Updated settings increase search effort to improve
-    image quality, but still retain a substantial speed advantage over
-    `ASTCENC_PRE_MEDIUM`.
-  * **API Change:** Changed `ASTCENC_PRE_THOROUGH` preset to map to numeric
-    quality 95 (previously 98).
-  * **API Change:** Changed `ASTCENC_PRE_VERYTHOROUGH` preset to map to
-    numeric quality 98 (previously 99). Updated settings reduce search effort
-    to provide a more even increase in compression time between quality 95 and
-    100.
+  * **API Change:** Named quality presets now use equally spaced effort values
+    of 0 (fastest), 20 (fast), 40 (medium), 60 (thorough), 80 (very thorough),
+    and 100 (exhaustive). Algorithmic effort of each preset has been adjusted
+    to space compression throughput more evenly on a logarithmic scale.
   * **Feature:** Added an AVX-512 SIMD backend to the library, with a
     corresponding command line tool variant operating on 512-bit vectors.
   * **Feature:** Added 128-bit and 256-bit SVE2 backends requiring the BitPerm
