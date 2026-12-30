@@ -97,7 +97,7 @@ function(astcenc_set_compiler_options ASTCENC_TARGET_NAME ASTCENC_ISA_SIMD ASTCE
 
     # Exploit mitigations for Linux builds, which load untrusted image files.
     # Not used with sanitizers, and Fortify needs an optimized build.
-    set(is_hardened "$<AND:$<PLATFORM_ID:Linux>,${is_gnu_fe},$<NOT:$<BOOL:${ASTCENC_ASAN}>>,$<NOT:$<BOOL:${ASTCENC_TSAN}>>>")
+    set(is_hardened "$<AND:$<BOOL:${ASTCENC_HARDENING}>,$<PLATFORM_ID:Linux>,${is_gnu_fe},$<NOT:$<BOOL:${ASTCENC_ASAN}>>,$<NOT:$<BOOL:${ASTCENC_TSAN}>>>")
     set(is_fortified "$<AND:${is_hardened},$<CONFIG:Release,RelWithDebInfo,MinSizeRel>>")
 
     target_compile_options(${ASTCENC_TARGET_NAME}

@@ -262,6 +262,14 @@ Note that we have seen mixed results when compiling the scalar fallback path,
 so we would recommend testing which option works best for the compiler and
 microarchitecture pairing that you are targeting.
 
+### Linux exploit mitigations
+
+Linux builds using GCC or Clang enable exploit mitigations by default:
+position-independent code, the strong stack protector, `_FORTIFY_SOURCE` (for
+optimized builds), and full RELRO. The compiler flags are not added to ASAN or
+TSAN builds. Add `-DASTCENC_HARDENING=OFF` to the CMake command line to use the
+compiler defaults instead.
+
 ### Test builds
 
 We support building unit tests. These use the `googletest` framework, which is

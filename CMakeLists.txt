@@ -59,6 +59,7 @@ option(ASTCENC_CLI "Enable build of astcenc command line tools" ON)
 option(ASTCENC_RDO_SIZE "Enable CLI DEFLATE size reporting using zlib" OFF)
 option(ASTCENC_X86_GATHERS "Enable use of native x86 gathers" ON)
 option(ASTCENC_WERROR "Force builds to treat warnings as errors" ON)
+option(ASTCENC_HARDENING "Enable astcenc builds with exploit mitigations (Linux only)" ON)
 
 set(ASTCENC_CLI_POSTFIX "" CACHE STRING "Custom postfix for command line tool binary names")
 
@@ -164,6 +165,9 @@ if("${CMAKE_SYSTEM_NAME}" STREQUAL "Darwin")
     printopt("Universal bin      " ${ASTCENC_UNIVERSAL_BUILD})
 endif()
 printopt("Invariance         " ${ASTCENC_INVARIANCE})
+if("${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
+    printopt("Hardening          " ${ASTCENC_HARDENING})
+endif()
 if(${ASTCENC_BIG_ENDIAN})
     printopt("Big endian         " ${ASTCENC_BIG_ENDIAN})
 endif()
@@ -176,6 +180,13 @@ printopt("ASAN               " ${ASTCENC_ASAN})
 printopt("TSAN               " ${ASTCENC_TSAN})
 printopt("UBSAN              " ${ASTCENC_UBSAN})
 printopt("Unit tests         " ${ASTCENC_UNITTEST})
+
+# Build position-independent code, and link position-independent executables
+if(ASTCENC_HARDENING AND "${CMAKE_SYSTEM_NAME}" STREQUAL "Linux")
+    include(CheckPIESupported)
+    check_pie_supported()
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # Subcomponents
 add_subdirectory(Source)
