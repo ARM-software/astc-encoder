@@ -248,7 +248,9 @@ if(${ASTCENC_SHAREDLIB})
 
     set_target_properties(${ASTCENC_TARGET}-shared
         PROPERTIES
-            OUTPUT_NAME ${ASTCENC_TARGET})
+            OUTPUT_NAME ${ASTCENC_TARGET}
+            SOVERSION ${astcencoder_VERSION_MAJOR}
+            VERSION ${astcencoder_VERSION})
 
     # Separate the Windows import library and linker PDB from the archive and CLI
     if(WIN32)
