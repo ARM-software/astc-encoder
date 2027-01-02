@@ -1,5 +1,5 @@
-name: Build and test RISC-V
-run-name: Build and test RISC-V PR${{ github.event.number }}
+name: Build and test QEMU
+run-name: Build and test QEMU (RISC-V) PR${{ github.event.number }}
 
 # Separate GitHub Actions workflow to run the RISC-V tests only when the RISC-V
 # SIMD backend changes, because tests rely on QEMU which is much slower than
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   build-ubuntu-riscv-clang:
-    name: Ubuntu RISC-V ${{ matrix.width }}-bit ${{ matrix.backend }} Clang
+    name: Ubuntu RISC-V Clang (${{ matrix.backend }} ${{ matrix.width }}-bit)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -46,21 +46,15 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
-        run: sudo apt-get install imagemagick
+      - name: Install native dependencies
+        run: sudo apt-get install -y imagemagick clang-20 g++-riscv64-linux-gnu qemu-user-static
 
-      - name: Install clang-20 and RISC-V binutils
-        run: sudo apt-get install clang-20 g++-riscv64-linux-gnu
-
-      - name: Install RISC-V qemu
-        run: sudo apt-get install qemu-user-static
-
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt

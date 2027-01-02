@@ -17,7 +17,7 @@ permissions:
 jobs:
 
   build-ubuntu-arm64:
-    name: Ubuntu arm64
+    name: Ubuntu arm64 Clang
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Git checkout
@@ -29,7 +29,7 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
+      - name: Install native dependencies
         run: sudo apt-get install imagemagick
 
       - name: Build release
@@ -48,12 +48,12 @@ jobs:
             build_rel/*.zip
             build_rel/*.zip.sha256
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -71,7 +71,7 @@ jobs:
           ./build_rel/Source/astc_test_image-sve2_128 --hide-passing --test-set Small --repeats 0
 
   build-ubuntu-x64:
-    name: Ubuntu x64
+    name: Ubuntu x86-64 Clang
     runs-on: ubuntu-24.04
     steps:
       - name: Git checkout
@@ -83,7 +83,7 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
+      - name: Install native dependencies
         run: sudo apt-get install imagemagick
 
       - name: Build release
@@ -102,12 +102,12 @@ jobs:
             build_rel/*.zip
             build_rel/*.zip.sha256
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -134,7 +134,7 @@ jobs:
           fi
 
   test-ubuntu-sanitizers:
-    name: Ubuntu ${{ matrix.platform }} Clang (${{ matrix.sanitizer }})
+    name: Ubuntu ${{ matrix.platform_name }} Clang (${{ matrix.sanitizer }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -144,10 +144,12 @@ jobs:
         platform: [arm64, x64]
         include:
           - platform: arm64
+            platform_name: arm64
             runner: ubuntu-24.04-arm
             isa_flags: -DASTCENC_ISA_NONE=ON -DASTCENC_ISA_NEON=ON -DASTCENC_ISA_SVE_128=ON
             encoders: none neon sve_128
           - platform: x64
+            platform_name: x86-64
             runner: ubuntu-24.04
             isa_flags: -DASTCENC_ISA_NONE=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_AVX512=ON
             encoders: none sse4.1 avx2
@@ -163,15 +165,15 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
+      - name: Install native dependencies
         run: sudo apt-get install imagemagick
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -216,7 +218,7 @@ jobs:
           fi
 
   build-macos-universal:
-    name: macOS universal
+    name: macOS universal Clang
     runs-on: macos-26
     steps:
       - name: Git checkout
@@ -249,7 +251,7 @@ jobs:
           fi
 
   build-windows-multi:
-    name: Windows multi
+    name: Windows multi ClangCL
     runs-on: windows-2022
     steps:
       - name: Git checkout
@@ -258,10 +260,10 @@ jobs:
           submodules: 'true'
           persist-credentials: false
 
-      - name: Setup Visual Studio x86_64
+      - name: Set up Visual Studio x86-64
         uses: ilammy/msvc-dev-cmd@v1.13.0
 
-      - name: Build release x64
+      - name: Build release x86-64
         run: |
           mkdir build_rel
           cd build_rel
@@ -271,7 +273,7 @@ jobs:
           msbuild INSTALL.vcxproj -property:Configuration=Release
         shell: cmd
 
-      - name: Setup Visual Studio arm64
+      - name: Set up Visual Studio arm64
         uses: ilammy/msvc-dev-cmd@v1.13.0
         with:
           arch: x86_arm64
@@ -326,7 +328,7 @@ jobs:
         run: |
           git clone --depth 1 ${SIGNING_REPO_URL}
 
-      - name: Install code sign v2 client
+      - name: Install Python dependencies
         env:
           ARTIFACTORY_USER: ${{ secrets.ARTIFACTORY_USER }}
           ARTIFACTORY_APIKEY: ${{ secrets.ARTIFACTORY_APIKEY }}
@@ -399,13 +401,13 @@ jobs:
           name: signed-binaries
           path: prepare-release
 
-      - name: Download Linux x86_64 binaries
+      - name: Download Ubuntu x86-64 binaries
         uses: actions/download-artifact@v8.0.2
         with:
           name: astcenc-linux-x86_64
           path: prepare-release
 
-      - name: Download Linux arm64 binaries
+      - name: Download Ubuntu arm64 binaries
         uses: actions/download-artifact@v8.0.2
         with:
           name: astcenc-linux-arm64
