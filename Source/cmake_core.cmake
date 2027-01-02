@@ -1,6 +1,6 @@
 #  SPDX-License-Identifier: Apache-2.0
 #  ----------------------------------------------------------------------------
-#  Copyright 2020-2026 Arm Limited
+#  Copyright 2020-2027 Arm Limited
 #
 #  Licensed under the Apache License, Version 2.0 (the "License"); you may not
 #  use this file except in compliance with the License. You may obtain a copy
@@ -239,8 +239,35 @@ target_compile_options(${ASTCENC_TARGET}-static
     PRIVATE
         $<${is_msvc_fe}:/W4>)
 
+set_target_properties(${ASTCENC_TARGET}-static
+    PROPERTIES
+        OUTPUT_NAME ${ASTCENC_TARGET})
+
 if(${ASTCENC_SHAREDLIB})
     astcenc_set_properties(${ASTCENC_TARGET}-shared OFF)
+
+    set_target_properties(${ASTCENC_TARGET}-shared
+        PROPERTIES
+            OUTPUT_NAME ${ASTCENC_TARGET})
+
+    # Separate the Windows import library and linker PDB from the archive and CLI
+    if(WIN32)
+        set_target_properties(${ASTCENC_TARGET}-shared
+            PROPERTIES
+                ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/import"
+                PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/import")
+    endif()
+
+    if(${ASTCENC_UNIVERSAL_BUILD})
+        # Each slice must identify the installed universal library
+        set_target_properties(${ASTCENC_TARGET}-shared
+            PROPERTIES
+                NO_SONAME ON)
+
+        target_link_options(${ASTCENC_TARGET}-shared
+            PRIVATE
+                "LINKER:-install_name,@rpath/${ASTCENC_UNIVERSAL_DYLIB_NAME}")
+    endif()
 
     target_compile_definitions(${ASTCENC_TARGET}-shared
         PRIVATE

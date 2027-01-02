@@ -141,10 +141,12 @@ header from the same release to avoid compatibility issues.
   * **Feature:** Added crop region support for compression. Crop regions are
     extracted in the image coordinate space before flipping or preprocessing.
 * **Build system updates:**
+  * **Build Change:** Removed `-static` and `-shared` suffixes from library
+    filenames. The CMake target names retain their suffixes.
   * **Bug fix:** Restored Clang compression performance by disabling unintended
     floating-point trapping, retaining precise arithmetic and the configured
     FMA contraction policy.
 
 - - -
 
-_Copyright © 2026, Arm Limited and contributors._
+_Copyright © 2026-2027, Arm Limited and contributors._
