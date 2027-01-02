@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
-// Copyright 2020-2026 Arm Limited
+// Copyright 2020-2027 Arm Limited
 //
 // Licensed under the Apache License, Version 2.0 (the "License"); you may not
 // use this file except in compliance with the License. You may obtain a copy
@@ -170,6 +170,21 @@
 #if !defined(ASTCENC_INCLUDED)
 #define ASTCENC_INCLUDED
 
+/** @brief The major version of the astcenc library API. */
+#define ASTCENC_VERSION_MAJOR @astcencoder_VERSION_MAJOR@
+
+/** @brief The astcenc project minor version. */
+#define ASTCENC_VERSION_MINOR @astcencoder_VERSION_MINOR@
+
+/** @brief The astcenc project patch version. */
+#define ASTCENC_VERSION_PATCH @astcencoder_VERSION_PATCH@
+
+/** @brief The full astcenc project version as a string. */
+#define ASTCENC_VERSION_STRING "@astcencoder_VERSION@"
+
+/** @brief The build configuration year as a string. */
+#define ASTCENC_YEAR_STRING "@astcencoder_YEAR@"
+
 #if defined(__cplusplus)
 	#include <cstddef>
 	#include <cstdint>
@@ -255,13 +270,13 @@ static const float ASTCENC_PRE_FASTEST = 0.0f;
 static const float ASTCENC_PRE_FAST = 20.0f;
 
 /** @brief The medium quality search preset. */
-static const float ASTCENC_PRE_MEDIUM = 60.0f;
+static const float ASTCENC_PRE_MEDIUM = 40.0f;
 
 /** @brief The thorough quality search preset. */
-static const float ASTCENC_PRE_THOROUGH = 95.0f;
+static const float ASTCENC_PRE_THOROUGH = 60.0f;
 
 /** @brief The very thorough quality search preset. */
-static const float ASTCENC_PRE_VERYTHOROUGH = 98.0f;
+static const float ASTCENC_PRE_VERYTHOROUGH = 80.0f;
 
 /** @brief The exhaustive, highest quality, search preset. */
 static const float ASTCENC_PRE_EXHAUSTIVE = 100.0f;
@@ -689,6 +704,14 @@ struct astcenc_config
 	 * weight refinement for multiple candidates with distinct search layouts.
 	 */
 	unsigned int tune_final_candidate_limit;
+
+	/**
+	 * @brief The highest weight quantization index using angular endpoint search.
+	 *
+	 * Indices 0 through 7 select 2, 3, 4, 5, 6, 8, 10, and 12 levels respectively. Higher indices
+	 * are clamped to 7. Block modes above the limit use fixed weight bounds of [0, 1].
+	 */
+	unsigned int tune_angular_search_limit;
 
 #if defined(__cplusplus)
 	/**

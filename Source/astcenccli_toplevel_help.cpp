@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
-// Copyright 2011-2026 Arm Limited
+// Copyright 2011-2027 Arm Limited
 //
 // Licensed under the Apache License, Version 2.0 (the "License"); you may not
 // use this file except in compliance with the License. You may obtain a copy
@@ -20,7 +20,6 @@
  */
 
 #include "astcenccli_internal.h"
-#include "astcenccli_version.h"
 
 /** @brief The version header. */
 static const char *astcenc_copyright_string =
@@ -160,9 +159,9 @@ COMPRESSION
 
         -fastest        (quality 0)
         -fast           (quality 20)
-        -medium         (quality 60)
-        -thorough       (quality 95)
-        -verythorough   (quality 98)
+        -medium         (quality 40)
+        -thorough       (quality 60)
+        -verythorough   (quality 80)
         -exhaustive     (quality 100)
 
     For compression of production content we recommend using the
@@ -355,7 +354,7 @@ ADVANCED COMPRESSION
 
             -fastest      :   10 |   6 |   4
             -fast         :   22 |  15 |  10
-            -medium       :   34 |  28 |  16
+            -medium       :   38 |  32 |  18
             -thorough     :   82 |  60 |  30
             -verythorough :  256 | 128 |  64
             -exhaustive   :  512 | 512 | 512
@@ -379,7 +378,7 @@ ADVANCED COMPRESSION
 
             -fastest      :  43
             -fast         :  61
-            -medium       :  77
+            -medium       :  78
             -thorough     :  94
             -verythorough :  98
             -exhaustive   : 100
@@ -699,7 +698,7 @@ void astcenc_print_header()
 
 	unsigned int bits = static_cast<unsigned int>(sizeof(void*) * 8);
 	printf(astcenc_copyright_string,
-	       VERSION_STRING, bits, simdtype, pcnttype, f16ctype, YEAR_STRING);
+	       ASTCENC_VERSION_STRING, bits, simdtype, pcnttype, f16ctype, ASTCENC_YEAR_STRING);
 
     // If possible, print hint that 8-wide SVE could be used
 #if ASTCENC_SVE_WIDTH == 4

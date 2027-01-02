@@ -1,6 +1,6 @@
 #  SPDX-License-Identifier: Apache-2.0
 #  ----------------------------------------------------------------------------
-#  Copyright 2020-2025 Arm Limited
+#  Copyright 2020-2027 Arm Limited
 #
 #  Licensed under the Apache License, Version 2.0 (the "License"); you may not
 #  use this file except in compliance with the License. You may obtain a copy
@@ -14,6 +14,16 @@
 #  License for the specific language governing permissions and limitations
 #  under the License.
 #  ----------------------------------------------------------------------------
+
+include(GNUInstallDirs)
+
+string(TIMESTAMP astcencoder_YEAR "%Y")
+configure_file(astcenc.h.in astcenc.h ESCAPE_QUOTES @ONLY)
+
+if(${ASTCENC_SHAREDLIB})
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/astcenc.h"
+            DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+endif()
 
 # Overwrite the LTO flags to force fat LTO; worth 3-4% performance
 # See https://gitlab.kitware.com/cmake/cmake/-/issues/16808
@@ -29,6 +39,10 @@ if(${ASTCENC_DECOMPRESSOR})
     set(ASTCENC_CODEC dec)
 else()
     set(ASTCENC_CODEC enc)
+endif()
+
+if(${ASTCENC_SHAREDLIB} AND ${ASTCENC_UNIVERSAL_BUILD})
+    set(ASTCENC_UNIVERSAL_DYLIB_NAME "libastc${ASTCENC_CODEC}.dylib")
 endif()
 
 set(ASTCENC_ARTIFACTS native none sve2_256 sve2_128 sve_256 sve_128 neon avx512 avx2 sse4.1)
@@ -86,11 +100,13 @@ if(${ASTCENC_CLI} AND ${ASTCENC_UNIVERSAL_BUILD})
 endif()
 
 if(${ASTCENC_SHAREDLIB} AND ${ASTCENC_UNIVERSAL_BUILD})
+    set(ASTCENC_UNIVERSAL_DYLIB "$<TARGET_FILE_DIR:astc${ASTCENC_CODEC}-sse4.1-shared>/${ASTCENC_UNIVERSAL_DYLIB_NAME}")
+
     add_custom_target(
         astc${ASTCENC_CODEC}-shared
             ALL
             COMMAND
-                lipo -create -output $<TARGET_FILE_DIR:astc${ASTCENC_CODEC}-sse4.1-shared>/libastc${ASTCENC_CODEC}-shared.dylib -arch x86_64 $<TARGET_FILE:astc${ASTCENC_CODEC}-sse4.1-shared> -arch x86_64h $<TARGET_FILE:astc${ASTCENC_CODEC}-avx2-shared> -arch arm64 $<TARGET_FILE:astc${ASTCENC_CODEC}-neon-shared>
+                lipo -create -output "${ASTCENC_UNIVERSAL_DYLIB}" -arch x86_64 $<TARGET_FILE:astc${ASTCENC_CODEC}-sse4.1-shared> -arch x86_64h $<TARGET_FILE:astc${ASTCENC_CODEC}-avx2-shared> -arch arm64 $<TARGET_FILE:astc${ASTCENC_CODEC}-neon-shared>
             VERBATIM)
 
     add_dependencies(
@@ -99,7 +115,7 @@ if(${ASTCENC_SHAREDLIB} AND ${ASTCENC_UNIVERSAL_BUILD})
             astc${ASTCENC_CODEC}-avx2-shared
             astc${ASTCENC_CODEC}-neon-shared)
 
-    install(PROGRAMS $<TARGET_FILE_DIR:astc${ASTCENC_CODEC}-sse4.1-shared>/libastc${ASTCENC_CODEC}-shared.dylib
+    install(PROGRAMS "${ASTCENC_UNIVERSAL_DYLIB}"
             DESTINATION lib)
 endif()
 

@@ -26,7 +26,7 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
+      - name: Install native dependencies
         run: sudo apt-get install imagemagick
 
       - name: Build release
@@ -70,12 +70,12 @@ jobs:
             build_rel/*.zip
             build_rel/*.zip.sha256
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -115,11 +115,8 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
-        run: sudo apt-get install imagemagick
-
-      - name: Install GCC 14
-        run: sudo apt-get install -y gcc-14 g++-14
+      - name: Install native dependencies
+        run: sudo apt-get install -y imagemagick gcc-14 g++-14
 
       - name: Build release
         run: |
@@ -150,12 +147,12 @@ jobs:
           make -j4
         working-directory: Utils/Example
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -175,7 +172,7 @@ jobs:
           ./build_rel/Source/astc_test_image-neon --hide-passing --test-set Small --repeats 0
 
   build-ubuntu-x64-clang:
-    name: Ubuntu x64 Clang
+    name: Ubuntu x86-64 Clang
     runs-on: ubuntu-24.04
     steps:
       - name: Git checkout
@@ -187,7 +184,7 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install dependencies
+      - name: Install native dependencies
         run: sudo apt-get install -y imagemagick zlib1g-dev
 
       - name: Build release
@@ -232,12 +229,12 @@ jobs:
             build_rel/*.zip
             build_rel/*.zip.sha256
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -281,7 +278,7 @@ jobs:
           grep -q "ASTC DEFLATE size:" build_rel/rdo.log
 
   build-ubuntu-x64-gcc:
-    name: Ubuntu x64 GCC
+    name: Ubuntu x86-64 GCC
     runs-on: ubuntu-24.04
     steps:
       - name: Git checkout
@@ -293,7 +290,7 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
+      - name: Install native dependencies
         run: sudo apt-get install imagemagick
 
       - name: Build release
@@ -330,12 +327,12 @@ jobs:
           make -j4
         working-directory: Utils/Example
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -373,7 +370,7 @@ jobs:
           fi
 
   build-ubuntu-sanitizers:
-    name: Ubuntu ${{ matrix.platform }} ${{ matrix.compiler }} (${{ matrix.sanitizer }})
+    name: Ubuntu ${{ matrix.platform_name }} ${{ matrix.compiler }} (${{ matrix.sanitizer }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -383,6 +380,7 @@ jobs:
         compiler: [Clang, GCC]
         include:
           - platform: arm64
+            platform_name: arm64
             runner: ubuntu-24.04-arm
             isa_flags: -DASTCENC_ISA_NEON=ON -DASTCENC_ISA_SVE_128=ON -DASTCENC_ISA_SVE2_128=ON -DASTCENC_ISA_NONE=ON
             # The runner only supports 128-bit SVE
@@ -390,6 +388,7 @@ jobs:
             functional_encoders: none neon sve_128 sve2_128
             image_encoders: none neon sve_128 sve2_128
           - platform: x64
+            platform_name: x86-64
             runner: ubuntu-24.04
             isa_flags: -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_ISA_NONE=ON
             extra_flags: -DASTCENC_PACKAGE=x64
@@ -436,12 +435,13 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install ImageMagick
-        run: sudo apt-get install imagemagick
-
-      - name: Install GCC 14
-        if: matrix.platform == 'arm64' && matrix.compiler == 'GCC'
-        run: sudo apt-get install -y gcc-14 g++-14
+      - name: Install native dependencies
+        run: |
+          packages=(imagemagick)
+          if [ "${{ matrix.platform }}" = arm64 ] && [ "${{ matrix.compiler }}" = GCC ]; then
+            packages+=(gcc-14 g++-14)
+          fi
+          sudo apt-get install -y "${packages[@]}"
 
       - name: Build release
         run: |
@@ -451,12 +451,12 @@ jobs:
             ${{ matrix.isa_flags }} ${{ matrix.extra_flags }}
           cmake --build build_rel --target ${{ matrix.build_targets }} -j4
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
 
-      - name: Get Python modules
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -495,14 +495,22 @@ jobs:
           done
 
   test-ubuntu-clang-monkey:
-    name: Ubuntu x64 Clang monkey (${{ matrix.sanitizer }})
+    name: Ubuntu x86-64 Clang (monkey, ${{ matrix.configuration }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        sanitizer: [ASAN, TSAN, UBSAN]
+        include:
+          - configuration: ASAN
+            cmake_options: -DASTCENC_ASAN=ON
+          - configuration: TSAN
+            cmake_options: -DASTCENC_TSAN=ON
+          - configuration: UBSAN
+            cmake_options: -DASTCENC_UBSAN=ON
+          - configuration: shared library
+            cmake_options: -DASTCENC_SHAREDLIB=ON -DASTCENC_TEST_SHARED=ON
     env:
       CXX: clang++
       TSAN_OPTIONS: halt_on_error=1
@@ -516,7 +524,7 @@ jobs:
       - name: Update apt packages
         run: sudo apt-get update
 
-      - name: Install LLD
+      - name: Install native dependencies
         run: sudo apt-get install -y lld
 
       - name: Build monkey test
@@ -524,7 +532,7 @@ jobs:
           cmake -S . -B build_monkey -G "Unix Makefiles" \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DASTCENC_ISA_AVX2=ON \
             -DASTCENC_CLI=OFF -DASTCENC_UNITTEST=ON \
-            -DASTCENC_${{ matrix.sanitizer }}=ON
+            ${{ matrix.cmake_options }}
           cmake --build build_monkey --target test-monkey-avx2 -j4
 
       - name: Run monkey test for three minutes
@@ -532,8 +540,60 @@ jobs:
           ./build_monkey/Source/test-monkey-avx2 \
             --duration 180 --workers 4 --max-threads 4 --seed 1
 
+  test-macos-clang-monkey-shared:
+    name: macOS universal Clang (monkey, shared library)
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          submodules: 'true'
+          persist-credentials: false
+
+      - name: Build and run monkey test for three minutes
+        run: |
+          if [ "$(uname -m)" = arm64 ]; then
+            MONKEY_TARGET=test-monkey-neon
+          else
+            MONKEY_TARGET=test-monkey-sse4.1
+          fi
+          cmake -S . -B build_monkey -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DASTCENC_UNIVERSAL_BUILD=ON \
+            -DASTCENC_CLI=OFF -DASTCENC_UNITTEST=ON \
+            -DASTCENC_SHAREDLIB=ON -DASTCENC_TEST_SHARED=ON
+          cmake --build build_monkey --target "$MONKEY_TARGET" -j4
+          "./build_monkey/Source/$MONKEY_TARGET" \
+            --duration 180 --workers 4 --max-threads 4 --seed 1
+
+  test-windows-x64-msvc-monkey-shared:
+    name: Windows x86-64 MSVC (monkey, shared library)
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          submodules: 'true'
+          persist-credentials: false
+
+      - name: Build monkey test
+        shell: cmd
+        run: |
+          cmake -S . -B build_monkey -G "Visual Studio 17 2022" -A x64 ^
+            -DASTCENC_ISA_AVX2=ON -DASTCENC_CLI=OFF -DASTCENC_UNITTEST=ON ^
+            -DASTCENC_SHAREDLIB=ON -DASTCENC_TEST_SHARED=ON
+          if errorlevel 1 exit /b 1
+          cmake --build build_monkey --config RelWithDebInfo --target test-monkey-avx2 -j4
+
+      - name: Run monkey test for three minutes
+        shell: cmd
+        run: |
+          build_monkey\Source\RelWithDebInfo\test-monkey-avx2.exe ^
+            --duration 180 --workers 4 --max-threads 4 --seed 1
+
   build-macos-x64-clang:
-    name: macOS x64 Clang
+    name: macOS x86-64 Clang
     runs-on: macos-26
     steps:
       - name: Git checkout
@@ -623,7 +683,7 @@ jobs:
           fi
 
   build-windows-x64-msvc:
-    name: Windows x64 MSVC
+    name: Windows x86-64 MSVC
     runs-on: windows-2022
     steps:
       - name: Git checkout
@@ -632,7 +692,7 @@ jobs:
           submodules: 'true'
           persist-credentials: false
 
-      - name: Setup Visual Studio x86_64
+      - name: Set up Visual Studio x86-64
         uses: ilammy/msvc-dev-cmd@v1.13.0
 
       - name: Build release
@@ -668,7 +728,7 @@ jobs:
         shell: cmd
 
   build-windows-x64-clangcl:
-    name: Windows x64 ClangCL
+    name: Windows x86-64 ClangCL
     runs-on: windows-2022
     steps:
       - name: Git checkout
@@ -677,7 +737,7 @@ jobs:
           submodules: 'true'
           persist-credentials: false
 
-      - name: Setup Visual Studio x86_64
+      - name: Set up Visual Studio x86-64
         uses: ilammy/msvc-dev-cmd@v1.13.0
 
       - name: Build release
@@ -745,7 +805,7 @@ jobs:
         shell: cmd
 
   build-windows-arm64-clangcl:
-    name: Windows arm64 ClangCL
+    name: Windows arm64 ClangCL (NEON)
     runs-on: windows-2022
     steps:
       - name: Git checkout
@@ -754,7 +814,7 @@ jobs:
           submodules: 'true'
           persist-credentials: false
 
-      - name: Setup Visual Studio arm64
+      - name: Set up Visual Studio arm64
         uses: ilammy/msvc-dev-cmd@v1.13.0
         with:
           arch: x86_arm64

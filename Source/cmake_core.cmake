@@ -1,6 +1,6 @@
 #  SPDX-License-Identifier: Apache-2.0
 #  ----------------------------------------------------------------------------
-#  Copyright 2020-2026 Arm Limited
+#  Copyright 2020-2027 Arm Limited
 #
 #  Licensed under the Apache License, Version 2.0 (the "License"); you may not
 #  use this file except in compliance with the License. You may obtain a copy
@@ -48,8 +48,9 @@ add_library(${ASTCENC_TARGET}-static
 
 target_include_directories(${ASTCENC_TARGET}-static
     PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<INSTALL_INTERFACE:.>)
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 if(${ASTCENC_SHAREDLIB})
     add_library(${ASTCENC_TARGET}-shared
@@ -79,17 +80,9 @@ if(${ASTCENC_SHAREDLIB})
 
     target_include_directories(${ASTCENC_TARGET}-shared
         PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
             $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-            $<INSTALL_INTERFACE:.>)
-endif()
-
-if(ASTCENC_CLI OR (ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR))
-    string(TIMESTAMP astcencoder_YEAR "%Y")
-
-    configure_file(
-        astcenccli_version.h.in
-        astcenccli_version.h
-        ESCAPE_QUOTES @ONLY)
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 endif()
 
 if(${ASTCENC_CLI})
@@ -216,10 +209,6 @@ if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
         PRIVATE
             ASTCENC_IMAGE_TEST_ISA="${ASTCENC_ISA_SIMD}")
 
-    target_include_directories(${ASTCENC_IMAGE_TEST_TARGET}
-        PRIVATE
-            ${CMAKE_CURRENT_BINARY_DIR})
-
     target_link_libraries(${ASTCENC_IMAGE_TEST_TARGET} PRIVATE ${ASTCENC_TARGET}-static)
 
     astcenc_set_properties(${ASTCENC_IMAGE_TEST_TARGET} 0)
@@ -231,7 +220,24 @@ endif()
 if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
     set(ASTCENC_MONKEY_TARGET test-monkey-${ASTCENC_ISA_SIMD})
     add_executable(${ASTCENC_MONKEY_TARGET} UnitTest/astc_test_threading.cpp)
-    target_link_libraries(${ASTCENC_MONKEY_TARGET} PRIVATE ${ASTCENC_TARGET}-static)
+
+    if(ASTCENC_TEST_SHARED)
+        target_link_libraries(${ASTCENC_MONKEY_TARGET}
+            PRIVATE
+                ${ASTCENC_TARGET}-shared)
+
+        if(${ASTCENC_UNIVERSAL_BUILD})
+            add_dependencies(${ASTCENC_MONKEY_TARGET} astc${ASTCENC_CODEC}-shared)
+            target_link_options(${ASTCENC_MONKEY_TARGET}
+                PRIVATE
+                    "LINKER:-rpath,@loader_path")
+        endif()
+    else()
+        target_link_libraries(${ASTCENC_MONKEY_TARGET}
+            PRIVATE
+                ${ASTCENC_TARGET}-static)
+    endif()
+
     astcenc_set_properties(${ASTCENC_MONKEY_TARGET} OFF)
 endif()
 
@@ -239,8 +245,37 @@ target_compile_options(${ASTCENC_TARGET}-static
     PRIVATE
         $<${is_msvc_fe}:/W4>)
 
+set_target_properties(${ASTCENC_TARGET}-static
+    PROPERTIES
+        OUTPUT_NAME ${ASTCENC_TARGET})
+
 if(${ASTCENC_SHAREDLIB})
     astcenc_set_properties(${ASTCENC_TARGET}-shared OFF)
+
+    set_target_properties(${ASTCENC_TARGET}-shared
+        PROPERTIES
+            OUTPUT_NAME ${ASTCENC_TARGET}
+            SOVERSION ${astcencoder_VERSION_MAJOR}
+            VERSION ${astcencoder_VERSION})
+
+    # Separate the Windows import library and linker PDB from the archive and CLI
+    if(WIN32)
+        set_target_properties(${ASTCENC_TARGET}-shared
+            PROPERTIES
+                ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/import"
+                PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/import")
+    endif()
+
+    if(${ASTCENC_UNIVERSAL_BUILD})
+        # Each slice must identify the installed universal library
+        set_target_properties(${ASTCENC_TARGET}-shared
+            PROPERTIES
+                NO_SONAME ON)
+
+        target_link_options(${ASTCENC_TARGET}-shared
+            PRIVATE
+                "LINKER:-install_name,@rpath/${ASTCENC_UNIVERSAL_DYLIB_NAME}")
+    endif()
 
     target_compile_definitions(${ASTCENC_TARGET}-shared
         PRIVATE
@@ -272,10 +307,6 @@ if(${ASTCENC_CLI})
     target_compile_options(${ASTCENC_TARGET}
         PRIVATE
             $<${is_msvc_fe}:/W3>)
-
-    target_include_directories(${ASTCENC_TARGET}
-        PRIVATE
-            ${CMAKE_CURRENT_BINARY_DIR})
 
     if(NOT ${ASTCENC_UNIVERSAL_BUILD})
         install(TARGETS ${ASTCENC_TARGET})
