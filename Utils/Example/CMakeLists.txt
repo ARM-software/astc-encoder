@@ -67,9 +67,10 @@ add_executable(astcenc_example astc_api_example.cpp)
 # ... with astcencoder as a dependency
 add_dependencies(astcenc_example astcencoder)
 
-# ... with astcencoder Source dir on the include path
+# ... with the generated public header and third-party headers on the include path
 target_include_directories(astcenc_example
     PRIVATE
+        ${BINARY_DIR}/Source
         ${SOURCE_DIR}/Source)
 
 # ... with astcencoder Binary dir on the library path and as a library dep

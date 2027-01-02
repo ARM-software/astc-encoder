@@ -15,6 +15,16 @@
 #  under the License.
 #  ----------------------------------------------------------------------------
 
+include(GNUInstallDirs)
+
+string(TIMESTAMP astcencoder_YEAR "%Y")
+configure_file(astcenc.h.in astcenc.h ESCAPE_QUOTES @ONLY)
+
+if(${ASTCENC_SHAREDLIB})
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/astcenc.h"
+            DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+endif()
+
 # Overwrite the LTO flags to force fat LTO; worth 3-4% performance
 # See https://gitlab.kitware.com/cmake/cmake/-/issues/16808
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND ${ASTCENC_CLI})

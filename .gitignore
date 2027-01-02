@@ -14,7 +14,6 @@ Scratch
 
 # Build dirs and other artifacts
 build*
-Source/astcenccli_version.h
 
 # Build installs and reference binaries
 bin

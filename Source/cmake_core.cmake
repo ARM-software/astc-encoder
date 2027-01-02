@@ -48,8 +48,9 @@ add_library(${ASTCENC_TARGET}-static
 
 target_include_directories(${ASTCENC_TARGET}-static
     PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<INSTALL_INTERFACE:.>)
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 if(${ASTCENC_SHAREDLIB})
     add_library(${ASTCENC_TARGET}-shared
@@ -79,17 +80,9 @@ if(${ASTCENC_SHAREDLIB})
 
     target_include_directories(${ASTCENC_TARGET}-shared
         PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
             $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-            $<INSTALL_INTERFACE:.>)
-endif()
-
-if(ASTCENC_CLI OR (ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR))
-    string(TIMESTAMP astcencoder_YEAR "%Y")
-
-    configure_file(
-        astcenccli_version.h.in
-        astcenccli_version.h
-        ESCAPE_QUOTES @ONLY)
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 endif()
 
 if(${ASTCENC_CLI})
@@ -216,10 +209,6 @@ if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
         PRIVATE
             ASTCENC_IMAGE_TEST_ISA="${ASTCENC_ISA_SIMD}")
 
-    target_include_directories(${ASTCENC_IMAGE_TEST_TARGET}
-        PRIVATE
-            ${CMAKE_CURRENT_BINARY_DIR})
-
     target_link_libraries(${ASTCENC_IMAGE_TEST_TARGET} PRIVATE ${ASTCENC_TARGET}-static)
 
     astcenc_set_properties(${ASTCENC_IMAGE_TEST_TARGET} 0)
@@ -318,10 +307,6 @@ if(${ASTCENC_CLI})
     target_compile_options(${ASTCENC_TARGET}
         PRIVATE
             $<${is_msvc_fe}:/W3>)
-
-    target_include_directories(${ASTCENC_TARGET}
-        PRIVATE
-            ${CMAKE_CURRENT_BINARY_DIR})
 
     if(NOT ${ASTCENC_UNIVERSAL_BUILD})
         install(TARGETS ${ASTCENC_TARGET})
