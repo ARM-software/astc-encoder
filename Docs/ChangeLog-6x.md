@@ -143,6 +143,8 @@ header from the same release to avoid compatibility issues.
 * **Build system updates:**
   * **Build Change:** Removed `-static` and `-shared` suffixes from library
     filenames. The CMake target names retain their suffixes.
+  * **Build Change:** Set shared library `SOVERSION` to the project major
+    version and `VERSION` to the full project version.
   * **Bug fix:** Restored Clang compression performance by disabling unintended
     floating-point trapping, retaining precise arithmetic and the configured
     FMA contraction policy.
