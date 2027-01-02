@@ -30,14 +30,14 @@ jobs:
         run: sudo apt-get update
 
       - name: Install native dependencies
-        run: sudo apt-get install imagemagick
+        run: sudo apt-get install -y imagemagick zlib1g-dev
 
       - name: Build release
         run: |
           export CXX=clang++
           mkdir build_rel
           cd build_rel
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_NEON=ON -DASTCENC_ISA_SVE_128=ON -DASTCENC_ISA_SVE_256=ON  -DASTCENC_ISA_SVE2_128=ON -DASTCENC_ISA_SVE2_256=ON  -DASTCENC_PACKAGE=arm64 ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_NEON=ON -DASTCENC_ISA_SVE_128=ON -DASTCENC_ISA_SVE_256=ON  -DASTCENC_ISA_SVE2_128=ON -DASTCENC_ISA_SVE2_256=ON  -DASTCENC_PACKAGE=arm64 -DASTCENC_RDO_SIZE=ON -DZLIB_USE_STATIC_LIBS=ON ..
           make install package -j4
 
       - name: Upload binaries
@@ -84,14 +84,14 @@ jobs:
         run: sudo apt-get update
 
       - name: Install native dependencies
-        run: sudo apt-get install imagemagick
+        run: sudo apt-get install -y imagemagick zlib1g-dev
 
       - name: Build release
         run: |
           export CXX=clang++
           mkdir build_rel
           cd build_rel
-          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 ..
+          cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ -DASTCENC_UNITTEST=ON -DASTCENC_ISA_AVX512=ON -DASTCENC_ISA_AVX2=ON -DASTCENC_ISA_SSE41=ON -DASTCENC_PACKAGE=x64 -DASTCENC_RDO_SIZE=ON -DZLIB_USE_STATIC_LIBS=ON ..
           make install package -j4
 
       - name: Upload binaries
