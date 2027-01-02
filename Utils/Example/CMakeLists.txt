@@ -1,6 +1,6 @@
 #  SPDX-License-Identifier: Apache-2.0
 #  ----------------------------------------------------------------------------
-#  Copyright 2021-2026 Arm Limited
+#  Copyright 2021-2027 Arm Limited
 #
 #  Licensed under the Apache License, Version 2.0 (the "License"); you may not
 #  use this file except in compliance with the License. You may obtain a copy
@@ -35,10 +35,10 @@ set(ASTCENC_VERSION "main" CACHE STRING "ASTCEncoder git version to import")
 # SIMD enable to the CMAKE_CACHE_ARGS option to force something specific, but
 # remember to change the link library in target_link_libraries() to match.
 #
-#  *  Add "-DASTCENC_ISA_SSE41:String=ON" and link against "astcenc-sse4.1-static"
-#  *  Add "-DASTCENC_ISA_AVX2:String=ON" and link against "astcenc-avx2-static"
-#  *  Add "-DASTCENC_ISA_AVX512:String=ON" and link against "astcenc-avx512-static"
-#  *  Add "-DASTCENC_ISA_NEON:String=ON" and link against "astcenc-neon-static"
+#  *  Add "-DASTCENC_ISA_SSE41:String=ON" and link against "astcenc-sse4.1"
+#  *  Add "-DASTCENC_ISA_AVX2:String=ON" and link against "astcenc-avx2"
+#  *  Add "-DASTCENC_ISA_AVX512:String=ON" and link against "astcenc-avx512"
+#  *  Add "-DASTCENC_ISA_NEON:String=ON" and link against "astcenc-neon"
 #
 # The DOWNLOAD_COMMAND here is slightly convoluted so that we can point the
 # example build at GitHub PRs in our Actions pipelines. Normal users can remove
@@ -79,4 +79,4 @@ target_link_directories(astcenc_example
 
 target_link_libraries(astcenc_example
     PRIVATE
-        astcenc-native-static)
+        astcenc-native)
