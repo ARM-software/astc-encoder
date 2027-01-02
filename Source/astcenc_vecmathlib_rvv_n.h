@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
-// Copyright 2026 Arm Limited
+// Copyright 2026-2027 Arm Limited
 // Copyright 2026 Olaf Bernstein
 //
 // Licensed under the Apache License, Version 2.0 (the "License"); you may not
@@ -37,7 +37,7 @@
 
 #include <cstdio>
 
-#define ASTCENC_SIMD_WIDTH  (__riscv_v_fixed_vlen/32)
+#define ASTCENC_SIMD_WIDTH  (__riscv_v_fixed_vlen/32u)
 
 typedef vbool32_t    vbool_t   __attribute__((riscv_rvv_vector_bits(ASTCENC_SIMD_WIDTH)));
 typedef vuint8m1_t   vuint8_t  __attribute__((riscv_rvv_vector_bits(ASTCENC_SIMD_WIDTH * 32)));
