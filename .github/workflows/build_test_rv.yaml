@@ -65,11 +65,21 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Configure release
+        run: |
+          export CXX=clang++-20
+          export CXXFLAGS="--target=riscv64-linux-gnu -march=rv64gcv_zvl${{ matrix.width }}b -mrvv-vector-bits=zvl"
+          cmake -S . -B build_rel -G "Unix Makefiles" \
+            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=riscv64 \
+            -DCMAKE_CROSSCOMPILING_EMULATOR=qemu-riscv64-static \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD" \
+            -DASTCENC_UNITTEST=ON -DASTCENC_ISA_NONE=ON
+
       - name: Verify SIMD backend selection
         run: |
           clang++-20 --target=riscv64-linux-gnu \
             -march=rv64gcv_zvl${{ matrix.width }}b -mrvv-vector-bits=zvl \
-            -std=c++20 -I Source -x c++ -fsyntax-only - <<'EOF'
+            -std=c++20 -I Source -I build_rel/Source -x c++ -fsyntax-only - <<'EOF'
           #include "astcenc_internal.h"
           #if __riscv_v_fixed_vlen == 128
           #if defined(ASTC_VECMATHLIB_RVV_N_H_INCLUDED) || !defined(ASTC_VECMATHLIB_NONE_4_H_INCLUDED)
@@ -85,17 +95,7 @@ jobs:
           EOF
 
       - name: Build release
-        run: |
-          export CXX=clang++-20
-          export CXXFLAGS="--target=riscv64-linux-gnu -march=rv64gcv_zvl${{ matrix.width }}b -mrvv-vector-bits=zvl"
-          mkdir build_rel
-          cd build_rel
-          cmake -G "Unix Makefiles" \
-            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=riscv64 \
-            -DCMAKE_CROSSCOMPILING_EMULATOR=qemu-riscv64-static \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=../ \
-            -DASTCENC_UNITTEST=ON -DASTCENC_ISA_NONE=ON ..
-          make install -j4
+        run: cmake --build build_rel --target install -j4
 
       - name: Build debug
         run: |
