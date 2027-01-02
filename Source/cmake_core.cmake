@@ -231,7 +231,24 @@ endif()
 if(ASTCENC_UNITTEST AND NOT ASTCENC_DECOMPRESSOR)
     set(ASTCENC_MONKEY_TARGET test-monkey-${ASTCENC_ISA_SIMD})
     add_executable(${ASTCENC_MONKEY_TARGET} UnitTest/astc_test_threading.cpp)
-    target_link_libraries(${ASTCENC_MONKEY_TARGET} PRIVATE ${ASTCENC_TARGET}-static)
+
+    if(ASTCENC_TEST_SHARED)
+        target_link_libraries(${ASTCENC_MONKEY_TARGET}
+            PRIVATE
+                ${ASTCENC_TARGET}-shared)
+
+        if(${ASTCENC_UNIVERSAL_BUILD})
+            add_dependencies(${ASTCENC_MONKEY_TARGET} astc${ASTCENC_CODEC}-shared)
+            target_link_options(${ASTCENC_MONKEY_TARGET}
+                PRIVATE
+                    "LINKER:-rpath,@loader_path")
+        endif()
+    else()
+        target_link_libraries(${ASTCENC_MONKEY_TARGET}
+            PRIVATE
+                ${ASTCENC_TARGET}-static)
+    endif()
+
     astcenc_set_properties(${ASTCENC_MONKEY_TARGET} OFF)
 endif()
 

@@ -284,6 +284,10 @@ cd build
 ctest --verbose
 ```
 
+The `test-monkey-<isa>` threading test links statically by default. To run it
+against the shared codec library, also configure with `-DASTCENC_SHAREDLIB=ON`
+and `-DASTCENC_TEST_SHARED=ON`.
+
 ### RDO deflate size reporting
 
 Enable `-DASTCENC_RDO_SIZE=ON` to report ASTC payload size and level 9 raw
@@ -469,6 +473,6 @@ python3 -m pip install -r requirements.txt
 
 - - -
 
-_Copyright © 2019-2026, Arm Limited and contributors._
+_Copyright © 2019-2027, Arm Limited and contributors._
 
 [1]: ../Utils/Example/README.md
