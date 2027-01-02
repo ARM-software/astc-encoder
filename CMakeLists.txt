@@ -1,6 +1,6 @@
 #  SPDX-License-Identifier: Apache-2.0
 #  ----------------------------------------------------------------------------
-#  Copyright 2020-2026 Arm Limited
+#  Copyright 2020-2027 Arm Limited
 #
 #  Licensed under the Apache License, Version 2.0 (the "License"); you may not
 #  use this file except in compliance with the License. You may obtain a copy
@@ -43,21 +43,22 @@ option(ASTCENC_ISA_SVE2_128 "Enable astcenc builds for 128-bit SVE2 SIMD")
 option(ASTCENC_ISA_SVE_256 "Enable astcenc builds for 256-bit SVE SIMD")
 option(ASTCENC_ISA_SVE_128 "Enable astcenc builds for 128-bit SVE SIMD")
 option(ASTCENC_ISA_NEON "Enable astcenc builds for NEON SIMD")
-option(ASTCENC_NEON_DOTPROD "Target the Arm dot-product extension in NEON builds" ON)
 option(ASTCENC_ISA_NONE "Enable astcenc builds for no SIMD")
 option(ASTCENC_ISA_NATIVE "Enable astcenc builds for native SIMD")
+option(ASTCENC_NEON_DOTPROD "Target the Arm dot-product extension in NEON builds" ON)
+option(ASTCENC_X86_GATHERS "Enable use of native x86 gathers" ON)
+option(ASTCENC_INVARIANCE "Enable astcenc floating point invariance" ON)
+option(ASTCENC_CLI "Enable build of astcenc command line tools" ON)
 option(ASTCENC_DECOMPRESSOR "Enable astcenc builds for decompression only")
 option(ASTCENC_SHAREDLIB "Enable astcenc builds with core library shared objects")
 option(ASTCENC_BIG_ENDIAN "Enable astcenc big-endian support")
-option(ASTCENC_DIAGNOSTICS "Enable diagnostic images in the astcenc command line tool")
 option(ASTCENC_ASAN "Enable astcenc builds with address sanitizer")
 option(ASTCENC_TSAN "Enable astcenc builds with thread sanitizer")
 option(ASTCENC_UBSAN "Enable astcenc builds with undefined behavior sanitizer")
 option(ASTCENC_UNITTEST "Enable astcenc builds with unit tests")
-option(ASTCENC_INVARIANCE "Enable astcenc floating point invariance" ON)
-option(ASTCENC_CLI "Enable build of astcenc command line tools" ON)
+option(ASTCENC_TEST_SHARED "Link library tests against the shared codec library")
 option(ASTCENC_RDO_SIZE "Enable CLI DEFLATE size reporting using zlib" OFF)
-option(ASTCENC_X86_GATHERS "Enable use of native x86 gathers" ON)
+option(ASTCENC_DIAGNOSTICS "Enable diagnostic images in the astcenc command line tool")
 option(ASTCENC_WERROR "Force builds to treat warnings as errors" ON)
 
 set(ASTCENC_CLI_POSTFIX "" CACHE STRING "Custom postfix for command line tool binary names")
@@ -68,6 +69,10 @@ endif()
 
 if(ASTCENC_ASAN AND ASTCENC_TSAN)
     message(FATAL_ERROR "ASTCENC_ASAN and ASTCENC_TSAN cannot be enabled together.")
+endif()
+
+if(ASTCENC_TEST_SHARED AND (NOT ASTCENC_SHAREDLIB OR NOT ASTCENC_UNITTEST OR ASTCENC_DECOMPRESSOR))
+    message(FATAL_ERROR "ASTCENC_TEST_SHARED requires shared libraries and compression support.")
 endif()
 
 # Preflight for some macOS-specific build options

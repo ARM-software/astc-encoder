@@ -495,14 +495,22 @@ jobs:
           done
 
   test-ubuntu-clang-monkey:
-    name: Ubuntu x64 Clang monkey (${{ matrix.sanitizer }})
+    name: Ubuntu x64 Clang monkey (${{ matrix.configuration }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        sanitizer: [ASAN, TSAN, UBSAN]
+        include:
+          - configuration: ASAN
+            cmake_options: -DASTCENC_ASAN=ON
+          - configuration: TSAN
+            cmake_options: -DASTCENC_TSAN=ON
+          - configuration: UBSAN
+            cmake_options: -DASTCENC_UBSAN=ON
+          - configuration: shared library
+            cmake_options: -DASTCENC_SHAREDLIB=ON -DASTCENC_TEST_SHARED=ON
     env:
       CXX: clang++
       TSAN_OPTIONS: halt_on_error=1
@@ -524,12 +532,64 @@ jobs:
           cmake -S . -B build_monkey -G "Unix Makefiles" \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo -DASTCENC_ISA_AVX2=ON \
             -DASTCENC_CLI=OFF -DASTCENC_UNITTEST=ON \
-            -DASTCENC_${{ matrix.sanitizer }}=ON
+            ${{ matrix.cmake_options }}
           cmake --build build_monkey --target test-monkey-avx2 -j4
 
       - name: Run monkey test for three minutes
         run: |
           ./build_monkey/Source/test-monkey-avx2 \
+            --duration 180 --workers 4 --max-threads 4 --seed 1
+
+  test-macos-clang-monkey-shared:
+    name: macOS universal Clang monkey (shared library)
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          submodules: 'true'
+          persist-credentials: false
+
+      - name: Build and run monkey test for three minutes
+        run: |
+          if [ "$(uname -m)" = arm64 ]; then
+            MONKEY_TARGET=test-monkey-neon
+          else
+            MONKEY_TARGET=test-monkey-sse4.1
+          fi
+          cmake -S . -B build_monkey -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DASTCENC_UNIVERSAL_BUILD=ON \
+            -DASTCENC_CLI=OFF -DASTCENC_UNITTEST=ON \
+            -DASTCENC_SHAREDLIB=ON -DASTCENC_TEST_SHARED=ON
+          cmake --build build_monkey --target "$MONKEY_TARGET" -j4
+          "./build_monkey/Source/$MONKEY_TARGET" \
+            --duration 180 --workers 4 --max-threads 4 --seed 1
+
+  test-windows-x64-msvc-monkey-shared:
+    name: Windows x64 MSVC monkey (shared library)
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          submodules: 'true'
+          persist-credentials: false
+
+      - name: Build monkey test
+        shell: cmd
+        run: |
+          cmake -S . -B build_monkey -G "Visual Studio 17 2022" -A x64 ^
+            -DASTCENC_ISA_AVX2=ON -DASTCENC_CLI=OFF -DASTCENC_UNITTEST=ON ^
+            -DASTCENC_SHAREDLIB=ON -DASTCENC_TEST_SHARED=ON
+          if errorlevel 1 exit /b 1
+          cmake --build build_monkey --config RelWithDebInfo --target test-monkey-avx2 -j4
+
+      - name: Run monkey test for three minutes
+        shell: cmd
+        run: |
+          build_monkey\Source\RelWithDebInfo\test-monkey-avx2.exe ^
             --duration 180 --workers 4 --max-threads 4 --seed 1
 
   build-macos-x64-clang:
